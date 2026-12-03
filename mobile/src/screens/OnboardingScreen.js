@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import {
   View, Text, TextInput, Pressable, ScrollView, FlatList, useWindowDimensions, Animated, Linking, Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts, LaBelleAurore_400Regular } from '@expo-google-fonts/la-belle-aurore';
@@ -12,7 +13,7 @@ import SegmentedPicker from '../components/settings/SegmentedPicker';
 import CtaCard from '../components/duels/CtaCard';
 import PackMarket from '../components/PackMarket';
 import ImportWordsScreen from './ImportWordsScreen';
-import { completeOnboarding, teacherGetProfile, teacherSaveProfile, teacherConnectOnboard } from '../api';
+import { completeOnboarding, teacherGetProfile, teacherSaveProfile, teacherConnectOnboard, getTeacherAvailability, setTeacherAvailability } from '../api';
 import { Button } from '../ui';
 import { COLORS } from '../theme';
 import { useT, makeT } from '../i18n';
@@ -37,6 +38,18 @@ function LangToggle({ lang, onChange }) {
 
 // Langues proposées en sélection pour les profs (le champ reste stocké en CSV).
 const LANGUAGE_OPTIONS = ['English', 'Chinese', 'French', 'Spanish', 'German', 'Japanese', 'Korean', 'Cantonese', 'Russian', 'Arabic', 'Portuguese', 'Italian', 'Vietnamese', 'Thai'];
+
+// Étape 2 prof : disponibilités « semaine type » (même modèle que l'agenda).
+const AV_HOURS = Array.from({ length: 16 }, (_, i) => i + 7); // 07:00 → 22:00
+// Libellés courts des jours (0 = lundi) selon la langue.
+function obWeekdayShorts(lang) {
+  const loc = lang === 'zh' ? 'zh-CN' : lang === 'fr' ? 'fr-FR' : 'en-US';
+  const monday = new Date(2024, 0, 1); // 1er janv. 2024 = lundi
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday); d.setDate(monday.getDate() + i);
+    try { return d.toLocaleDateString(loc, { weekday: 'short' }).replace('.', ''); } catch { return ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'][i]; }
+  });
+}
 
 // Ombre diffuse cohérente avec la carte de login.
 const cardShadow = {
@@ -211,6 +224,15 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
   const [connectBusy, setConnectBusy] = useState(false);
   const [teacherLoaded, setTeacherLoaded] = useState(false);
 
+  // Étape 2 prof : disponibilités « semaine type ».
+  const [availOpen, setAvailOpen] = useState(() => new Set()); // "weekday:hour"
+  const [availWd, setAvailWd] = useState(0);
+  const [availLoading, setAvailLoading] = useState(false);
+  const [availLoaded, setAvailLoaded] = useState(false);
+  const [availSaving, setAvailSaving] = useState(false);
+  const availShorts = obWeekdayShorts(lang);
+  const availDayCount = AV_HOURS.filter((h) => availOpen.has(`${availWd}:${h}`)).length;
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [importing, setImporting] = useState(false);
@@ -309,11 +331,12 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
     finally { setConnectBusy(false); }
   }
 
-  // Prof → enregistre le rôle/nom (onboarding), puis le profil mentor, puis
-  // ouvre l'espace prof. Les champs non demandés ici (langues enseignées, prix)
-  // sont préservés tels quels.
-  async function submitTeacher() {
-    if (!(await saveProfile('teacher'))) return;
+  // Étape 1 prof → enregistre le rôle/nom (onboarding) puis le profil mentor.
+  // Renvoie true en cas de succès. Les champs non demandés ici (langues
+  // enseignées, prix) sont préservés tels quels. Le profil complémentaire est
+  // non bloquant : le rôle 'teacher' est déjà posé par saveProfile().
+  async function saveTeacherProfile() {
+    if (!(await saveProfile('teacher'))) return false;
     setSaving(true);
     try {
       await teacherSaveProfile({
@@ -324,6 +347,37 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
       });
     } catch (e) { /* profil complémentaire non bloquant */ }
     finally { setSaving(false); }
+    return true;
+  }
+
+  // Étape 1 → étape 2 (disponibilités). On enregistre le profil d'abord (le rôle
+  // 'teacher' doit exister côté serveur pour PUT /availability), puis on précharge
+  // la semaine type existante (cas « redo » depuis les réglages).
+  async function continueToAvail() {
+    if (!(await saveTeacherProfile())) return;
+    setStep('teacher_avail'); setError('');
+    if (availLoaded) return;
+    setAvailLoaded(true); setAvailLoading(true);
+    getTeacherAvailability()
+      .then((r) => setAvailOpen(new Set((r.blocks || []).map((b) => `${b.weekday}:${b.hour}`))))
+      .catch(() => setAvailOpen(new Set()))
+      .finally(() => setAvailLoading(false));
+  }
+
+  const toggleAvail = (h) => setAvailOpen((s) => { const n = new Set(s); const k = `${availWd}:${h}`; n.has(k) ? n.delete(k) : n.add(k); return n; });
+  const copyAvailWeek = () => setAvailOpen((s) => {
+    const n = new Set(s); const hoursOpen = AV_HOURS.filter((h) => s.has(`${availWd}:${h}`));
+    for (let d = 0; d < 7; d++) { AV_HOURS.forEach((h) => n.delete(`${d}:${h}`)); hoursOpen.forEach((h) => n.add(`${d}:${h}`)); }
+    return n;
+  });
+  const clearAvailDay = () => setAvailOpen((s) => { const n = new Set(s); AV_HOURS.forEach((h) => n.delete(`${availWd}:${h}`)); return n; });
+
+  // Étape 2 → enregistre la semaine type (non bloquant) puis ouvre l'espace prof.
+  async function finishTeacher() {
+    setAvailSaving(true);
+    const blocks = [...availOpen].map((k) => { const [w, h] = k.split(':').map(Number); return { weekday: w, hour: h }; });
+    try { await setTeacherAvailability(blocks); } catch (e) { /* non bloquant */ }
+    finally { setAvailSaving(false); }
     onDone?.('teacher');
   }
   // Élève → on NE sauvegarde PAS ici : on valide juste le nom et on passe au
@@ -504,7 +558,8 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
   const stepMeta = {
     role: { index: 0, total: 3, back: onClose || null },
     learner: { index: 1, total: 3, back: () => { setStep('role'); setError(''); } },
-    teacher: { index: 1, total: 2, back: () => { setStep('role'); setError(''); } },
+    teacher: { index: 1, total: 3, back: () => { setStep('role'); setError(''); } },
+    teacher_avail: { index: 2, total: 3, back: () => { setStep('teacher'); setError(''); } },
   }[step] || { index: 0, total: 3, back: null };
 
   // Desktop + étape formulaire (learner/teacher) → 2 colonnes (branding à gauche,
@@ -530,8 +585,9 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
       {/* Header figé en haut (identique sur toutes les étapes) — toggle de langue
           à droite, dispo dès l'écran de choix du rôle. */}
       {fixedTopBar({ onBack: stepMeta.back, index: stepMeta.index, total: stepMeta.total, right: <LangToggle lang={lang} onChange={changeLang} /> })}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView
-        contentContainerStyle={twoCol ? { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 28, paddingBottom: 28 } : { padding: 20, paddingBottom: 60 }}
+        contentContainerStyle={twoCol ? { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 28, paddingBottom: 28 } : { padding: 20, paddingBottom: 120 }}
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ width: '100%', maxWidth: twoCol ? 940 : 480, alignSelf: 'center' }}>
@@ -657,7 +713,59 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
                 </View>
 
                 {error ? <Text className="text-danger text-[13px] font-semibold mt-2">{error}</Text> : null}
-                <PrimaryButton label={t('ob_open_teacher')} onPress={submitTeacher} saving={saving} />
+                <PrimaryButton label={t('ob_continue')} onPress={continueToAvail} saving={saving} />
+              </>
+            )}
+
+            {step === 'teacher_avail' && (
+              <>
+                <StepLabel icon="calendar">{t('ob_avail_step')}</StepLabel>
+                <Text className="text-muted text-[13px] mb-4">{t('ag_avail_sub')}</Text>
+
+                {/* Sélecteur de jour */}
+                <View className="flex-row justify-between mb-3.5">
+                  {availShorts.map((lab, i) => {
+                    const on = availWd === i;
+                    const has = AV_HOURS.some((h) => availOpen.has(`${i}:${h}`));
+                    return (
+                      <Pressable key={i} onPress={() => setAvailWd(i)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, marginHorizontal: 2, borderRadius: 12, backgroundColor: on ? COLORS.jiayou : '#f1f3f5' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: on ? '#fff' : '#55607a', textTransform: 'capitalize' }}>{lab}</Text>
+                        <View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 4, backgroundColor: has ? (on ? '#fff' : COLORS.jiayou) : 'transparent' }} />
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {availLoading ? (
+                  <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+                    <Text className="text-muted text-[13px]">…</Text>
+                  </View>
+                ) : (
+                  <>
+                    {/* Grille d'heures (toggle) */}
+                    <View className="flex-row flex-wrap justify-center" style={{ gap: 8 }}>
+                      {AV_HOURS.map((h) => {
+                        const on = availOpen.has(`${availWd}:${h}`);
+                        return (
+                          <Pressable key={h} onPress={() => toggleAvail(h)} style={{ width: 66, paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: on ? COLORS.jiayou : '#f1f3f5' }}>
+                            <Text style={{ fontSize: 13.5, fontWeight: '800', color: on ? '#fff' : '#55607a' }}>{String(h).padStart(2, '0')}:00</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    <View className="flex-row justify-center mt-3.5" style={{ gap: 16 }}>
+                      <Pressable onPress={copyAvailWeek} hitSlop={6}><Text style={{ color: COLORS.jiayou, fontWeight: '700', fontSize: 12.5 }}>{t('ag_copy_week')}</Text></Pressable>
+                      {availDayCount > 0 ? <Pressable onPress={clearAvailDay} hitSlop={6}><Text style={{ color: COLORS.danger, fontWeight: '700', fontSize: 12.5 }}>{t('ag_clear_day')}</Text></Pressable> : null}
+                    </View>
+                  </>
+                )}
+
+                {error ? <Text className="text-danger text-[13px] font-semibold mt-2">{error}</Text> : null}
+                <PrimaryButton label={t('ob_open_teacher')} onPress={finishTeacher} saving={availSaving} />
+                <Pressable onPress={() => onDone?.('teacher')} className="mt-3">
+                  <Text className="text-muted text-[13.5px] text-center font-semibold">{t('ob_avail_skip')}</Text>
+                </Pressable>
               </>
             )}
 
@@ -733,6 +841,7 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
           </View>{/* fin corps (row/colonne) */}
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
