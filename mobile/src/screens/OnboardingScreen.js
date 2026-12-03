@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  View, Text, TextInput, Pressable, ScrollView, FlatList, useWindowDimensions, Animated,
+  View, Text, TextInput, Pressable, ScrollView, FlatList, useWindowDimensions, Animated, Linking, Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts, LaBelleAurore_400Regular } from '@expo-google-fonts/la-belle-aurore';
@@ -9,11 +9,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { COUNTRIES } from '../data/countries';
 import { flagEmoji } from '../components/account/EditProfilePopup';
 import SegmentedPicker from '../components/settings/SegmentedPicker';
-import Toggle from '../ui/Toggle';
 import CtaCard from '../components/duels/CtaCard';
 import PackMarket from '../components/PackMarket';
 import ImportWordsScreen from './ImportWordsScreen';
-import { completeOnboarding, teacherGetProfile, teacherSaveProfile } from '../api';
+import { completeOnboarding, teacherGetProfile, teacherSaveProfile, teacherConnectOnboard } from '../api';
 import { Button } from '../ui';
 import { COLORS } from '../theme';
 import { useT, makeT } from '../i18n';
@@ -206,8 +205,10 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
   const [links, setLinks] = useState([]);        // {label,url}
   const [listed, setListed] = useState(true);    // "list me" préselectionné
   const [teach, setTeach] = useState([]);        // langues enseignées (préservé)
-  const [price, setPrice] = useState('');        // prix/session (préservé)
+  const [price, setPrice] = useState('');        // prix/heure (EUR)
   const [currency, setCurrency] = useState('EUR'); // devise (préservée)
+  const [payouts, setPayouts] = useState(null);  // { connected, payoutsEnabled, ready } — Stripe Connect
+  const [connectBusy, setConnectBusy] = useState(false);
   const [teacherLoaded, setTeacherLoaded] = useState(false);
 
   const [saving, setSaving] = useState(false);
@@ -276,7 +277,8 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
         setTeach((profile.teaching_languages || '').split(',').map((s) => s.trim()).filter(Boolean));
         if (profile.session_price != null) setPrice(String(profile.session_price));
         if (profile.session_currency) setCurrency(profile.session_currency);
-        // "List me" reste préselectionné (ON) ; on ne le rétrograde jamais.
+        if (profile.payouts) setPayouts(profile.payouts);
+        // Listé par défaut (ON) ; on ne le rétrograde jamais. Plus de toggle visible.
         if (profile.mentor_listed) setListed(true);
       }
     } catch { /* nouveau prof : valeurs par défaut */ }
@@ -284,6 +286,28 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
 
   function toggleSpoken(l) { setSpoken((s) => (s.includes(l) ? s.filter((x) => x !== l) : [...s, l])); }
   function setLink(i, patch) { setLinks((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l))); }
+
+  // Stripe payout (optionnel) pendant l'onboarding. On enregistre d'abord le rôle +
+  // le profil prof (sinon requireTeacher renvoie 403 côté serveur), puis on ouvre
+  // l'onboarding Connect. Non bloquant : le prof peut aussi le faire plus tard.
+  async function setupPayouts() {
+    if (!name.trim()) { setError(t('ob_name_required')); return; }
+    setConnectBusy(true); setError('');
+    try {
+      await saveProfile('teacher');
+      await teacherSaveProfile({
+        name: name.trim(), bio: bio.trim(), languages: spoken.join(', '),
+        years_experience: years, teaching_languages: teach,
+        session_price: price, session_currency: 'EUR',
+        links: links.filter((l) => (l.url || '').trim()), mentor_listed: listed,
+      });
+      const origin = (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin)
+        ? window.location.origin : 'https://app.jiayou.fr';
+      const { url } = await teacherConnectOnboard(origin);
+      await Linking.openURL(url);
+    } catch (e) { setError(e.message || t('ob_error_generic')); }
+    finally { setConnectBusy(false); }
+  }
 
   // Prof → enregistre le rôle/nom (onboarding), puis le profil mentor, puis
   // ouvre l'espace prof. Les champs non demandés ici (langues enseignées, prix)
@@ -600,12 +624,36 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
                   <Ionicons name="add" size={15} color={COLORS.muted} /><Text className="text-muted text-[13px] font-semibold">{t('ob_add_link')}</Text>
                 </Pressable>
 
-                <View className="flex-row items-center justify-between bg-surface-page rounded-xl px-3.5 py-3">
-                  <View className="flex-1 pr-3">
-                    <Text className="text-jiayou font-semibold text-[14px]">{t('ob_list_me')}</Text>
-                    <Text className="text-muted text-[12px] mt-0.5">{t('ob_list_me_sub')}</Text>
+                {/* Cours payants (Rail B) : prix/heure EUR + setup Stripe (optionnel). */}
+                <View className="bg-surface-page rounded-xl px-3.5 py-3.5 mb-1">
+                  <Text className="text-ink font-bold text-[14.5px]">{t('ob_paid_title')}</Text>
+                  <Text className="text-muted text-[12px] mt-0.5 mb-3">{t('ob_paid_sub')}</Text>
+
+                  <FieldLabel hint={t('ob_optional')}>{t('ob_price_label')}</FieldLabel>
+                  <View className="flex-row gap-2 items-center">
+                    <View className="flex-row items-center justify-center bg-white border-[1.5px] border-line rounded-xl h-12" style={{ width: 52 }}>
+                      <Text className="text-ink text-[16px] font-semibold">€</Text>
+                    </View>
+                    <TextInput
+                      value={price} onChangeText={(v) => setPrice(v.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad"
+                      placeholder="25" placeholderTextColor={COLORS.mutedLight}
+                      className={`flex-1 ${inputClass}`}
+                    />
                   </View>
-                  <Toggle value={listed} onValueChange={setListed} />
+                  <Text className="text-muted-light text-[12px] mt-1.5 mb-3">{t('ob_price_hint')}</Text>
+
+                  {payouts && payouts.ready ? (
+                    <View className="flex-row items-center gap-2 bg-white border border-line-soft rounded-xl px-3.5 py-3">
+                      <Ionicons name="checkmark-circle" size={20} color={COLORS.jiayou} />
+                      <Text className="text-ink text-[13.5px] font-semibold flex-1">{t('ob_payouts_enabled')}</Text>
+                    </View>
+                  ) : (
+                    <>
+                      <Button onPress={setupPayouts} loading={connectBusy} variant={payouts && payouts.connected ? 'secondary' : 'primary'} fullWidth
+                        title={t('ob_setup_payouts')} />
+                      <Text className="text-muted-light text-[11.5px] mt-2 text-center">{t('ob_payouts_optional')}</Text>
+                    </>
+                  )}
                 </View>
 
                 {error ? <Text className="text-danger text-[13px] font-semibold mt-2">{error}</Text> : null}

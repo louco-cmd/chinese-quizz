@@ -696,6 +696,10 @@ export function getMentorSlots(id) {
 export function bookTrial(id, startsAt) {
   return request(`/api/m/mentors/${id}/book-trial`, { method: 'POST', body: { starts_at: startsAt } });
 }
+// Essai payant (prix unique 6€) : crée la session Stripe Checkout → { url }.
+export function buyTrial(id, returnUrl) {
+  return request(`/api/m/mentors/${id}/trial/checkout`, { method: 'POST', body: { returnUrl } });
+}
 // « Join the teacher » : après le cours d'essai, matérialise la relation (classe 1:1).
 export function joinTeacher(id) {
   return request(`/api/m/mentors/${id}/join`, { method: 'POST' });

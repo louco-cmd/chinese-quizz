@@ -580,6 +580,10 @@ const pool = new Pool({
     await pool.query(`ALTER TABLE teacher_slots ADD COLUMN IF NOT EXISTS package_id INT`);
     await pool.query(`ALTER TABLE teacher_slots ADD COLUMN IF NOT EXISTS payout_status VARCHAR(16)`);
     await pool.query(`ALTER TABLE teacher_slots ADD COLUMN IF NOT EXISTS stripe_transfer_id TEXT`);
+    // Essai payant (prix unique 6€, commission 50%) : un « package » d'1 crédit flaggé
+    // is_trial. Le flux crédits normal l'ignore (AND is_trial = FALSE) ; seul book-trial
+    // le consomme. Le payout escrow reste identique (unit_price × (1 − commission)).
+    await pool.query(`ALTER TABLE lesson_packages ADD COLUMN IF NOT EXISTS is_trial BOOLEAN NOT NULL DEFAULT FALSE`);
     console.log("✅ Rail B Phase 2 (lesson_packages / lesson_credits_ledger / teacher_slots.package_id) vérifiés.");
 
     // ── Migration: parrainage (referral) ──────────────────────────────────────

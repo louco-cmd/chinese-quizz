@@ -7,7 +7,10 @@ const crypto = require('crypto');
 const { pool } = require('../../config/database');
 const { SLOT_MIN, BOOKING_HORIZON_DAYS, validTz, deriveTeacherSlots } = require('../../lib/teacher-schedule');
 const { slotOpenForTeacher, studentLinkedToTeacher } = require('../../lib/teacher-slots');
-const { PACK_SIZES, MAX_CREDITS, PACKAGE_VALID_DAYS, teacherPaidEnabled, creditsBalance } = require('../../lib/lesson-credits');
+const {
+  PACK_SIZES, MAX_CREDITS, PACKAGE_VALID_DAYS, teacherPaidEnabled, creditsBalance,
+  TRIAL_PRICE, TRIAL_COMMISSION, TRIAL_VALID_DAYS, trialCreditAvailable, consumeTrialCredit,
+} = require('../../lib/lesson-credits');
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 
 // Commission marketplace (miroir de routes/mobile.js TEACHER_COMMISSION). Figée
@@ -75,7 +78,7 @@ router.get('/api/m/mentors', requireToken, async (req, res) => {
                      WHERE c2.teacher_id = u.id AND cs2.student_id = $1 AND cs2.status = 'active') AS joined
        FROM users u
        WHERE u.role = 'teacher' AND u.mentor_listed = TRUE
-       ORDER BY student_count DESC, u.name ASC`,
+       ORDER BY u.connect_payouts_enabled DESC, student_count DESC, u.name ASC`,
       [req.tokenUser.id]
     );
     const mentors = rows.map((m) => {
@@ -118,8 +121,13 @@ router.get('/api/m/mentors/:id', requireToken, async (req, res) => {
     const m = rows[0];
     const links = Array.isArray(m.mentor_links) ? m.mentor_links : [];
     const relationship = await relationshipState(id, req.tokenUser.id);
+    // Essai payant : prix unique 6€ si le prof est monétisé (Connect + prix). Sinon
+    // essai gratuit (rétro-compat rollout). `trialCredit` = déjà payé, reste à réserver.
+    const trialPaid = await teacherPaidEnabled(id);
+    const trialCredit = trialPaid ? await trialCreditAvailable(req.tokenUser.id, id) : false;
     res.json({
       relationship, // 'none' | 'trial_booked' | 'trial_done' | 'joined'
+      trial: { paid: trialPaid, price: TRIAL_PRICE, currency: 'EUR', creditAvailable: trialCredit },
       mentor: {
         id: m.id, name: m.name, languages_spoken: m.languages_spoken,
         teaching_languages: (m.teaching_languages || '').split(',').map((s) => s.trim()).filter(Boolean),
@@ -186,14 +194,95 @@ router.post('/api/m/mentors/:id/book-trial', requireToken, async (req, res) => {
       return res.status(409).json({ error: 'You already used your trial — join the teacher to book more lessons.', needJoin: true });
     }
     const end = new Date(start.getTime() + SLOT_MIN * 60000);
-    const ins = await pool.query(
-      `INSERT INTO teacher_slots (teacher_id, starts_at, ends_at, student_id, status, booked_at, note)
-       VALUES ($1, $2, $3, $4, 'booked', NOW(), 'trial')
-       ON CONFLICT (teacher_id, starts_at) WHERE status = 'booked' DO NOTHING RETURNING id`,
-      [id, start.toISOString(), end.toISOString(), uid]);
-    if (!ins.rows.length) return res.status(409).json({ error: 'Slot no longer available', taken: true });
-    res.json({ ok: true, id: ins.rows[0].id });
+    const paid = await teacherPaidEnabled(id);
+
+    // Essai GRATUIT (prof non monétisé) : insertion simple, pas de crédit/escrow.
+    if (!paid) {
+      const ins = await pool.query(
+        `INSERT INTO teacher_slots (teacher_id, starts_at, ends_at, student_id, status, booked_at, note)
+         VALUES ($1, $2, $3, $4, 'booked', NOW(), 'trial')
+         ON CONFLICT (teacher_id, starts_at) WHERE status = 'booked' DO NOTHING RETURNING id`,
+        [id, start.toISOString(), end.toISOString(), uid]);
+      if (!ins.rows.length) return res.status(409).json({ error: 'Slot no longer available', taken: true });
+      return res.json({ ok: true, id: ins.rows[0].id });
+    }
+
+    // Essai PAYANT (prof monétisé) : exige un crédit d'essai déjà payé (6€). Si absent,
+    // on invite à payer. Sinon : insert slot + consommation + payout escrow en attente.
+    const client = await pool.connect();
+    let began = false;
+    try {
+      await client.query('BEGIN'); began = true;
+      const ins = await client.query(
+        `INSERT INTO teacher_slots (teacher_id, starts_at, ends_at, student_id, status, booked_at, note, payout_status)
+         VALUES ($1, $2, $3, $4, 'booked', NOW(), 'trial', 'pending')
+         ON CONFLICT (teacher_id, starts_at) WHERE status = 'booked' DO NOTHING RETURNING id`,
+        [id, start.toISOString(), end.toISOString(), uid]);
+      if (!ins.rows.length) { await client.query('ROLLBACK'); began = false; return res.status(409).json({ error: 'Slot no longer available', taken: true }); }
+      const slotId = ins.rows[0].id;
+      const pkgId = await consumeTrialCredit(client, uid, id, slotId);
+      if (!pkgId) { await client.query('ROLLBACK'); began = false; return res.status(402).json({ error: 'Pay for your trial to book it.', needTrialPayment: true, price: TRIAL_PRICE }); }
+      await client.query('UPDATE teacher_slots SET package_id = $1 WHERE id = $2', [pkgId, slotId]);
+      await client.query('COMMIT'); began = false;
+      return res.json({ ok: true, id: slotId });
+    } catch (e) {
+      if (began) { try { await client.query('ROLLBACK'); } catch { /* noop */ } }
+      throw e;
+    } finally { client.release(); }
   } catch (e) { console.error('m/mentor book-trial:', e); res.status(500).json({ error: 'Server error' }); }
+});
+
+// ── POST /api/m/mentors/:id/trial/checkout : payer l'essai (prix unique 6€) ──────
+// Crée une session Stripe Checkout. Le webhook (planName='trial_lesson') crée un
+// « package » d'1 crédit flaggé is_trial. L'élève réserve ensuite via book-trial.
+router.post('/api/m/mentors/:id/trial/checkout', requireToken, async (req, res) => {
+  try {
+    const uid = req.tokenUser.id;
+    const id = parseInt(req.params.id, 10);
+    if (!id) return res.status(400).json({ error: 'Invalid teacher' });
+    if (id === uid) return res.status(400).json({ error: 'Cannot book yourself' });
+    const t = await pool.query(
+      "SELECT name FROM users WHERE id = $1 AND role = 'teacher' AND mentor_listed = TRUE", [id]);
+    if (!t.rows.length) return res.status(404).json({ error: 'Teacher not found' });
+    if (!(await teacherPaidEnabled(id))) {
+      return res.status(409).json({ error: 'This teacher offers a free trial — no payment needed.', free: true });
+    }
+    const rel = await relationshipState(id, uid);
+    if (rel === 'joined') return res.status(409).json({ error: "You're already this teacher's student.", joined: true });
+    if (rel === 'trial_booked') return res.status(409).json({ error: 'You already have an upcoming lesson with this teacher.', already: true });
+    if (rel === 'trial_done') return res.status(409).json({ error: 'You already used your trial — join the teacher.', needJoin: true });
+    if (await trialCreditAvailable(uid, id)) {
+      return res.status(409).json({ error: 'Your trial is already paid — pick a slot to book it.', alreadyPaid: true });
+    }
+
+    const ALLOWED = ['https://app.jiayou.fr', 'https://jiayou.fr', 'http://localhost:8081'];
+    const raw = String(req.body?.returnUrl || '').replace(/\/+$/, '');
+    const base = ALLOWED.includes(raw) ? raw : (process.env.BASE_URL || 'https://app.jiayou.fr');
+    const { rows: me } = await pool.query('SELECT email FROM users WHERE id = $1', [uid]);
+    const teacherName = (t.rows[0].name || 'teacher').slice(0, 60);
+    const meta = {
+      planName: 'trial_lesson', isTrial: '1', studentId: String(uid), teacherId: String(id),
+      credits: '1', unitPrice: String(TRIAL_PRICE), commissionRate: String(TRIAL_COMMISSION),
+      validDays: String(TRIAL_VALID_DAYS),
+    };
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      line_items: [{
+        quantity: 1,
+        price_data: {
+          currency: 'eur',
+          unit_amount: Math.round(TRIAL_PRICE * 100),
+          product_data: { name: `Trial lesson with ${teacherName}` },
+        },
+      }],
+      success_url: `${base}/?lesson_pack=success&teacher=${id}`,
+      cancel_url: `${base}/?lesson_pack=cancel&teacher=${id}`,
+      customer_email: me[0]?.email || undefined,
+      metadata: meta,
+      payment_intent_data: { metadata: meta },
+    });
+    res.json({ url: session.url });
+  } catch (e) { console.error('m/mentor trial checkout:', e); res.status(500).json({ error: 'Server error' }); }
 });
 
 // ── POST /api/m/mentors/:id/join : « Join the teacher » (après le cours d'essai) ─

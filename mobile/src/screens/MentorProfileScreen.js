@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import CatLoader from '../components/CatLoader';
 import { ErrorRetry } from '../components/ErrorRetry';
 import BottomSheet from '../ui/BottomSheet';
-import { getMentor, getMentorSlots, bookTrial, bookSlot, joinTeacher, getTeacherCredits } from '../api';
+import { getMentor, getMentorSlots, bookTrial, buyTrial, bookSlot, joinTeacher, getTeacherCredits } from '../api';
 import { Button } from '../ui';
 import { COLORS, SHADOW_CARD, TAB_CLEARANCE } from '../theme';
 import BuyLessonsSheet from '../components/teachers/BuyLessonsSheet';
@@ -69,14 +69,34 @@ function StatTile({ icon, value, label, accent }) {
 
 // Popup de réservation d'essai : créneaux du prof affichés dans le fuseau de l'ÉLÈVE
 // (le device formate les instants UTC en heure locale), groupés par jour.
-function TrialBookingSheet({ mentorId, mentorName, visible, onClose, onBooked, onNeedCredits, credits, onBuy, mode = 'trial' }) {
+function eurTrial(n) { const v = Number(n); return Number.isInteger(v) ? `${v}€` : `${v.toFixed(2)}€`; }
+
+function TrialBookingSheet({ mentorId, mentorName, visible, onClose, onBooked, onNeedCredits, credits, trial, onBuy, mode = 'trial' }) {
   const isTrial = mode === 'trial';
   const paidLesson = !isTrial && credits?.paidEnabled;
   const balance = credits?.balance || 0;
   const noCredits = paidLesson && balance <= 0;
+  const trialPaid = isTrial && trial?.paid;            // essai monétisé (6€)
+  const trialPrice = trial?.price ?? 6;
+  const trialLocked = trialPaid && !trial?.creditAvailable; // doit payer avant de réserver
   const [state, setState] = useState(null); // { slots, timezone, teacher_name }
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(null);
+  const [payBusy, setPayBusy] = useState(false);
+
+  async function payTrial() {
+    setPayBusy(true); setErr('');
+    try {
+      const origin = (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin)
+        ? window.location.origin : 'https://app.jiayou.fr';
+      const { url } = await buyTrial(mentorId, origin);
+      await Linking.openURL(url);
+      onClose?.();
+    } catch (e) {
+      if (e.data?.alreadyPaid) { onBooked?.(); return; } // crédit déjà là → recharge le profil
+      setErr(e.message || 'Could not start checkout');
+    } finally { setPayBusy(false); }
+  }
   const localTz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })();
 
   const reload = useCallback(() => { setErr(''); getMentorSlots(mentorId).then(setState).catch((e) => setErr(e.message)); }, [mentorId]);
@@ -112,6 +132,11 @@ function TrialBookingSheet({ mentorId, mentorName, visible, onClose, onBooked, o
         onNeedCredits?.();
         return;
       }
+      if (e.data?.needTrialPayment) {
+        setSelected(null);
+        payTrial();
+        return;
+      }
       const taken = e.data?.taken || e.taken;
       const already = e.data?.already || e.already;
       const msg = (already || /already/i.test(e.message || '')) ? 'You already have an upcoming lesson with this teacher.'
@@ -126,7 +151,9 @@ function TrialBookingSheet({ mentorId, mentorName, visible, onClose, onBooked, o
 
   // En-tête épuré : avatar à gauche + nom + pastille (crédits ou essai) + fuseau.
   const name = mentorName || state?.teacher_name || 'Teacher';
-  const pill = isTrial ? 'Free trial' : (paidLesson ? `${balance} lesson${balance !== 1 ? 's' : ''}` : null);
+  const pill = isTrial
+    ? (trialPaid ? `Trial · ${eurTrial(trialPrice)}` : 'Free trial')
+    : (paidLesson ? `${balance} lesson${balance !== 1 ? 's' : ''}` : null);
   const MentorHeader = (
     <View style={{ marginBottom: 18 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -145,6 +172,27 @@ function TrialBookingSheet({ mentorId, mentorName, visible, onClose, onBooked, o
       {localTz ? <Text style={{ fontSize: 13, color: '#8a93a5', marginTop: 14 }}>Time zone - {localTz}</Text> : null}
     </View>
   );
+
+  // Essai payant non encore payé : paywall (prix unique). On réserve APRÈS paiement.
+  if (trialLocked) {
+    return (
+      <BottomSheet visible={visible} onClose={onClose} maxHeightRatio={0.6}>
+        {MentorHeader}
+        <View style={{ backgroundColor: COLORS.jiayouSoft, borderRadius: 18, padding: 22, alignItems: 'center' }}>
+          <Ionicons name="school-outline" size={28} color={COLORS.jiayou} style={{ marginBottom: 10 }} />
+          <Text style={{ fontSize: 17, fontWeight: '800', color: '#1a1a2e', textAlign: 'center' }}>Book a trial lesson</Text>
+          <Text style={{ fontSize: 13, color: '#7a8aa8', textAlign: 'center', marginTop: 6 }}>
+            A one-time {eurTrial(trialPrice)} trial with {name}. Pick your slot right after payment.
+          </Text>
+        </View>
+        {err ? <Text style={{ color: COLORS.danger, fontSize: 13, fontWeight: '600', marginTop: 12, textAlign: 'center' }}>{err}</Text> : null}
+        <Button onPress={payTrial} loading={payBusy} icon="card" title={`Pay ${eurTrial(trialPrice)} to book`} fullWidth style={{ marginTop: 18 }} />
+        <Text style={{ fontSize: 11, color: COLORS.mutedLight, textAlign: 'center', marginTop: 10 }}>
+          You pay now; your teacher is paid after the trial takes place.
+        </Text>
+      </BottomSheet>
+    );
+  }
 
   // Étape 2 : écran de confirmation
   if (selected) {
@@ -220,11 +268,12 @@ export default function MentorProfileScreen({ id, initial, onBack }) {
   const [rel, setRel] = useState('none'); // none | trial_booked | trial_done | joined
   const [joining, setJoining] = useState(false);
   const [credits, setCredits] = useState(null); // { paidEnabled, unitPrice, balance, packSizes, nextExpiry }
+  const [trial, setTrial] = useState(null); // { paid, price, currency, creditAvailable }
   const [buyOpen, setBuyOpen] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
-    try { const r = await getMentor(id); setM(r.mentor); setRel(r.relationship || 'none'); }
+    try { const r = await getMentor(id); setM(r.mentor); setRel(r.relationship || 'none'); setTrial(r.trial || null); }
     catch (e) { setError(e.message); }
     finally { setLoading(false); }
   }, [id]);
@@ -320,7 +369,9 @@ export default function MentorProfileScreen({ id, initial, onBack }) {
       ) : rel === 'trial_booked' ? (
         <Button onPress={() => {}} disabled icon="checkmark-circle" title="Trial booked" fullWidth style={{ marginTop: 18 }} />
       ) : (
-        <Button onPress={() => setBooking(true)} icon="calendar" title="Book a trial class" fullWidth style={{ marginTop: 18 }} />
+        <Button onPress={() => setBooking(true)} icon="calendar"
+          title={trial?.paid ? `Book a trial · ${money(trial.price, trial.currency) || '6€'}` : 'Book a trial class'}
+          fullWidth style={{ marginTop: 18 }} />
       )}
     </View>
   );
@@ -389,6 +440,7 @@ export default function MentorProfileScreen({ id, initial, onBack }) {
         onBooked={() => { load(); refreshCredits(); }}
         onNeedCredits={() => setBuyOpen(true)}
         credits={credits}
+        trial={trial}
         onBuy={() => setBuyOpen(true)}
         mode={rel === 'joined' ? 'lesson' : 'trial'}
       />

@@ -114,8 +114,8 @@ export default function TeachersScreen({ onBack, initialMentorId, onOpenedInitia
             <CtaCard colors={['#4b5158', '#2b2f36']} icon="person-add" title="Invite your teacher" text="Earn 150 coins" onPress={openInvite} />
           </View>
 
-          {/* Filtres */}
-          {mentors.length > 0 && (
+          {/* Filtres : masqués tant que l'annuaire est petit (< 50 profs). */}
+          {mentors.length >= 50 && (
             <MentorFilters
               languages={languages}
               activeLang={activeLang} onLang={setActiveLang}

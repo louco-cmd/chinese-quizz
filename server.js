@@ -1757,6 +1757,8 @@ async function handleCheckoutSessionCompleted(session) {
     if (session.metadata?.planName === 'teacher_pro') return handleTeacherProCheckout(session);
     // Achat d'un package de cours payants (Rail B) → crédits, pas d'abonnement.
     if (session.metadata?.planName === 'lesson_package') return handleLessonPackageCheckout(session);
+    // Essai payant (prix unique 6€, commission 50%) : même handler, crédit d'1 cours flaggé is_trial.
+    if (session.metadata?.planName === 'trial_lesson') return handleLessonPackageCheckout(session);
 
     // ── Résolution FIABLE de l'utilisateur ──────────────────────────────────
     // `metadata.userId` (posé par nos endpoints create-checkout) EN PRIORITÉ.
@@ -1834,22 +1836,23 @@ async function handleLessonPackageCheckout(session) {
       console.error('🚨 [lesson_pack] metadata incomplète', session.id, m);
       return;
     }
+    const isTrial = m.isTrial === '1';
     const paymentIntentId = typeof session.payment_intent === 'string'
       ? session.payment_intent : (session.payment_intent?.id || null);
     const ins = await pool.query(
       `INSERT INTO lesson_packages
          (student_id, teacher_id, credits_total, credits_left, unit_price, currency, commission_rate,
-          status, stripe_checkout_session_id, stripe_payment_intent_id, paid_at, expires_at)
-       VALUES ($1,$2,$3,$3,$4,'EUR',$5,'active',$6,$7, NOW(), NOW() + make_interval(days => $8))
+          status, stripe_checkout_session_id, stripe_payment_intent_id, paid_at, expires_at, is_trial)
+       VALUES ($1,$2,$3,$3,$4,'EUR',$5,'active',$6,$7, NOW(), NOW() + make_interval(days => $8), $9)
        ON CONFLICT (stripe_checkout_session_id) WHERE stripe_checkout_session_id IS NOT NULL DO NOTHING
        RETURNING id`,
-      [studentId, teacherId, credits, unitPrice, commissionRate, session.id, paymentIntentId, validDays]);
+      [studentId, teacherId, credits, unitPrice, commissionRate, session.id, paymentIntentId, validDays, isTrial]);
     if (!ins.rows.length) { console.log('↩️ [lesson_pack] déjà traité', session.id); return; }
     const pkgId = ins.rows[0].id;
     await pool.query(
       `INSERT INTO lesson_credits_ledger (package_id, student_id, delta, reason) VALUES ($1,$2,$3,'purchase')`,
       [pkgId, studentId, credits]);
-    console.log('✅ [lesson_pack] package', pkgId, '=', credits, 'crédits · student', studentId, '→ teacher', teacherId);
+    console.log('✅ [lesson_pack]', isTrial ? 'TRIAL' : 'package', pkgId, '=', credits, 'crédits · student', studentId, '→ teacher', teacherId);
   } catch (e) { console.error('❌ handleLessonPackageCheckout:', e); }
 }
 
