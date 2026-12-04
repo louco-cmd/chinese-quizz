@@ -160,6 +160,26 @@ export default function DuelPlayScreen({ duelId, onExit }) {
         try { registerPositiveMoment({ scoreRatio: 1 }); } catch { /* noop */ }
       }
     } catch {
+      // Le POST a pu ABOUTIR côté serveur (score commité) alors que le client a
+      // coupé avant la réponse (timeout 15s / réseau lent / réveil compute). Avant
+      // d'afficher l'erreur, on RE-VÉRIFIE l'état du duel : si notre score est bien
+      // enregistré, on montre l'écran de résultat normal au lieu d'un faux échec.
+      try {
+        const d = await getDuel(duelId);
+        if (d && (d.already_played || d.status === 'completed')) {
+          submitted.current = true;
+          const completed = d.status === 'completed';
+          const won = d.result === 'won';
+          setResult({
+            duel_completed: completed,
+            you_won: won,
+            // winner_id non-null = défaite ; null = égalité (le rendu ne lit que ça).
+            winner_id: completed ? (d.result === 'draw' ? null : (d.opponent_id || 1)) : null,
+          });
+          if (completed && won) { try { registerPositiveMoment({ scoreRatio: 1 }); } catch { /* noop */ } }
+          return;
+        }
+      } catch { /* vérif impossible → on retombe sur l'erreur avec bouton Réessayer */ }
       setResult({ error: true });
     }
   }
@@ -249,7 +269,10 @@ export default function DuelPlayScreen({ duelId, onExit }) {
             <>
               <Ionicons name="alert-circle" size={44} color={COLORS.danger} />
               <Text style={{ marginTop: 10, color: COLORS.muted }}>{tr('dp_could_not_submit')}</Text>
-              <PrimaryBtn label={tr('dp_back_to_duels')} onPress={onExit} />
+              <PrimaryBtn label={tr('common_retry')} onPress={finish} />
+              <Pressable onPress={onExit} hitSlop={8} style={{ marginTop: 12 }}>
+                <Text style={{ color: COLORS.muted, fontWeight: '600', fontSize: 14 }}>{tr('dp_back_to_duels')}</Text>
+              </Pressable>
             </>
           ) : (
             <>
