@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import { View, Text, Image, StyleSheet, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../theme';
 import ContributionsHeatmap from '../components/account/ContributionsHeatmap';
@@ -91,7 +91,7 @@ const WrappedCard = forwardRef(function WrappedCard(
 
       {/* Titre : "Wrap Up" (script, contour blanc) chevauche "2026" (mb -61) */}
       <View style={{ marginTop: 44 * s, alignItems: 'center' }}>
-        <Text style={{ fontSize: 240 * s, lineHeight: 280 * s, fontWeight: '900', letterSpacing: -10 * s, color: '#1c3785', marginBottom: -160 * s }}>
+        <Text style={{ fontSize: 240 * s, lineHeight: 280 * s, fontWeight: '900', letterSpacing: -10 * s, color: '#1c3785', marginBottom: (Platform.OS === 'ios' ? -118 : -160) * s }}>
           {year}
         </Text>
         <OutlinedText
@@ -100,7 +100,7 @@ const WrappedCard = forwardRef(function WrappedCard(
           stroke={scriptFont ? 8 * s : 5 * s}
           style={{
             fontSize: scriptFont ? 250 * s : 150 * s,
-            lineHeight: scriptFont ? 300 * s : 180 * s,
+            lineHeight: scriptFont ? (Platform.OS === 'ios' ? 250 : 300) * s : 180 * s,
             includeFontPadding: true,
             fontFamily: scriptFont || undefined,
             fontStyle: scriptFont ? 'normal' : 'italic',
