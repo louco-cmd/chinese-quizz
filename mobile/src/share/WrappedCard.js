@@ -68,7 +68,7 @@ const WrappedCard = forwardRef(function WrappedCard(
       ref={ref}
       collapsable={false}
       style={{
-        width: W, height: H, backgroundColor: '#ffffff', borderRadius: 56 * s,
+        width: W, height: H, backgroundColor: '#ffffff',
         overflow: 'hidden', paddingTop: 80 * s, paddingHorizontal: padSide,
         alignItems: 'center',
       }}
@@ -150,7 +150,7 @@ const WrappedCard = forwardRef(function WrappedCard(
       <View pointerEvents="none" style={{ position: 'absolute', left: -padSide, right: -padSide, bottom: 0, top: 0 }}>
         <View style={{ position: 'absolute', left: 10 * s, bottom: 12 * s, width: 300 * s, height: 5 * s, borderRadius: 5 * s, backgroundColor: 'rgba(20,33,71,0.12)' }} />
         <Image source={CAT} style={{ position: 'absolute', left: 6 * s, bottom: 4 * s, width: 500 * s, height: 500 * s * (202 / 500), resizeMode: 'contain' }} />
-        <Image source={LOGO} style={{ position: 'absolute', right: 52 * s, bottom: 52 * s, width: 96 * s, height: 96 * s, borderRadius: 48 * s }} />
+        <Image source={LOGO} style={{ position: 'absolute', right: padSide, bottom: 52 * s, width: 96 * s, height: 96 * s, borderRadius: 48 * s }} />
       </View>
     </View>
   );
