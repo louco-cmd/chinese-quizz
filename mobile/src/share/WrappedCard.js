@@ -91,7 +91,7 @@ const WrappedCard = forwardRef(function WrappedCard(
 
       {/* Titre : "Wrap Up" (script, contour blanc) chevauche "2026" (mb -61) */}
       <View style={{ marginTop: 44 * s, alignItems: 'center' }}>
-        <Text style={{ fontSize: 240 * s, lineHeight: 280 * s, fontWeight: '900', letterSpacing: -10 * s, color: '#1c3785', marginBottom: (Platform.OS === 'ios' ? -118 : -160) * s }}>
+        <Text style={{ fontSize: 240 * s, lineHeight: 280 * s, fontWeight: '900', letterSpacing: -10 * s, color: '#1c3785', marginBottom: (Platform.OS === 'ios' ? -90 : -160) * s }}>
           {year}
         </Text>
         <OutlinedText
@@ -105,7 +105,9 @@ const WrappedCard = forwardRef(function WrappedCard(
             fontFamily: scriptFont || undefined,
             fontStyle: scriptFont ? 'normal' : 'italic',
             fontWeight: scriptFont ? '400' : '800',
-            letterSpacing: -3 * s,
+            // Police cursive : PAS d'espacement négatif (ça écrase/colle les lettres,
+            // illisible sur iOS). Léger négatif seulement pour le fallback italique.
+            letterSpacing: scriptFont ? 0 : -3 * s,
           }}
         />
       </View>
