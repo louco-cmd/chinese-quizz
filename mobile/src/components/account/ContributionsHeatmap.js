@@ -35,9 +35,18 @@ function daysUpToToday(year) {
 // On mesure la largeur, on calcule un nombre entier de colonnes et une taille de
 // carré ENTIÈRE, puis on laisse `gap` gérer l'espacement (pas de marges par case,
 // qui désynchronisaient le flex-wrap et faisaient se chevaucher les cases).
-export default function ContributionsHeatmap({ contributions, year, gap = 3, minSquare = 11 }) {
+//
+// Réutilisable : `palette` + `legendColor` pour un fond clair (ex. carte Wrap Up),
+// `fixedWidth` quand la largeur est connue (capture hors-écran, pas d'onLayout),
+// `showLegend={false}` pour fournir sa propre légende.
+export default function ContributionsHeatmap({
+  contributions, year, gap = 3, minSquare = 11, radius = 2,
+  palette = LEVEL_BG, fixedWidth, showLegend = true,
+  legendColor = 'rgba(255,255,255,0.75)',
+}) {
   const { t } = useT();
-  const [width, setWidth] = useState(0);
+  const [measured, setMeasured] = useState(0);
+  const width = fixedWidth || measured;
   const map = {};
   (contributions || []).forEach((c) => { map[c.date] = c.count; });
   const days = daysUpToToday(year);
@@ -50,15 +59,15 @@ export default function ContributionsHeatmap({ contributions, year, gap = 3, min
 
   return (
     <View>
-      <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View onLayout={fixedWidth ? undefined : (e) => setMeasured(e.nativeEvent.layout.width)}>
         {cols > 0 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, width: usedWidth }}>
             {days.map((date) => (
               <View
                 key={date}
                 style={{
-                  width: size, height: size, borderRadius: 2,
-                  backgroundColor: LEVEL_BG[level(map[date] || 0)],
+                  width: size, height: size, borderRadius: radius,
+                  backgroundColor: palette[level(map[date] || 0)],
                 }}
               />
             ))}
@@ -67,13 +76,15 @@ export default function ContributionsHeatmap({ contributions, year, gap = 3, min
       </View>
 
       {/* Pied : légende Less/More CENTRÉE sous la grille. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 8 }}>
-        <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 11 }}>{t('ah_less')}</Text>
-        {LEVEL_BG.map((bg, i) => (
-          <View key={i} style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: bg }} />
-        ))}
-        <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 11 }}>{t('ah_more')}</Text>
-      </View>
+      {showLegend && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 8 }}>
+          <Text style={{ color: legendColor, fontSize: 11 }}>{t('ah_less')}</Text>
+          {palette.map((bg, i) => (
+            <View key={i} style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: bg }} />
+          ))}
+          <Text style={{ color: legendColor, fontSize: 11 }}>{t('ah_more')}</Text>
+        </View>
+      )}
     </View>
   );
 }

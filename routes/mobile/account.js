@@ -191,6 +191,58 @@ router.put('/api/m/account', requireToken, async (req, res) => {
   }
 });
 
+// ── GET /api/m/wrapped : récap annuel "Jiayou Wrap Up" (carte partageable) ────
+// Stats GLOBALES (tous parcours confondus) scopées à l'ANNÉE EN COURS. La heatmap
+// = jours de pratique (un quiz OU un duel joué), même logique que le calendrier de
+// /account. NB : "mots maîtrisés" = état cumulé (score ≥ 85, même seuil que la
+// page Account), donc tout-temps et non scopé à l'année (la maîtrise n'a pas de date).
+router.get('/api/m/wrapped', requireToken, async (req, res) => {
+  try {
+    const uid = req.tokenUser.id;
+    const year = new Date().getFullYear();
+    const [me, days, quizzes, duelsWon, words] = await Promise.all([
+      pool.query('SELECT name, avatar_icon, avatar_color, learning_lang, native_lang FROM users WHERE id = $1', [uid]),
+      // Événement = quiz OU duel joué. Date de jeu du joueur : created_at s'il
+      // challenge (il joue à la création), completed_at s'il répond.
+      pool.query(
+        `SELECT d, COUNT(*)::int AS c FROM (
+           SELECT DATE(date_completed) AS d FROM quiz_history
+             WHERE user_id = $1 AND EXTRACT(YEAR FROM date_completed) = $2
+           UNION ALL
+           SELECT DATE(CASE WHEN challenger_id = $1 THEN created_at ELSE completed_at END) AS d
+             FROM duels
+             WHERE (challenger_id = $1 OR opponent_id = $1)
+               AND (challenger_id = $1 OR status = 'completed')
+               AND (CASE WHEN challenger_id = $1 THEN created_at ELSE completed_at END) IS NOT NULL
+               AND EXTRACT(YEAR FROM (CASE WHEN challenger_id = $1 THEN created_at ELSE completed_at END)) = $2
+         ) ev GROUP BY d ORDER BY d ASC`, [uid, year]),
+      pool.query('SELECT COUNT(*)::int AS n FROM quiz_history WHERE user_id = $1 AND EXTRACT(YEAR FROM date_completed) = $2', [uid, year]),
+      pool.query("SELECT COUNT(*)::int AS n FROM duels WHERE winner_id = $1 AND status = 'completed' AND completed_at IS NOT NULL AND EXTRACT(YEAR FROM completed_at) = $2", [uid, year]),
+      pool.query('SELECT COUNT(*)::int AS n FROM user_mots WHERE user_id = $1 AND COALESCE(score,0) >= 85', [uid]),
+    ]);
+    const dayRows = days.rows.map((r) => ({
+      date: r.d instanceof Date ? r.d.toISOString().split('T')[0] : String(r.d),
+      count: parseInt(r.c, 10) || 0,
+    }));
+    res.json({
+      year,
+      name: me.rows[0]?.name || '',
+      avatar_icon: me.rows[0]?.avatar_icon || null,
+      avatar_color: me.rows[0]?.avatar_color || null,
+      learning_lang: me.rows[0]?.learning_lang || 'zh',
+      native_lang: me.rows[0]?.native_lang || 'en',
+      daysActive: dayRows.length,
+      quizzes: quizzes.rows[0].n,
+      duelsWon: duelsWon.rows[0].n,
+      wordsMastered: words.rows[0].n,
+      days: dayRows, // [{date,count}] → heatmap construite côté client
+    });
+  } catch (e) {
+    console.error('m/wrapped error:', e);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // ── GET /api/m/users/:id : profil public d'un joueur (page user-profile EJS) ──
 // Identité + stats globales + maîtrise (pinyin/caractères) + répartition HSK.
 router.get('/api/m/users/:id', requireToken, async (req, res) => {

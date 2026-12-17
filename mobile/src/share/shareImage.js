@@ -14,9 +14,10 @@ import { Platform } from 'react-native';
 // masqué PARTOUT, même si le module natif est bien embarqué dans le binaire.
 const SHARE_CARD_ENABLED = false;
 
-// Le partage image est-il disponible sur CE build ? (affiche/masque l'entrée UI)
-export function imageShareAvailable() {
-  if (!SHARE_CARD_ENABLED) return false; // kill-switch tant que le design n'est pas prêt
+// La capture + partage image natifs sont-ils EMBARQUÉS dans ce build ? (détection
+// pure, SANS kill-switch — utilisée par les features qui ont leur propre flag,
+// ex. "Wrap Up"). NE charge PAS les modules natifs (cf. en-tête).
+export function nativeCaptureAvailable() {
   if (Platform.OS === 'web') return false; // capture image = natif pour l'instant
   try {
     const core = require('expo-modules-core');
@@ -31,10 +32,16 @@ export function imageShareAvailable() {
   }
 }
 
+// Le partage image est-il disponible pour l'ANCIENNE ProgressShareCard ? (gardée
+// dormante par SHARE_CARD_ENABLED tant que son visuel reste un placeholder).
+export function imageShareAvailable() {
+  return SHARE_CARD_ENABLED && nativeCaptureAvailable();
+}
+
 // Capture la vue référencée puis ouvre la feuille de partage native.
 // Renvoie true si le partage s'est ouvert, false sinon (jamais throw).
 export async function captureAndShare(ref, { dialogTitle = 'Jiayou' } = {}) {
-  if (!imageShareAvailable() || !ref?.current) return false;
+  if (!nativeCaptureAvailable() || !ref?.current) return false;
   try {
     const { captureRef } = require('react-native-view-shot');
     const Sharing = require('expo-sharing');

@@ -496,6 +496,11 @@ export function updateAccount(fields) {
   return request('/api/m/account', { method: 'PUT', body: fields });
 }
 
+// Récap annuel "Jiayou Wrap Up" (carte partageable).
+export function getWrapped() {
+  return request('/api/m/wrapped');
+}
+
 // Cache mémoire des réglages : préchargé depuis la page Compte pour que
 // l'ouverture des Réglages (slide) soit instantanée, sans spinner.
 let _settingsCache = null;

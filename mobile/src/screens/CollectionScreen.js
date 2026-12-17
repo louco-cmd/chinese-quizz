@@ -6,7 +6,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { speak as ttsspeak, stop as ttsstop } from '../tts';
 import { Loading, ErrorRetry } from '../components/ErrorRetry';
-import { Button, Modal } from '../ui';
+import { Button, Modal, Banner } from '../ui';
+import WrappedShareDrawer from '../share/WrappedShareDrawer';
+import { wrappedBannerVisible } from '../share/wrappedConfig';
 import HanziStroke from '../components/HanziStroke';
 import { evoStops, EvolutionHero, EraSlider } from '../components/CharEvolution';
 import { COLORS, SHADOW_CARD_FLAT, TAB_CLEARANCE } from '../theme';
@@ -73,6 +75,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   const [words, setWords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [wrappedOpen, setWrappedOpen] = useState(false); // drawer récap annuel (bannière Home)
   const [idx, setIdx] = useState(0);
   const [hideTranslation, setHideTranslation] = useState(false);
   const [view, setView] = useState('card');
@@ -728,10 +731,25 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
 
   return (
     <Animated.View style={{ flex: 1, backgroundColor: COLORS.page, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 16, opacity: screenFade, transform: [{ scale: screenScale }] }}>
+      {/* Bannière saisonnière "Jiayou Wrap Up" (flag OTA) — ouvre le drawer récap. */}
+      {wrappedBannerVisible() && (
+        <View style={{ width: cardW, marginBottom: 10 }}>
+          <Banner
+            tone="primary"
+            icon="sparkles"
+            title={tr('wr_banner_title').replace('{year}', String(new Date().getFullYear()))}
+            action={() => setWrappedOpen(true)}
+            actionLabel={tr('wr_banner_cta')}
+          />
+        </View>
+      )}
+
       {/* Gélule filtre posée au-dessus de la carte, alignée à droite. */}
       <View style={{ width: cardW, flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 10 }}>
         {filterPill}
       </View>
+
+      <WrappedShareDrawer visible={wrappedOpen} onClose={() => setWrappedOpen(false)} t={tr} />
 
       <Animated.View {...cardPan.panHandlers} style={{ width: cardW, height: cardH, opacity: fade }}>
         <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 24, padding: 18, ...SHADOW_CARD_FLAT }}>

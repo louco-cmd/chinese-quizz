@@ -15,6 +15,8 @@ import CoursePage from './CoursePage';
 import MyTeacherScreen from './MyTeacherScreen';
 import ProgressShareCard from '../share/ProgressShareCard';
 import { imageShareAvailable, captureAndShare } from '../share/shareImage';
+import WrappedShareDrawer from '../share/WrappedShareDrawer';
+import { WRAPPED_ENABLED } from '../share/wrappedConfig';
 import { ErrorRetry } from '../components/ErrorRetry';
 import { getAccount, getStudentClasses, getUpcomingSessions, prefetchSettings } from '../api';
 import { useT } from '../i18n';
@@ -53,6 +55,7 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
   const [shareOpen, setShareOpen] = useState(false); // popup "partager ma progression"
   const [sharing, setSharing] = useState(false);
   const shareCardRef = useRef(null);
+  const [wrappedOpen, setWrappedOpen] = useState(false); // drawer "récap annuel Wrap Up"
   const { width } = useWindowDimensions();
   const isDesktop = width >= 992;
 
@@ -168,6 +171,25 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
 
         {/* Corps centré et borné à 1200px comme .account-layout de l'EJS */}
         <View style={{ width: '100%', maxWidth: 1200, alignSelf: 'center', paddingHorizontal: hPad, paddingVertical: 16 }}>
+          {/* Entrée "Jiayou Wrap Up" — récap annuel partageable (flag OTA). */}
+          {WRAPPED_ENABLED && (
+            <Pressable
+              onPress={() => setWrappedOpen(true)}
+              style={{
+                flexDirection: 'row', alignItems: 'center', gap: 12,
+                backgroundColor: COLORS.jiayou, borderRadius: 18,
+                paddingVertical: 16, paddingHorizontal: 18, marginBottom: 16,
+              }}
+            >
+              <Text style={{ fontSize: 24 }}>🎉</Text>
+              <View style={{ flex: 1 }}>
+                <Text weight="800" color="#fff" style={{ fontSize: 16 }}>{t('wr_entry')}</Text>
+                <Text color="rgba(255,255,255,0.85)" style={{ fontSize: 13, marginTop: 1 }}>{t('wr_subtitle')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={22} color="rgba(255,255,255,0.9)" />
+            </Pressable>
+          )}
+
           <View style={isDesktop ? { flexDirection: 'row', alignItems: 'flex-start', gap: 24 } : null}>
             {/* ── Colonne gauche : Your info (sticky sur desktop) ── */}
             <View
@@ -271,6 +293,9 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
           onPress={async () => { setSharing(true); await captureAndShare(shareCardRef, { dialogTitle: t('sh_title') }); setSharing(false); }}
         />
       </Modal>
+
+      {/* Récap annuel "Jiayou Wrap Up" (drawer + partage story). */}
+      <WrappedShareDrawer visible={wrappedOpen} onClose={() => setWrappedOpen(false)} t={t} />
     </View>
   );
 }
