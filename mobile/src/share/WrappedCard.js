@@ -91,7 +91,7 @@ const WrappedCard = forwardRef(function WrappedCard(
 
       {/* Titre : "Wrap Up" (script, contour blanc) chevauche "2026" (mb -61) */}
       <View style={{ marginTop: 44 * s, alignItems: 'center' }}>
-        <Text style={{ fontSize: 240 * s, lineHeight: 280 * s, fontWeight: '900', letterSpacing: -10 * s, color: '#1c3785', marginBottom: -61 * s }}>
+        <Text style={{ fontSize: 240 * s, lineHeight: 280 * s, fontWeight: '900', letterSpacing: -10 * s, color: '#1c3785', marginBottom: -110 * s }}>
           {year}
         </Text>
         <OutlinedText
