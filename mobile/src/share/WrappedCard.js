@@ -153,8 +153,8 @@ const WrappedCard = forwardRef(function WrappedCard(
 
       {/* Chat : couche pleine largeur qui déborde à gauche (décoratif). */}
       <View pointerEvents="none" style={{ position: 'absolute', left: -padSide, right: -padSide, bottom: 0, top: 0 }}>
-        <View style={{ position: 'absolute', left: 10 * s, bottom: 12 * s, width: 440 * s, height: 5 * s, borderRadius: 5 * s, backgroundColor: 'rgba(20,33,71,0.12)' }} />
-        <Image source={CAT} style={{ position: 'absolute', left: 6 * s, bottom: 4 * s, width: 700 * s, height: 700 * s * (202 / 500), resizeMode: 'contain' }} />
+        <View style={{ position: 'absolute', left: 10 * s, bottom: 12 * s, width: 360 * s, height: 5 * s, borderRadius: 5 * s, backgroundColor: 'rgba(20,33,71,0.12)' }} />
+        <Image source={CAT} style={{ position: 'absolute', left: 6 * s, bottom: 4 * s, width: 560 * s, height: 560 * s * (202 / 500), resizeMode: 'contain' }} />
       </View>
 
       {/* Logo : élément de FLUX right-aligné dans la boîte de contenu (qui respecte
