@@ -62,7 +62,7 @@ export default function WrappedShareDrawer({ visible, onClose, t }) {
         ) : null
       }
     >
-      <Text variant="subtitle" weight="800" align="center" style={{ marginBottom: 4 }}>
+      <Text variant="subtitle" weight="800" align="center" style={{ marginTop: 10, marginBottom: 4 }}>
         {tr('wr_title')}
       </Text>
       <Text variant="muted" align="center" style={{ marginBottom: 16 }}>

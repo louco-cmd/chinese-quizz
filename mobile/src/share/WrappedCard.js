@@ -129,9 +129,9 @@ const WrappedCard = forwardRef(function WrappedCard(
           palette={HEAT}
           fixedWidth={panelInnerW}
           showLegend={false}
-          gap={Math.max(2, 5 * s)}
-          minSquare={Math.max(6, 20 * s)}
-          radius={Math.max(1.5, 4 * s)}
+          gap={Math.max(2, 4 * s)}
+          minSquare={Math.max(8, 24 * s)}
+          radius={Math.max(2, 4 * s)}
         />
       </View>
 
@@ -145,11 +145,12 @@ const WrappedCard = forwardRef(function WrappedCard(
         <Stat s={s} icon="⚔️" value={duelsWon} label={tr('wr_stat_duels')} />
       </View>
 
-      {/* Zone basse plein-cadre : ligne de sol + chat posé dessus + logo rond. */}
+      {/* Zone basse : chat + logo, gardés À L'INTÉRIEUR du cadre (Android ne clippe
+          pas les coins arrondis en overflow:hidden, donc aucun débord négatif). */}
       <View pointerEvents="none" style={{ position: 'absolute', left: -padSide, right: -padSide, bottom: 0, top: 0 }}>
-        <View style={{ position: 'absolute', left: -90 * s, bottom: 10 * s, width: 700 * s, height: 5 * s, borderRadius: 5 * s, backgroundColor: 'rgba(20,33,71,0.14)' }} />
-        <Image source={CAT} style={{ position: 'absolute', left: -90 * s, bottom: -6 * s, width: 560 * s, height: 560 * s * (202 / 500), resizeMode: 'contain' }} />
-        <Image source={LOGO} style={{ position: 'absolute', right: 26 * s, bottom: 27 * s, width: 100 * s, height: 100 * s, borderRadius: 50 * s }} />
+        <View style={{ position: 'absolute', left: 10 * s, bottom: 12 * s, width: 300 * s, height: 5 * s, borderRadius: 5 * s, backgroundColor: 'rgba(20,33,71,0.12)' }} />
+        <Image source={CAT} style={{ position: 'absolute', left: 6 * s, bottom: 4 * s, width: 500 * s, height: 500 * s * (202 / 500), resizeMode: 'contain' }} />
+        <Image source={LOGO} style={{ position: 'absolute', right: 52 * s, bottom: 52 * s, width: 96 * s, height: 96 * s, borderRadius: 48 * s }} />
       </View>
     </View>
   );
