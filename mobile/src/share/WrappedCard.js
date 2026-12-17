@@ -91,7 +91,7 @@ const WrappedCard = forwardRef(function WrappedCard(
 
       {/* Titre : "Wrap Up" (script, contour blanc) chevauche "2026" (mb -61) */}
       <View style={{ marginTop: 44 * s, alignItems: 'center' }}>
-        <Text style={{ fontSize: 240 * s, lineHeight: 280 * s, fontWeight: '900', letterSpacing: -10 * s, color: '#1c3785', marginBottom: -110 * s }}>
+        <Text style={{ fontSize: 240 * s, lineHeight: 280 * s, fontWeight: '900', letterSpacing: -10 * s, color: '#1c3785', marginBottom: -160 * s }}>
           {year}
         </Text>
         <OutlinedText
@@ -100,7 +100,8 @@ const WrappedCard = forwardRef(function WrappedCard(
           stroke={scriptFont ? 8 * s : 5 * s}
           style={{
             fontSize: scriptFont ? 250 * s : 150 * s,
-            lineHeight: scriptFont ? 200 * s : 160 * s,
+            lineHeight: scriptFont ? 300 * s : 180 * s,
+            includeFontPadding: true,
             fontFamily: scriptFont || undefined,
             fontStyle: scriptFont ? 'normal' : 'italic',
             fontWeight: scriptFont ? '400' : '800',
@@ -112,7 +113,7 @@ const WrappedCard = forwardRef(function WrappedCard(
       {/* Calendrier de pratique — "unboxé" : directement sur le fond, sans carte */}
       <View style={{ marginTop: 44 * s, width: '100%' }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 * s }}>
-          <Text style={{ fontSize: 30 * s, fontWeight: '800', color: '#25365e' }}>{heatTitle}</Text>
+          <Text style={{ fontSize: 42 * s, fontWeight: '800', color: '#25365e' }}>{heatTitle}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 * s }}>
             <Text style={{ fontSize: 21 * s, color: '#8194b9', fontWeight: '700' }}>{tr('wr_less')}</Text>
             {[1, 2, 3, 4].map((l) => (
