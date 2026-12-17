@@ -7,7 +7,7 @@
 //                              (par OTA) quand la période fin d'année est passée.
 // ─────────────────────────────────────────────────────────────────────────────
 export const WRAPPED_ENABLED = true;
-export const WRAPPED_BANNER_ENABLED = true;
+export const WRAPPED_BANNER_ENABLED = false;
 
 // La bannière Home s'affiche-t-elle ? (master + flag bannière)
 export function wrappedBannerVisible() {
