@@ -148,13 +148,20 @@ const WrappedCard = forwardRef(function WrappedCard(
 
       {/* Zone basse : chat + logo, gardés À L'INTÉRIEUR du cadre (Android ne clippe
           pas les coins arrondis en overflow:hidden, donc aucun débord négatif). */}
-      {/* Zone basse : couche pleine largeur SANS padding (left/right:-padSide), donc
-          right:padSide = exactement le bord droit du contenu (même marge que les
-          cartes de stats), sans ambiguïté sur le padding du parent. */}
+      {/* Espace flexible : pousse la rangée du logo tout en bas. */}
+      <View style={{ flex: 1, width: '100%' }} />
+
+      {/* Chat : couche pleine largeur qui déborde à gauche (décoratif). */}
       <View pointerEvents="none" style={{ position: 'absolute', left: -padSide, right: -padSide, bottom: 0, top: 0 }}>
         <View style={{ position: 'absolute', left: 10 * s, bottom: 12 * s, width: 440 * s, height: 5 * s, borderRadius: 5 * s, backgroundColor: 'rgba(20,33,71,0.12)' }} />
         <Image source={CAT} style={{ position: 'absolute', left: 6 * s, bottom: 4 * s, width: 700 * s, height: 700 * s * (202 / 500), resizeMode: 'contain' }} />
-        <Image source={LOGO} style={{ position: 'absolute', right: padSide, bottom: 60 * s, width: 96 * s, height: 96 * s, borderRadius: 48 * s }} />
+      </View>
+
+      {/* Logo : élément de FLUX right-aligné dans la boîte de contenu (qui respecte
+          le padding du cadre) → même marge à droite que les cartes de stats.
+          Placé en dernier → dessiné au-dessus du chat. */}
+      <View style={{ width: '100%', alignItems: 'flex-end', marginBottom: 60 * s }}>
+        <Image source={LOGO} style={{ width: 96 * s, height: 96 * s, borderRadius: 48 * s }} />
       </View>
     </View>
   );
