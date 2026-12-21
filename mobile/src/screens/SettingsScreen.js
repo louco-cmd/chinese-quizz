@@ -370,6 +370,13 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
             <SettingsRow icon="ribbon" iconColor="#555" iconBg="#f0f0f0" label={t('set_credits')} onPress={() => onOpen?.('credits')} />
           </SettingsGroup>
 
+          {/* ── Admin (réservé — visible uniquement pour l'admin) ── */}
+          {s?.is_admin && (
+            <SettingsGroup title="Admin">
+              <SettingsRow icon="stats-chart" iconColor="#0d6efd" iconBg="#e8f0ff" label="Activity & retention" sub="Active users, weekly churn" onPress={() => onOpen?.('admin-stats')} />
+            </SettingsGroup>
+          )}
+
           {/* ── Danger zone ── */}
           <SettingsGroup title={t('set_grp_danger')}>
             <SettingsRow icon="download-outline" label={exporting ? t('set_export_wait') : t('set_export')} onPress={doExport} />

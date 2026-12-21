@@ -283,6 +283,10 @@ export function getWallet() {
 export function searchUsers(q) {
   return request(`/api/m/users/search?q=${encodeURIComponent(q)}`);
 }
+// Admin-only : stats d'activité + rétention/churn hebdo (403 si non-admin).
+export function getAdminStats() {
+  return request('/api/m/admin/stats');
+}
 export function sendRedEnvelope({ recipientId, amount, message }) {
   return request('/api/m/bank/red-envelope', { method: 'POST', body: { recipientId, amount, message } });
 }

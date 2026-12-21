@@ -168,4 +168,71 @@ router.get('/api/m/admin/edit-activity', requireToken, async (req, res) => {
   }
 });
 
+// ── GET /api/m/admin/stats : utilisateurs actifs + rétention/churn hebdo ──────
+// "Actif" = a FAIT quelque chose (révision de mot, duel, mouvement de coins) —
+// il n'y a pas d'événement "ouverture d'app" loggé, et last_login ne bouge pas
+// (JWT persistant). Rétention W = actifs en W qui l'étaient déjà en W-1.
+router.get('/api/m/admin/stats', requireToken, async (req, res) => {
+  if (!isAdminReq(req)) return res.status(403).json({ error: 'Forbidden' });
+  try {
+    const ACTIVITY = `
+      SELECT user_id, last_seen::timestamp AS ts FROM user_mots WHERE last_seen IS NOT NULL
+      UNION ALL SELECT challenger_id, created_at FROM duels
+      UNION ALL SELECT opponent_id, created_at FROM duels
+      UNION ALL SELECT user_id, created_at FROM transactions`;
+
+    const [summary, weeks] = await Promise.all([
+      pool.query(`
+        WITH last_act AS (
+          SELECT user_id, MAX(ts) AS last_active FROM (${ACTIVITY}) a GROUP BY user_id
+        )
+        SELECT
+          (SELECT COUNT(*)::int FROM users)                                            AS total_users,
+          (SELECT COUNT(*)::int FROM users WHERE created_at >= now() - interval '7 days')  AS new_7d,
+          (SELECT COUNT(*)::int FROM users WHERE created_at >= now() - interval '30 days') AS new_30d,
+          COUNT(*)::int                                                                AS ever_active,
+          COUNT(*) FILTER (WHERE last_active >= now() - interval '1 day')::int         AS active_1d,
+          COUNT(*) FILTER (WHERE last_active >= now() - interval '7 days')::int        AS active_7d,
+          COUNT(*) FILTER (WHERE last_active >= now() - interval '30 days')::int       AS active_30d,
+          COUNT(*) FILTER (WHERE last_active >= now() - interval '90 days')::int       AS active_90d
+        FROM last_act`),
+      pool.query(`
+        WITH weekly AS (
+          SELECT DISTINCT user_id, date_trunc('week', ts) AS wk
+          FROM (${ACTIVITY}) a
+          WHERE ts >= date_trunc('week', now()) - interval '12 weeks' AND ts < date_trunc('week', now())
+        ),
+        wk_active AS (SELECT wk, COUNT(DISTINCT user_id)::int AS active FROM weekly GROUP BY wk),
+        retained AS (
+          SELECT cur.wk, COUNT(*)::int AS retained
+          FROM weekly cur JOIN weekly prev
+            ON prev.user_id = cur.user_id AND prev.wk = cur.wk - interval '1 week'
+          GROUP BY cur.wk
+        )
+        SELECT to_char(a.wk,'YYYY-MM-DD') AS week_start,
+               a.active,
+               COALESCE(r.retained,0)                                            AS retained,
+               pa.active                                                         AS prev_active,
+               GREATEST(a.active - COALESCE(r.retained,0), 0)                     AS new_or_back,
+               ROUND(100.0*COALESCE(r.retained,0)/NULLIF(pa.active,0),1)::float  AS retention_pct
+        FROM wk_active a
+        LEFT JOIN retained r  ON r.wk  = a.wk
+        LEFT JOIN wk_active pa ON pa.wk = a.wk - interval '1 week'
+        ORDER BY a.wk`),
+    ]);
+
+    res.json({
+      at: new Date().toISOString(),
+      summary: summary.rows[0],
+      weeks: weeks.rows.map((w) => ({
+        ...w,
+        churn_pct: w.retention_pct == null ? null : Math.round((100 - w.retention_pct) * 10) / 10,
+      })),
+    });
+  } catch (e) {
+    console.error('m/admin stats error:', e);
+    res.status(500).json({ error: 'Stats failed' });
+  }
+});
+
 };

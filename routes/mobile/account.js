@@ -527,7 +527,9 @@ router.get('/api/m/settings', requireToken, async (req, res) => {
     );
     if (!rows.length) return res.status(404).json({ error: 'Not found' });
     const u = rows[0];
+    const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'locochet.08@gmail.com').toLowerCase();
     res.json({
+      is_admin: (req.tokenUser.email || '').toLowerCase() === ADMIN_EMAIL,
       quiz_direction: u.quiz_direction || 'en→zh',
       learning_lang: u.learning_lang || 'zh',
       native_lang: u.native_lang || 'en',

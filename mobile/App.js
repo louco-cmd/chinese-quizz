@@ -27,6 +27,7 @@ import DuelsScreen from './src/screens/DuelsScreen';
 import AccountScreen from './src/screens/AccountScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import TrophiesScreen from './src/screens/TrophiesScreen';
+import AdminStatsScreen from './src/screens/AdminStatsScreen';
 import BankScreen from './src/screens/BankScreen';
 import PricingScreen from './src/screens/PricingScreen';
 import StoreScreen from './src/screens/StoreScreen';
@@ -427,6 +428,7 @@ function App() {
       case 'account': return <AccountScreen onLogout={logout} onNavigate={setTab} onStartQuiz={startPackQuiz} onOpenTrophies={() => { setBankReturn('account'); setTab('trophies'); }} onVideoCall={setVideoCallLesson} />;
       case 'settings': return <SettingsScreen onLogout={logout} onOpen={handleSettingsOpen} onOpenTeacher={openTeacher} onBack={() => setTab('account')} isPremium={!!profile?.isPremium} />;
       case 'trophies': return <TrophiesScreen onBack={() => setTab(bankReturn || 'settings')} />;
+      case 'admin-stats': return <AdminStatsScreen onBack={() => setTab('settings')} />;
       case 'bank': return <BankScreen onBack={() => setTab(bankReturn)} />;
       case 'pricing': return <PricingScreen onBack={() => setTab(bankReturn)} isPremium={!!profile?.isPremium} onPurchased={() => loadProfile({ route: false })} />;
       case 'store': return <StoreScreen onCreate={() => { setEditPack(null); setTab('create-pack'); }} canCreate onStartQuiz={startPackQuiz} onEditPack={startEditPack} onUpgrade={() => { setBankReturn('store'); setTab('pricing'); }} initialSort={storeSort} onSortConsumed={() => setStoreSort(null)} />;
