@@ -13,10 +13,27 @@ const inputStyle = {
 };
 const GOLD_BG = '#fff8e1', GOLD_FG = '#856404';
 
+// Petit avatar d'un destinataire : icône choisie sur sa couleur, sinon l'initiale.
+function RecipientAvatar({ user, size = 34 }) {
+  const bg = user?.avatar_color || '#e3f0ff';
+  const initial = (user?.name || '?').trim().charAt(0).toUpperCase() || '?';
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      {user?.avatar_icon ? (
+        <Ionicons name={user.avatar_icon} size={size * 0.52} color="#fff" />
+      ) : (
+        <Text style={{ color: COLORS.jiayou, fontWeight: '800', fontSize: size * 0.44 }}>{initial}</Text>
+      )}
+    </View>
+  );
+}
+
 // ── Composer & envoyer une red envelope (drawer) ──
 export function SendRedEnvelopePopup({ visible, onClose, balance, onSent }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [searchErr, setSearchErr] = useState(false);
   const [selected, setSelected] = useState(null);
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
@@ -27,9 +44,12 @@ export function SendRedEnvelopePopup({ visible, onClose, balance, onSent }) {
   const timer = useRef(null);
   useEffect(() => {
     clearTimeout(timer.current);
-    if (selected || !query.trim()) { setResults([]); return; }
+    if (selected || !query.trim()) { setResults([]); setSearching(false); setSearchErr(false); return; }
+    setSearching(true); setSearchErr(false);
     timer.current = setTimeout(async () => {
-      try { const d = await searchUsers(query.trim()); setResults(d.users || []); } catch { /* noop */ }
+      try { const d = await searchUsers(query.trim()); setResults(d.users || []); }
+      catch { setSearchErr(true); setResults([]); }
+      finally { setSearching(false); }
     }, 300);
     return () => clearTimeout(timer.current);
   }, [query, selected]);
@@ -78,22 +98,35 @@ export function SendRedEnvelopePopup({ visible, onClose, balance, onSent }) {
           {/* Destinataire */}
           <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 4 }}>To</Text>
           {selected ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#eef4ff', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 12 }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: COLORS.jiayou }}>{selected.name}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: '#eef4ff', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12 }}>
+              <RecipientAvatar user={selected} />
+              <Text style={{ fontSize: 15, fontWeight: '700', color: COLORS.jiayou, flex: 1 }} numberOfLines={1}>{selected.name}</Text>
               <Pressable onPress={() => setSelected(null)} hitSlop={8}><Ionicons name="close-circle" size={18} color={COLORS.jiayou} /></Pressable>
             </View>
           ) : (
             <View style={{ marginBottom: 12 }}>
               <TextInput value={query} onChangeText={setQuery} placeholder="Search a friend by name…" placeholderTextColor={COLORS.mutedLight} autoCapitalize="none" style={inputStyle} />
-              {results.length ? (
-                <View style={{ borderWidth: 1, borderColor: COLORS.line, borderRadius: 12, marginTop: 6, overflow: 'hidden' }}>
-                  {results.map((u, i) => (
-                    <Pressable key={u.id} onPress={() => { setSelected(u); setQuery(''); }}
-                      style={{ paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: i === results.length - 1 ? 0 : 1, borderColor: '#f2f2f4' }}>
-                      <Text style={{ fontSize: 15, color: '#1a1a2e' }}>{u.name}</Text>
-                    </Pressable>
-                  ))}
-                </View>
+              {query.trim() ? (
+                searching ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingVertical: 10, marginTop: 4 }}>
+                    <ActivityIndicator size="small" color={COLORS.muted} />
+                    <Text style={{ fontSize: 13.5, color: COLORS.mutedLight }}>Searching…</Text>
+                  </View>
+                ) : searchErr ? (
+                  <Text style={{ fontSize: 13.5, color: COLORS.danger, paddingHorizontal: 4, paddingVertical: 10, marginTop: 4 }}>Couldn’t search right now. Try again.</Text>
+                ) : results.length ? (
+                  <View style={{ borderWidth: 1, borderColor: COLORS.line, borderRadius: 12, marginTop: 6, overflow: 'hidden' }}>
+                    {results.map((u, i) => (
+                      <Pressable key={u.id} onPress={() => { setSelected(u); setQuery(''); }}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: i === results.length - 1 ? 0 : 1, borderColor: '#f2f2f4' }}>
+                        <RecipientAvatar user={u} />
+                        <Text style={{ fontSize: 15, color: '#1a1a2e', flex: 1 }} numberOfLines={1}>{u.name}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : (
+                  <Text style={{ fontSize: 13.5, color: COLORS.mutedLight, paddingHorizontal: 4, paddingVertical: 10, marginTop: 4 }}>No one found by that name.</Text>
+                )
               ) : null}
             </View>
           )}

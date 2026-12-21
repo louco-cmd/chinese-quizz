@@ -869,13 +869,22 @@ router.get('/api/m/wallet', requireToken, async (req, res) => {
 // ── GET /api/m/users/search?q= : trouver un destinataire (par nom) ───────────
 router.get('/api/m/users/search', requireToken, async (req, res) => {
   try {
-    const q = (req.query.q || '').trim();
+    // Normalise : trim + espaces internes repliés. '%' / '_' échappés pour ne pas
+    // être interprétés comme des jokers ILIKE quand l'utilisateur les tape.
+    const q = String(req.query.q || '').trim().replace(/\s+/g, ' ');
     if (q.length < 1) return res.json({ users: [] });
+    const esc = q.replace(/[\\%_]/g, (m) => `\\${m}`);
     const { rows } = await pool.query(
-      `SELECT id, name FROM users
-       WHERE name ILIKE $1 AND id <> $2 AND ghost_mode = FALSE
-       ORDER BY name ASC LIMIT 8`,
-      [`%${q}%`, req.tokenUser.id]);
+      `SELECT id, name, avatar_icon, avatar_color
+         FROM users
+        WHERE name ILIKE $1 ESCAPE '\\' AND id <> $2 AND ghost_mode = FALSE
+        ORDER BY
+          (lower(name) = lower($3)) DESC,          -- correspondance exacte d'abord
+          (name ILIKE $4 ESCAPE '\\') DESC,        -- puis "commence par"
+          length(name) ASC,                        -- puis le nom le plus court
+          name ASC
+        LIMIT 12`,
+      [`%${esc}%`, req.tokenUser.id, q, `${esc}%`]);
     res.json({ users: rows });
   } catch (e) {
     console.error('m/users search error:', e);

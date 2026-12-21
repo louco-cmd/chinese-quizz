@@ -245,9 +245,14 @@ router.get('/api/m/wrapped', requireToken, async (req, res) => {
 
 // ── GET /api/m/users/:id : profil public d'un joueur (page user-profile EJS) ──
 // Identité + stats globales + maîtrise (pinyin/caractères) + répartition HSK.
-router.get('/api/m/users/:id', requireToken, async (req, res) => {
+router.get('/api/m/users/:id', requireToken, async (req, res, next) => {
   try {
     const uid = req.tokenUser.id;
+    // Express 5 : ce param attrape AUSSI des sous-chemins non numériques comme
+    // "/api/m/users/search" (défini dans market.js, enregistré APRÈS celui-ci).
+    // Si l'id n'est pas numérique, on laisse passer au handler suivant (next),
+    // sinon on masque /users/search → le name finder renvoyait 400 "Invalid user".
+    if (!/^\d+$/.test(req.params.id)) return next();
     const targetId = parseInt(req.params.id, 10);
     if (!targetId) return res.status(400).json({ error: 'Invalid user' });
 
