@@ -12,6 +12,7 @@ import RevealAnswerCard from '../components/RevealAnswerCard';
 import { isZhLearning } from '../langs';
 import { registerPositiveMoment } from '../reviewPrompt';
 import { feedbackSuccess, feedbackError } from '../quizFeedback';
+import Feet from '../components/Feet';
 import { useQuizJuice, QuizProgressBar, StreakBadge, SuccessBurst, EntranceView, CountUp, BouncyIcon, Confetti } from '../components/quizJuice';
 
 // Helpers identiques à quiz-play.ejs
@@ -64,7 +65,7 @@ function shuffle(a) { const b = [...a]; for (let i = b.length - 1; i > 0; i--) {
 
 // Page de duel jouée : même format que le quiz, + confirmation avant de quitter
 // (le score courant est soumis comme score final — anti-triche, comme l'EJS).
-export default function DuelPlayScreen({ duelId, onExit }) {
+export default function DuelPlayScreen({ duelId, onExit, onOpenDetail, onRematch }) {
   const { t: tr } = useT();
   const [learningLang, setLearningLang] = useState('zh');
   const [duel, setDuel] = useState(null);
@@ -162,7 +163,16 @@ export default function DuelPlayScreen({ duelId, onExit }) {
     try {
       const r = await submitDuelScore(duelId, correctRef.current);
       submitted.current = true;
-      setResult(r);
+      // Duel résolu (les deux ont joué) → on récupère mise + score adverse pour
+      // l'écran de résultat enrichi (le POST /submit ne les renvoie pas).
+      let enriched = r;
+      if (r && r.duel_completed) {
+        try {
+          const fresh = await getDuel(duelId);
+          enriched = { ...r, bet_amount: fresh.bet_amount, opp_score: fresh.opp_score, my_score: fresh.my_score, result: fresh.result };
+        } catch { /* garde la réponse minimale */ }
+      }
+      setResult(enriched);
       // Duel GAGNÉ = fort moment positif → éventuelle demande d'avis in-app
       // (dormant tant que le build n'embarque pas expo-store-review ; gated).
       if (r && r.duel_completed && r.you_won) {
@@ -184,6 +194,7 @@ export default function DuelPlayScreen({ duelId, onExit }) {
             you_won: won,
             // winner_id non-null = défaite ; null = égalité (le rendu ne lit que ça).
             winner_id: completed ? (d.result === 'draw' ? null : (d.opponent_id || 1)) : null,
+            bet_amount: d.bet_amount, opp_score: d.opp_score, my_score: d.my_score, result: d.result,
           });
           if (completed && won) { try { registerPositiveMoment({ scoreRatio: 1 }); } catch { /* noop */ } }
           return;
@@ -296,16 +307,61 @@ export default function DuelPlayScreen({ duelId, onExit }) {
                 <Text style={{ color: COLORS.muted, fontWeight: '600', fontSize: 14 }}>{tr('dp_back_to_duels')}</Text>
               </Pressable>
             </>
-          ) : (
-            // Résultat : sans carte, centré, boutons empilés (cohérent avec le quiz)
+          ) : (() => {
+            // Résultat : sans carte, centré, boutons empilés (cohérent avec le quiz).
+            const completed = !!result.duel_completed;
+            const bet = result.bet_amount || 0;
+            const myScore = result.my_score != null ? result.my_score : correctCount;
+            const showScores = completed && result.opp_score != null;
+            // Argent : gagnant touche le pot (bet×2), perdant perd sa mise, nul remboursé.
+            const money = !completed || bet <= 0 ? null
+              : won ? { sign: '+', amount: bet * 2, color: COLORS.success, label: tr('dp_feet_won') }
+              : lost ? { sign: '-', amount: bet, color: COLORS.danger, label: tr('dp_feet_lost') }
+              : { refunded: true, amount: bet, color: COLORS.muted, label: tr('dp_bet_refunded') };
+            return (
             <EntranceView style={{ width: '100%', maxWidth: 420, alignItems: 'center' }}>
               <BouncyIcon name={icon} size={50} color={accent} />
               <CountUp to={correctCount} style={{ fontSize: 52, fontWeight: '900', color: '#1a1a2e', marginTop: 10 }} format={(n) => `${n}/${words.length}`} />
               <Text style={{ fontSize: 17, fontWeight: '700', color: won ? '#b8860b' : '#1a1a2e', textAlign: 'center', marginTop: 8 }}>{headline}</Text>
-              <View style={{ width: '100%', marginTop: 36 }}>
-                <Button title={tr('dp_back_to_duels')} onPress={onExit} fullWidth style={{ justifyContent: 'center', paddingVertical: 15 }} />
+              {showScores && (
+                <Text style={{ fontSize: 14, color: COLORS.muted, marginTop: 6 }}>
+                  {tr('dp_you')} {myScore}  ·  {duel.opponent_name} {result.opp_score}
+                </Text>
+              )}
+              {money && (
+                <View style={{ alignItems: 'center', marginTop: 20 }}>
+                  {money.refunded ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Text style={{ color: money.color, fontWeight: '900', fontSize: 30 }}>{money.amount}</Text>
+                      <Feet size={34} style={{ transform: [{ translateY: 0 }] }} />
+                    </View>
+                  ) : (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Text style={{ color: money.color, fontWeight: '900', fontSize: 34 }}>{money.sign}{money.amount}</Text>
+                      <Feet size={38} style={{ transform: [{ translateY: 0 }] }} />
+                    </View>
+                  )}
+                  <Text style={{ fontSize: 13.5, color: COLORS.muted, fontWeight: '600', marginTop: 4 }}>{money.label}</Text>
+                </View>
+              )}
+              <View style={{ width: '100%', marginTop: 32 }}>
+                {completed && onRematch && duel.opponent_id ? (
+                  <Button title={tr('dp_rematch')} icon="flash" onPress={() => onRematch({ id: duel.opponent_id, name: duel.opponent_name })} fullWidth style={{ justifyContent: 'center', paddingVertical: 15 }} />
+                ) : null}
+                {completed && onOpenDetail ? (
+                  <Button title={tr('dp_view_details')} variant="secondary" onPress={() => onOpenDetail(duelId)} fullWidth style={{ justifyContent: 'center', marginTop: 12 }} textStyle={{ color: COLORS.jiayou }} />
+                ) : null}
+                {completed && onRematch ? (
+                  <Pressable onPress={onExit} hitSlop={8} style={{ marginTop: 16, alignSelf: 'center' }}>
+                    <Text style={{ color: COLORS.muted, fontWeight: '600', fontSize: 14 }}>{tr('dp_back_to_duels')}</Text>
+                  </Pressable>
+                ) : (
+                  <Button title={tr('dp_back_to_duels')} onPress={onExit} fullWidth style={{ justifyContent: 'center', paddingVertical: 15 }} />
+                )}
               </View>
             </EntranceView>
+            );
+          })()
           )}
         </View>
         {/* Confettis sur victoire (overlay au-dessus, ne bloque pas les taps) */}

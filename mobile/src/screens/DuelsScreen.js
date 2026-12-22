@@ -117,7 +117,14 @@ export default function DuelsScreen({ onDefeat, emailVerified, onCapture, onOpen
   }
 
   if (playingDuel) {
-    return <DuelPlayScreen duelId={playingDuel} onExit={() => { setPlayingDuel(null); load(); onActivityDone?.(); }} />;
+    return (
+      <DuelPlayScreen
+        duelId={playingDuel}
+        onExit={() => { setPlayingDuel(null); load(); onActivityDone?.(); }}
+        onOpenDetail={(id) => { setPlayingDuel(null); load(); onActivityDone?.(); setDetailDuel(id); }}
+        onRematch={(opp) => { setPlayingDuel(null); load(); onActivityDone?.(); openDuel(opp); }}
+      />
+    );
   }
 
   if (detailDuel) {
