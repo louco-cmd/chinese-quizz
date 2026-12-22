@@ -368,10 +368,13 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
     return () => window.removeEventListener('wheel', onWheel);
   }, [switchView]);
 
-  const go = (dir) => {
+  // `instant` : swap immédiat sans fondu (utilisé après l'envol du swipe, sinon la
+  // carte suivante « fondrait au blanc » et donnerait une impression de lenteur).
+  const go = (dir, instant) => {
     const len = lenRef.current;
     if (!len) return;
     setIdx((i) => (dir === 'next' ? (i + 1) % len : (i - 1 + len) % len));
+    if (instant) { fade.setValue(1); return; }
     fade.setValue(0);
     Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }).start();
   };
@@ -524,7 +527,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
           const dir = g.dx < 0 ? 'next' : 'prev';
           const toX = (g.dx < 0 ? -1 : 1) * SWIPE_REF * 1.5;
           Animated.timing(swipe, { toValue: { x: toX, y: g.dy }, duration: 170, useNativeDriver: true }).start(() => {
-            goRef.current(dir);            // change l'index (+ fondu interne)
+            goRef.current(dir, true);       // swap immédiat, sans fondu
             swipe.setValue({ x: 0, y: 0 }); // la nouvelle carte repart du centre
           });
         } else if (!horiz && g.dy < -60) {
