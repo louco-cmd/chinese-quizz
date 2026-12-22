@@ -762,15 +762,19 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
     const enSize = enLen <= 6 ? 42 : enLen <= 12 ? 34 : enLen <= 22 ? 27
       : enLen <= 40 ? 22 : 18;
     const descriptionText = word.description;
+    // `includeFontPadding:false` (Android) supprime le padding de police qui fait
+    // « vibrer » / se recaler verticalement les grands caractères au montage de la
+    // carte. `allowFontScaling={false}` évite tout reflow dû au réglage système.
+    const glyphStyle = (size) => ({ fontSize: size, lineHeight: size * 1.12, fontWeight: '800', color: '#1a1a2e', includeFontPadding: false });
     const glyphs = (size) => (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' }}>
         {chars.map((ch, i) =>
           interactive ? (
             <Pressable key={i} onPress={() => openChar(ch)}>
-              <Text style={{ fontSize: size, lineHeight: size * 1.12, fontWeight: '800', color: '#1a1a2e' }}>{ch}</Text>
+              <Text allowFontScaling={false} style={glyphStyle(size)}>{ch}</Text>
             </Pressable>
           ) : (
-            <Text key={i} style={{ fontSize: size, lineHeight: size * 1.12, fontWeight: '800', color: '#1a1a2e' }}>{ch}</Text>
+            <Text allowFontScaling={false} key={i} style={glyphStyle(size)}>{ch}</Text>
           )
         )}
       </View>
@@ -793,13 +797,13 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
             <View style={{ alignItems: 'center' }}>
               {glyphs(zhSize)}
               {word.pinyin ? (
-                <Text style={{ fontSize: 16, fontWeight: '600', color: COLORS.muted, textAlign: 'center', marginTop: 6 }}>
+                <Text allowFontScaling={false} style={{ fontSize: 16, fontWeight: '600', color: COLORS.muted, textAlign: 'center', marginTop: 6, includeFontPadding: false }}>
                   {word.pinyin}
                 </Text>
               ) : null}
             </View>
           ) : (
-            <Text style={{ fontSize: enSize, fontWeight: '800', color: '#1a1a2e', textAlign: 'center' }}>
+            <Text allowFontScaling={false} style={{ fontSize: enSize, fontWeight: '800', color: '#1a1a2e', textAlign: 'center', includeFontPadding: false }}>
               {word.chinese}
             </Text>
           )}
@@ -814,12 +818,14 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
               {/* Alignement décidé par la LONGUEUR (pas par onTextLayout) : sinon la
                   mesure change textAlign après le 1er rendu → la carte « vibre ». */}
               <Text
-                style={{ fontSize: 20, fontWeight: '600', color: COLORS.jiayou, alignSelf: 'stretch', textAlign: (word.english || '').length > 26 ? 'left' : 'center' }}
+                allowFontScaling={false}
+                style={{ fontSize: 20, lineHeight: 26, fontWeight: '600', color: COLORS.jiayou, alignSelf: 'stretch', textAlign: (word.english || '').length > 26 ? 'left' : 'center', includeFontPadding: false }}
               >
                 {word.english ? cap(word.english) : tr('co_no_translation')}
               </Text>
               <Text
-                style={{ fontSize: 14.5, lineHeight: 20, color: descriptionText ? COLORS.mutedLight : '#d3d7de', fontStyle: 'italic', alignSelf: 'stretch', textAlign: (descriptionText || '').length > 64 ? 'left' : 'center', marginTop: 8 }}
+                allowFontScaling={false}
+                style={{ fontSize: 14.5, lineHeight: 20, color: descriptionText ? COLORS.mutedLight : '#d3d7de', fontStyle: 'italic', alignSelf: 'stretch', textAlign: (descriptionText || '').length > 64 ? 'left' : 'center', marginTop: 8, includeFontPadding: false }}
               >
                 {descriptionText || tr('co_no_description')}
               </Text>
@@ -894,7 +900,11 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
         </Animated.View>
       ) : null}
 
+      {/* key = id du mot : après l'envol, la carte suivante monte NEUVE au centre
+          (au lieu de réutiliser le nœud qui revient de l'envol) → pas de flash de
+          l'ancien contenu, le texte ne se recale qu'une fois. */}
       <Animated.View
+        key={w.id ?? idx}
         {...cardPan.panHandlers}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: fade, transform: [{ translateX: swipe.x }, { translateY: swipe.y }, { rotate: cardRot }] }}
       >
