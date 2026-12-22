@@ -91,7 +91,7 @@ const WrappedCard = forwardRef(function WrappedCard(
 
       {/* Titre : "Wrap Up" (script, contour blanc) chevauche "2026" (mb -61) */}
       <View style={{ marginTop: 44 * s, alignItems: 'center' }}>
-        <Text style={{ fontSize: 240 * s, lineHeight: 280 * s, fontWeight: '900', letterSpacing: -10 * s, color: '#1c3785', marginBottom: (Platform.OS === 'ios' ? -90 : -160) * s }}>
+        <Text style={{ fontSize: 240 * s, lineHeight: 280 * s, fontWeight: '900', letterSpacing: -10 * s, color: '#1c3785', marginBottom: (Platform.OS === 'ios' ? -150 : -160) * s }}>
           {year}
         </Text>
         <OutlinedText
@@ -100,7 +100,10 @@ const WrappedCard = forwardRef(function WrappedCard(
           stroke={scriptFont ? 8 * s : 5 * s}
           style={{
             fontSize: scriptFont ? 250 * s : 150 * s,
-            lineHeight: scriptFont ? (Platform.OS === 'ios' ? 250 : 300) * s : 180 * s,
+            // iOS rogne les hampes/jambages de la cursive si lineHeight ≈ fontSize :
+            // on prend ~1.5× pour contenir tout le glyphe (le chevauchement avec
+            // "2026" est rattrapé par le marginBottom négatif ci-dessus).
+            lineHeight: scriptFont ? (Platform.OS === 'ios' ? 375 : 300) * s : 180 * s,
             includeFontPadding: true,
             fontFamily: scriptFont || undefined,
             fontStyle: scriptFont ? 'normal' : 'italic',

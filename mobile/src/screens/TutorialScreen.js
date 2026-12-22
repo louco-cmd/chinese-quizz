@@ -62,7 +62,7 @@ export default function TutorialScreen({ onDone, onClose }) {
             style={{
               fontFamily: fontsLoaded ? 'LaBelleAurore_400Regular' : undefined,
               fontStyle: fontsLoaded ? 'normal' : 'italic',
-              fontSize: 34, lineHeight: 44, color: COLORS.jiayou, textAlign: 'center', marginBottom: 12,
+              fontSize: 34, lineHeight: 52, color: COLORS.jiayou, textAlign: 'center', marginBottom: 12,
             }}
           >
             {t(slide.titleKey)}

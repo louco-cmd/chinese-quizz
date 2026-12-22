@@ -575,7 +575,7 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
       <Text className="text-jiayou font-extrabold" style={{ fontSize: bigLogo ? 58 : 38 }}>加油!</Text>
       <AnimatedTagline
         text={taglineText}
-        style={{ fontFamily: fontsLoaded ? 'LaBelleAurore_400Regular' : undefined, fontStyle: fontsLoaded ? 'normal' : 'italic', fontSize: bigLogo ? 36 : 23, lineHeight: bigLogo ? 46 : 30, color: COLORS.jiayou, marginTop: 4, textAlign: 'center' }}
+        style={{ fontFamily: fontsLoaded ? 'LaBelleAurore_400Regular' : undefined, fontStyle: fontsLoaded ? 'normal' : 'italic', fontSize: bigLogo ? 36 : 23, lineHeight: bigLogo ? 54 : 35, color: COLORS.jiayou, marginTop: 4, textAlign: 'center' }}
       />
     </>
   );

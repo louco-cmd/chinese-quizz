@@ -159,7 +159,9 @@ export default function LoginScreen({ onLoggedIn, onForgot }) {
                 style={{
                   fontFamily: fontsLoaded ? 'LaBelleAurore_400Regular' : undefined,
                   fontStyle: fontsLoaded ? 'normal' : 'italic',
-                  fontSize: 28, lineHeight: 34,
+                  // Police cursive à grandes hampes/jambages : lineHeight généreux
+                  // (≈1.5×) sinon iOS rogne le haut/bas des lettres.
+                  fontSize: 28, lineHeight: 42,
                 }}
               >
                 Boost your vocabulary
