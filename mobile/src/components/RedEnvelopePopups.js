@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BottomSheet from '../ui/BottomSheet';
+import Feet from './Feet';
 import { searchUsers, sendRedEnvelope } from '../api';
 import { COLORS } from '../theme';
 
@@ -136,9 +137,9 @@ export function SendRedEnvelopePopup({ visible, onClose, balance, onSent }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
             <TextInput value={amount} onChangeText={(t) => setAmount(t.replace(/[^0-9]/g, ''))} keyboardType="number-pad"
               placeholder="0" placeholderTextColor={COLORS.mutedLight} style={{ ...inputStyle, width: 130 }} />
-            <Text style={{ marginLeft: 10, fontSize: 16, color: COLORS.muted, fontWeight: '700' }}>₵</Text>
+            <Feet size={17} color={COLORS.muted} style={{ marginLeft: 10 }} />
           </View>
-          <Text style={{ fontSize: 12, color: COLORS.mutedLight, marginBottom: 12 }}>Your balance: {balance ?? '…'} ₵</Text>
+          <Text style={{ fontSize: 12, color: COLORS.mutedLight, marginBottom: 12 }}>Your balance: {balance ?? '…'} <Feet size={12} color={COLORS.mutedLight} /></Text>
 
           {/* Message optionnel */}
           <TextInput value={message} onChangeText={setMessage} maxLength={140}
@@ -153,7 +154,7 @@ export function SendRedEnvelopePopup({ visible, onClose, balance, onSent }) {
               <>
                 <Ionicons name="gift" size={16} color={canSend ? '#fff' : COLORS.muted} />
                 <Text style={{ color: canSend ? '#fff' : COLORS.muted, fontWeight: '700', fontSize: 15 }}>
-                  Send{amountValid ? ` ${amountNum} ₵` : ''}
+                  Send{amountValid ? <> {amountNum} <Feet size={14} color={canSend ? '#fff' : COLORS.muted} /></> : ''}
                 </Text>
               </>
             )}
@@ -191,7 +192,7 @@ export function RedEnvelopeReceivedPopup({ visible, envelopes = [], onClose }) {
         {/* Récompense (pastille dorée sobre, même langage que le drawer trophée) */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: GOLD_BG, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10, marginTop: 18 }}>
           <Ionicons name="add-circle" size={18} color="#d97706" />
-          <Text style={{ color: GOLD_FG, fontWeight: '800', fontSize: 18 }}>{total.toLocaleString()} ₵</Text>
+          <Text style={{ color: GOLD_FG, fontWeight: '800', fontSize: 18 }}>{total.toLocaleString()} <Feet size={16} color={GOLD_FG} /></Text>
         </View>
       </View>
 

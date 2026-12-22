@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme';
 import { useT } from '../../i18n';
 import Avatar from '../../ui/Avatar';
+import Feet from '../Feet';
 
 // Style de ligne en OBJET INLINE (pas de fonction/rowBase) — le plus robuste sur
 // natif. `last` retire la bordure du bas de la dernière ligne.
@@ -35,7 +36,7 @@ export function PendingDuelRow({ duel, last, onPlay }) {
       />
       {duel.bet_amount > 0 ? (
         <View style={{ backgroundColor: '#fff3cd', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
-          <Text style={{ color: '#856404', fontWeight: '700', fontSize: 12 }}>{duel.bet_amount}₵</Text>
+          <Text style={{ color: '#856404', fontWeight: '700', fontSize: 12 }}>{duel.bet_amount} <Feet size={11} color="#856404" /></Text>
         </View>
       ) : null}
       {played ? (
@@ -88,7 +89,7 @@ export function PlayerRow({ player, last, onChallenge }) {
         <Text style={{ fontWeight: '600', color: '#1a1a2e', fontSize: 14 }}>{player.name}</Text>
         {player.balance !== undefined ? (
           <Text style={{ fontSize: 12, color: positive ? COLORS.success : COLORS.danger, marginTop: 1 }}>
-            {positive ? '+' : ''}{player.balance}₵ {t('du_net')}
+            {positive ? '+' : ''}{player.balance} <Feet size={11} color={positive ? COLORS.success : COLORS.danger} /> {t('du_net')}
           </Text>
         ) : null}
       </View>

@@ -22,6 +22,7 @@ import QuizScreen from '../QuizScreen';
 import PricingScreen from '../PricingScreen';
 import TeacherPricingScreen from './TeacherPricingScreen';
 import { COLORS } from '../../theme';
+import Feet from '../../components/Feet';
 import useKeyboardOpen from '../../useKeyboardOpen';
 
 const TABS = [
@@ -83,7 +84,7 @@ function TeacherHeader({ onSettings, onLogo, onBank, onPlan, plan, insetTop, bal
             onPress={onBank}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 }}
           >
-            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{balance == null ? '…' : `${balance}₵`}</Text>
+            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{balance == null ? '…' : <>{balance} <Feet size={14} color="#fff" /></>}</Text>
           </Pressable>
           {/* Cloche notifications + badge non-lu */}
           <Pressable onPress={openNotifs} hitSlop={8}>

@@ -1,6 +1,7 @@
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BottomSheet from '../ui/BottomSheet';
+import Feet from './Feet';
 import { CAT_META } from '../screens/TrophiesScreen';
 import { useT } from '../i18n';
 import { COLORS } from '../theme';
@@ -69,7 +70,7 @@ export default function TrophyUnlockedSheet({ visible, trophies = [], onClose, o
                 <Text style={{ flex: 1, fontSize: 14.5, fontWeight: '700', color: '#1a1a2e' }}>
                   {isFail(x.cat) ? `${failName(t, x.cat)} · ${x.target}` : `${x.target} ${unitLabel(t, x.unit)}`}
                 </Text>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: '#856404' }}>+{x.reward} ₵</Text>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: '#856404' }}>+{x.reward} <Feet size={12} color="#856404" /></Text>
               </View>
             );
           })}

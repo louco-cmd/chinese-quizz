@@ -111,7 +111,7 @@ export default function Gallery() {
         <Card padding={0} style={{ paddingHorizontal: 14 }}>
           <ListItem
             leading={<Avatar name="Louis" icon="rocket" color={COLORS.jiayou} size={38} />}
-            title="Louis 高如意" subtitle="Niveau HSK 3 · 1099 ₵" chevron onPress={() => {}}
+            title="Louis 高如意" subtitle="Niveau HSK 3 · 1099 feet" chevron onPress={() => {}}
           />
           <Divider />
           <ListItem

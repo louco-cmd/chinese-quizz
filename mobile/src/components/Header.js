@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { getMe, getNotifications, markNotificationsRead } from '../api';
 import NotificationsPopup from './NotificationsPopup';
 import Avatar from '../ui/Avatar';
+import Feet from './Feet';
 import { COLORS } from '../theme';
 
 // Header bleu constant, identique à l'EJS (partials/header.ejs) :
@@ -77,8 +78,9 @@ export default function Header({ onAccount, onLogo, onBalance, onPlan, onNotifNa
             }}
           >
             <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>
-              {balance == null ? '…' : `${balance}₵`}
+              {balance == null ? '…' : balance}
             </Text>
+            {balance == null ? null : <Feet size={14} color="#fff" style={{ marginLeft: 1 }} />}
           </Pressable>
           {/* Cloche notifications + badge */}
           <Pressable onPress={openNotifs} hitSlop={8}>

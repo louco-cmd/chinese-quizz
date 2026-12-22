@@ -111,7 +111,7 @@ export default function TeachersScreen({ onBack, initialMentorId, onOpenedInitia
           {/* CTA : rejoindre une classe + inviter son prof */}
           <View style={{ flexDirection: 'row', gap: 14, marginBottom: 16 }}>
             <CtaCard colors={['#0d6efd', '#0a58ca']} icon="enter" title="Join a class" text="Enter a code" onPress={() => setShowJoin(true)} />
-            <CtaCard colors={['#4b5158', '#2b2f36']} icon="person-add" title="Invite your teacher" text="Earn 150 coins" onPress={openInvite} />
+            <CtaCard colors={['#4b5158', '#2b2f36']} icon="person-add" title="Invite your teacher" text="Earn 150 feet" onPress={openInvite} />
           </View>
 
           {/* Filtres : masqués tant que l'annuaire est petit (< 50 profs). */}

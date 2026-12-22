@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AccountCard from './AccountCard';
 import Popup from '../../ui/Popup';
 import PackDetailPopup, { packPalette, packGlyph } from '../PackDetailPopup';
+import Feet from '../Feet';
 import { getMyPacks, getPurchasedPacks, getMe, updatePack, deletePack } from '../../api';
 import { useT } from '../../i18n';
 import { COLORS } from '../../theme';
@@ -60,7 +61,7 @@ function PackTile({ pack, kind, onPress }) {
           <Text numberOfLines={1} style={{ fontSize: 11, color: COLORS.muted, marginTop: 3 }}>{stats}</Text>
           {kind === 'mine' ? (
             <Text style={{ fontSize: 12.5, fontWeight: '800', color: COLORS.jiayou, marginTop: 6 }}>
-              {pack.price === 0 ? t('st_free') : `${pack.price} ₵`}
+              {pack.price === 0 ? t('st_free') : <>{pack.price} <Feet size={12} color={COLORS.jiayou} /></>}
             </Text>
           ) : null}
         </View>

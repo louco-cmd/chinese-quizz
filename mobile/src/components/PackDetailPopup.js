@@ -6,6 +6,7 @@ import { getMarketPack, buyMarketPack, notifyNeedCoins, forgetPack, notifyUpgrad
 import { useT } from '../i18n';
 import { COLORS } from '../theme';
 import CatLoader from './CatLoader';
+import Feet from './Feet';
 
 // Tarif de promotion (miroir du backend) : 15 ₵/h, dégressif selon la durée.
 const PROMOTE_PER_HOUR = 10;
@@ -269,7 +270,7 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
             {promoting ? <ActivityIndicator color="#fff" size="small" /> : (
               <>
                 <Ionicons name="megaphone" size={15} color="#fff" />
-                <Text style={{ color: '#fff', fontWeight: '800' }}>{t('st_boost_cta').replace('{price}', promoteCost(promoteHours))}</Text>
+                <Text style={{ color: '#fff', fontWeight: '800' }}>{t('st_boost_cta').replace('{price}', promoteCost(promoteHours))} <Feet size={13} color="#fff" /></Text>
               </>
             )}
           </Pressable>
@@ -358,7 +359,7 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
               <>
                 <Ionicons name={acquireFree ? 'add-circle' : (affordable ? 'cart' : 'wallet-outline')} size={16} color={affordable ? '#fff' : COLORS.muted} />
                 <Text style={{ color: affordable ? '#fff' : COLORS.muted, fontWeight: '700', fontSize: 15 }}>
-                  {acquireFree ? t('st_add_free') : (affordable ? t('st_buy_for').replace('{price}', effPrice) : t('st_not_enough'))}
+                  {acquireFree ? t('st_add_free') : (affordable ? <>{t('st_buy_for').replace('{price}', effPrice)} <Feet size={14} color="#fff" /></> : t('st_not_enough'))}
                 </Text>
               </>
             )}
@@ -409,7 +410,7 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
                 <Pressable key={h} onPress={() => setPromoteHours(h)}
                   style={{ flexGrow: 1, flexBasis: '30%', borderWidth: 2, borderColor: active ? COLORS.jiayou : '#e0e0e0', backgroundColor: active ? '#e8f0ff' : '#fff', borderRadius: 14, paddingVertical: 12, alignItems: 'center' }}>
                   <Text style={{ fontSize: 16, fontWeight: '800', color: active ? COLORS.jiayou : '#1a1a2e' }}>{label}</Text>
-                  <Text style={{ fontSize: 13, color: active ? COLORS.jiayou : COLORS.muted, fontWeight: '700', marginTop: 3 }}>{promoteCost(h)} ₵</Text>
+                  <Text style={{ fontSize: 13, color: active ? COLORS.jiayou : COLORS.muted, fontWeight: '700', marginTop: 3 }}>{promoteCost(h)} <Feet size={12} color={active ? COLORS.jiayou : COLORS.muted} /></Text>
                   {disc ? <Text style={{ fontSize: 10, color: COLORS.success, fontWeight: '800', marginTop: 2 }}>-{Math.round(disc * 100)}%</Text> : null}
                 </Pressable>
               );
@@ -433,18 +434,18 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
             <Text style={{ fontSize: 13, color: COLORS.muted }}>{t('st_pack_price')}:</Text>
             {packDiscount > 0 ? (
               <>
-                <Text style={{ fontSize: 14, color: COLORS.mutedLight, textDecorationLine: 'line-through' }}>{p.price} ₵</Text>
+                <Text style={{ fontSize: 14, color: COLORS.mutedLight, textDecorationLine: 'line-through' }}>{p.price} <Feet size={13} color={COLORS.mutedLight} /></Text>
                 <Ionicons name="arrow-forward" size={13} color={COLORS.muted} />
-                <Text style={{ fontSize: 16, fontWeight: '800', color: COLORS.success }}>{Math.round(p.price * (100 - packDiscount) / 100)} ₵</Text>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: COLORS.success }}>{Math.round(p.price * (100 - packDiscount) / 100)} <Feet size={14} color={COLORS.success} /></Text>
               </>
             ) : (
-              <Text style={{ fontSize: 15, fontWeight: '800', color: '#1a1a2e' }}>{p.price} ₵</Text>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: '#1a1a2e' }}>{p.price} <Feet size={14} color="#1a1a2e" /></Text>
             )}
           </View>
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
-            <Text style={{ fontSize: 13, color: COLORS.muted }}>{t('st_balance')}: {balance != null ? balance : '—'} ₵</Text>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: '#1a1a2e' }}>{t('st_total')}: {promoteCost(promoteHours)} ₵</Text>
+            <Text style={{ fontSize: 13, color: COLORS.muted }}>{t('st_balance')}: {balance != null ? balance : '—'} <Feet size={12} color={COLORS.muted} /></Text>
+            <Text style={{ fontSize: 15, fontWeight: '800', color: '#1a1a2e' }}>{t('st_total')}: {promoteCost(promoteHours)} <Feet size={14} color="#1a1a2e" /></Text>
           </View>
         </View>
       ) : (

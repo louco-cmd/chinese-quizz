@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Popup from '../ui/Popup';
+import Feet from './Feet';
 import { captureWord } from '../api';
 import { useT } from '../i18n';
 import { COLORS } from '../theme';
@@ -63,7 +64,7 @@ export default function WordCapturePopup({ word, isZh = true, onClose, onCapture
             {capturing ? <ActivityIndicator color="#fff" /> : (
               <>
                 <Ionicons name="add-circle" size={18} color="#fff" />
-                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{t('wc_capture')}</Text>
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{t('wc_capture')} <Feet size={14} color="#fff" /></Text>
               </>
             )}
           </Pressable>

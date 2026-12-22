@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ErrorRetry } from '../components/ErrorRetry';
 import Avatar from '../ui/Avatar';
 import WordCapturePopup from '../components/WordCapturePopup';
+import Feet from '../components/Feet';
 import { Button } from '../ui';
 import { getDuel } from '../api';
 import { useT } from '../i18n';
@@ -206,7 +207,7 @@ export default function DuelDetailScreen({ duelId, onBack, onRematch, onDefeat }
     { icon: 'shuffle', label: t('dd_mode'), value: duel.duel_type === 'classic' ? t('dd_random') : t('dd_aa_match') },
     { icon: 'help-circle', label: t('dd_quiz_type'), value: duel.quiz_type === 'pinyin' ? t('qz_pinyin') : duel.quiz_type === 'reading' ? t('qz_reading') : t('qz_characters') },
     { icon: 'list', label: t('dd_words'), value: String(words.length) },
-    ...(duel.bet_amount > 0 ? [{ icon: 'cash', label: t('dd_bet'), value: `${duel.bet_amount}₵` }] : []),
+    ...(duel.bet_amount > 0 ? [{ icon: 'cash', label: t('dd_bet'), value: <>{duel.bet_amount} <Feet size={12} color="#1d1d1f" /></> }] : []),
   ];
 
   const rematchBtn = completed ? (

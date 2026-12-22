@@ -9,6 +9,7 @@ import { LANG_META } from '../langs';
 import { Button, Chip, Modal } from '../ui';
 import { COLORS, SHADOW_CARD } from '../theme';
 import { COVER_PALETTES, DEFAULT_PALETTE, COVER_ICONS } from '../components/PackDetailPopup';
+import Feet from '../components/Feet';
 
 const langName = (code) => LANG_META[code]?.endonym || String(code || '').toUpperCase();
 
@@ -281,11 +282,11 @@ export default function CreatePackScreen({ onBack, onCreated, editPack, learning
           </View>
         </Field>
 
-        <Field label="Price" hint="in coins (₵)">
+        <Field label="Price" hint="in chicken feet">
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <TextInput value={price} onChangeText={(t) => setPrice(t.replace(/[^0-9]/g, ''))} keyboardType="number-pad" onFocus={focusScroll}
               placeholder="0" placeholderTextColor={COLORS.mutedLight} style={{ ...inputStyle, width: 120 }} />
-            <Text style={{ marginLeft: 10, fontSize: 16, color: COLORS.muted, fontWeight: '700' }}>₵</Text>
+            <Feet size={17} color={COLORS.muted} style={{ marginLeft: 10 }} />
           </View>
         </Field>
 
@@ -315,7 +316,7 @@ export default function CreatePackScreen({ onBack, onCreated, editPack, learning
               <Ionicons name="cash-outline" size={14} color={COLORS.muted} />
               <Text style={{ fontSize: 12.5, color: COLORS.muted }}>
                 Estimated cost of the pack:{' '}
-                <Text style={{ fontWeight: '800', color: '#1a1a2e' }}>{estimatedCost} ₵</Text>
+                <Text style={{ fontWeight: '800', color: '#1a1a2e' }}>{estimatedCost} <Feet size={12} color="#1a1a2e" /></Text>
                 {estimate && estimate.ownedCount > 0 ? (
                   <Text style={{ color: COLORS.mutedLight }}>{`  ·  ${estimate.ownedCount} already owned`}</Text>
                 ) : null}
@@ -392,17 +393,17 @@ export default function CreatePackScreen({ onBack, onCreated, editPack, learning
                   {n.kind === 'owned' ? (
                     <Ionicons name="checkmark-circle" size={16} color={COLORS.success} style={{ marginLeft: 10 }} />
                   ) : (
-                    <Text style={{ fontSize: 11, color: COLORS.muted, fontWeight: '700', width: 26, textAlign: 'right', marginLeft: 10 }}>3 ₵</Text>
+                    <Text style={{ fontSize: 11, color: COLORS.muted, fontWeight: '700', textAlign: 'right', marginLeft: 10 }}>3 <Feet size={11} color={COLORS.muted} /></Text>
                   )}
                 </View>
               ))}
             </ScrollView>
 
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, marginBottom: 4 }}>
-              <Text style={{ fontSize: 13, color: COLORS.muted }}>Balance: {checkout.balance} ₵</Text>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: '#1a1a2e' }}>Total: {checkout.cost} ₵</Text>
+              <Text style={{ fontSize: 13, color: COLORS.muted }}>Balance: {checkout.balance} <Feet size={12} color={COLORS.muted} /></Text>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: '#1a1a2e' }}>Total: {checkout.cost} <Feet size={14} color="#1a1a2e" /></Text>
             </View>
-            {!enoughCoins ? <Text style={{ color: COLORS.danger, fontSize: 12.5, fontWeight: '600', marginBottom: 8 }}>Not enough coins.</Text> : null}
+            {!enoughCoins ? <Text style={{ color: COLORS.danger, fontSize: 12.5, fontWeight: '600', marginBottom: 8 }}>Not enough feet.</Text> : null}
             {error ? <Text style={{ color: COLORS.danger, fontSize: 12.5, fontWeight: '600', marginBottom: 8 }}>{error}</Text> : null}
 
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
@@ -411,9 +412,12 @@ export default function CreatePackScreen({ onBack, onCreated, editPack, learning
                 onPress={confirmBuy}
                 loading={buying}
                 disabled={!needsFilled || !enoughCoins}
-                title={checkout.cost > 0 ? `Buy ${checkout.cost} ₵ & ${isEdit ? 'update' : 'publish'}` : (isEdit ? 'Update pack' : 'Publish pack')}
                 style={{ flex: 1.4, justifyContent: 'center' }}
-              />
+              >
+                {checkout.cost > 0
+                  ? <>Buy {checkout.cost} <Feet size={14} color="#fff" /> & {isEdit ? 'update' : 'publish'}</>
+                  : (isEdit ? 'Update pack' : 'Publish pack')}
+              </Button>
             </View>
           </View>
         ) : null}

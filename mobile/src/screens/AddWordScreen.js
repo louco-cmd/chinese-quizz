@@ -11,6 +11,7 @@ import { useFonts, LaBelleAurore_400Regular } from '@expo-google-fonts/la-belle-
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../ui';
 import { COLORS } from '../theme';
+import Feet from '../components/Feet';
 import { searchWords, captureWord, createWord, getPinyin, getTranslation, getMe } from '../api';
 import { langMeta, isZhLearning } from '../langs';
 
@@ -712,7 +713,9 @@ function WordEditor({ editor, saving, editorError, isZh = true, termLabel = 'Chi
 
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
         <Button title="Cancel" variant="secondary" onPress={onClose} style={{ flex: 1, justifyContent: 'center' }} textStyle={{ color: COLORS.muted }} />
-        <Button title="Capture (3 ₵)" loading={saving} onPress={onSave} style={{ flex: 1, justifyContent: 'center' }} />
+        <Button loading={saving} onPress={onSave} style={{ flex: 1, justifyContent: 'center' }}>
+          <>Capture (3 <Feet size={14} color="#fff" />)</>
+        </Button>
       </View>
     </ScrollView>
   );

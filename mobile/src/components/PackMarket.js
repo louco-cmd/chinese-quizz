@@ -5,6 +5,7 @@ import { getMe, getMarketPacks } from '../api';
 import { useT } from '../i18n';
 import { COLORS, SHADOW_CARD, TAB_CLEARANCE } from '../theme';
 import PackDetailPopup, { glyphOf, COVER_BG, COVER_FG, OwnedProgress, isPremiumPack, packPalette, packGlyph } from './PackDetailPopup';
+import Feet from './Feet';
 import CatLoader from './CatLoader';
 import { ErrorRetry } from './ErrorRetry';
 
@@ -68,11 +69,11 @@ function PackCard({ pack, onPress }) {
                 {pack.price !== 0 && pack.boosted && (pack.discount_pct || 0) > 0 && pack.effective_price < pack.price ? (
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 5 }}>
                     <Text style={{ fontSize: 12, color: COLORS.mutedLight, textDecorationLine: 'line-through' }}>{pack.price}</Text>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: COLORS.success }}>{pack.effective_price} ₵</Text>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: COLORS.success }}>{pack.effective_price} <Feet size={14} color={COLORS.success} /></Text>
                   </View>
                 ) : (
                   <Text style={{ fontSize: 15, fontWeight: '800', color: COLORS.jiayou }}>
-                    {pack.price === 0 ? t('st_free') : `${pack.price} ₵`}
+                    {pack.price === 0 ? t('st_free') : <>{pack.price} <Feet size={14} color={COLORS.jiayou} /></>}
                   </Text>
                 )}
                 <Text numberOfLines={1} style={{ flexShrink: 1, marginLeft: 8, fontSize: 11.5, color: COLORS.muted, textAlign: 'right' }}>
@@ -121,10 +122,10 @@ function FeaturedPackCard({ pack, onPress }) {
                 {pack.price !== 0 && pack.boosted && (pack.discount_pct || 0) > 0 && pack.effective_price < pack.price ? (
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 5 }}>
                     <Text style={{ fontSize: 12, color: COLORS.mutedLight, textDecorationLine: 'line-through' }}>{pack.price}</Text>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: COLORS.success }}>{pack.effective_price} ₵</Text>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: COLORS.success }}>{pack.effective_price} <Feet size={14} color={COLORS.success} /></Text>
                   </View>
                 ) : (
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: COLORS.jiayou }}>{pack.price === 0 ? t('st_free') : `${pack.price} ₵`}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: COLORS.jiayou }}>{pack.price === 0 ? t('st_free') : <>{pack.price} <Feet size={14} color={COLORS.jiayou} /></>}</Text>
                 )}
                 <Text numberOfLines={1} style={{ fontSize: 11, color: COLORS.muted }}>{t('st_by')} {pack.creator}</Text>
               </View>

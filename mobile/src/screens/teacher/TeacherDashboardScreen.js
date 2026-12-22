@@ -7,6 +7,7 @@ import { ErrorRetry } from '../../components/ErrorRetry';
 import { teacherOverview, teacherClasses, teacherCreateClass, getUpcomingSessions } from '../../api';
 import { Modal, Button } from '../../ui';
 import { COLORS, SHADOW_CARD } from '../../theme';
+import Feet from '../../components/Feet';
 import CatLoader from '../../components/CatLoader';
 import LessonDetailSheet from '../../components/teachers/LessonDetailSheet';
 
@@ -76,7 +77,7 @@ export default function TeacherDashboardScreen({ teacherName, onOpenClass, onOpe
   const stats = [
     { label: 'Students', value: ov?.students ?? 0, color: COLORS.success },
     { label: 'Lessons', value: ov?.tasks ?? 0, color: COLORS.danger },
-    { label: 'Revenue', value: `${revMonth}₵`, color: COLORS.jiayou },
+    { label: 'Revenue', value: <>{revMonth} <Feet size={17} color={COLORS.jiayou} /></>, color: COLORS.jiayou },
     { label: 'vs last month', value: trendStr, color: trendColor },
   ];
   const statsCard = (

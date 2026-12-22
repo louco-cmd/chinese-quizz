@@ -5,6 +5,7 @@ import { ErrorRetry } from '../components/ErrorRetry';
 import { SendRedEnvelopePopup } from '../components/RedEnvelopePopups';
 import EarnCoinsPopup from '../components/EarnCoinsPopup';
 import CatLoader from '../components/CatLoader';
+import Feet from '../components/Feet';
 import { getWallet } from '../api';
 import { StatTile } from '../ui';
 import { COLORS, SHADOW_CARD, TAB_CLEARANCE } from '../theme';
@@ -51,7 +52,7 @@ function TxRow({ tx, last }) {
         <Text style={{ fontSize: 12, color: '#adb5bd', marginTop: 1 }}>{fmtDate(tx.created_at)}</Text>
       </View>
       <Text style={{ fontSize: 15, fontWeight: '700', color: positive ? COLORS.success : COLORS.danger }}>
-        {positive ? '+' : ''}{tx.amount}₵
+        {positive ? '+' : ''}{tx.amount} <Feet size={13} color={positive ? COLORS.success : COLORS.danger} />
       </Text>
     </View>
   );
@@ -106,7 +107,7 @@ export default function BankScreen({ onBack }) {
           <Text style={{ color: '#fff', fontSize: 46, fontWeight: '800', lineHeight: 50 }}>
             {data ? Number(data.balance).toLocaleString() : '—'}
           </Text>
-          <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 24, fontWeight: '700', marginLeft: 4, marginBottom: 4 }}>₵</Text>
+          <Feet size={26} color="rgba(255,255,255,0.85)" style={{ marginLeft: 6, marginBottom: 6 }} />
         </View>
 
         {/* Solde bas → « How to earn coins » ; sinon envoyer une red envelope. */}
@@ -116,7 +117,7 @@ export default function BankScreen({ onBack }) {
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9, marginTop: 14 }}
           >
             <Text style={{ fontSize: 15 }}>🪙</Text>
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13.5 }}>How to earn coins</Text>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13.5 }}>How to earn feet</Text>
           </Pressable>
         ) : (
           <Pressable
@@ -153,8 +154,8 @@ export default function BankScreen({ onBack }) {
         <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 16, marginTop: 16 }}>
           {/* Résumé du mois */}
           <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderRadius: 16, paddingVertical: 16, marginBottom: 18, ...SHADOW_CARD }}>
-            <StatTile valueSize={17} value={`+${earned}₵`} label="Earned" valueColor={COLORS.success} />
-            <StatTile valueSize={17} value={`${spent}₵`} label="Spent" valueColor={COLORS.danger} />
+            <StatTile valueSize={17} value={<>+{earned} <Feet size={15} color={COLORS.success} /></>} label="Earned" valueColor={COLORS.success} />
+            <StatTile valueSize={17} value={<>{spent} <Feet size={15} color={COLORS.danger} /></>} label="Spent" valueColor={COLORS.danger} />
             <StatTile valueSize={17} value={monthTx.length} label="Transactions" valueColor={COLORS.jiayou} />
           </View>
 

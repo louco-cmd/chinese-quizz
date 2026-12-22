@@ -12,6 +12,7 @@ import { flagEmoji } from '../components/account/EditProfilePopup';
 import SegmentedPicker from '../components/settings/SegmentedPicker';
 import CtaCard from '../components/duels/CtaCard';
 import PackMarket from '../components/PackMarket';
+import Feet from '../components/Feet';
 import ImportWordsScreen from './ImportWordsScreen';
 import { completeOnboarding, teacherGetProfile, teacherSaveProfile, teacherConnectOnboard, getTeacherAvailability, setTeacherAvailability } from '../api';
 import { Button } from '../ui';
@@ -179,7 +180,7 @@ function BalanceChip({ balance, label = 'balance :' }) {
     >
       <Text style={{ color: COLORS.jiayou, fontSize: 12, opacity: 0.9 }}>{label}</Text>
       <Text numberOfLines={1} style={{ color: COLORS.jiayou, fontSize: 15, fontWeight: '800' }}>
-        {balance == null ? '…' : `${balance}₵`}
+        {balance == null ? '…' : <>{balance} <Feet size={13} color={COLORS.jiayou} /></>}
       </Text>
     </View>
   );

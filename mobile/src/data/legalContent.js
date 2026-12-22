@@ -67,8 +67,8 @@ export const LEGAL_BLOCKS = [
   { t: 'h3', text: '5.7 Failed Payments' },
   { t: 'p', text: 'If a payment fails, we will attempt to notify you by email. Your account may be downgraded to the Free plan if payment cannot be collected after retry attempts.' },
 
-  { t: 'h3', text: '6. Virtual Currency (Coins ₵)' },
-  { t: 'p', text: 'Jiayou uses a virtual in-app currency called Coins (₵), earned by completing quizzes and achieving good scores. Coins are used for in-app features and rankings.' },
+  { t: 'h3', text: '6. Virtual Currency (Chicken feet)' },
+  { t: 'p', text: 'Jiayou uses a virtual in-app currency called chicken feet, earned by completing quizzes and achieving good scores. Chicken feet are used for in-app features and rankings.' },
   { t: 'note', text: 'Important: Coins have no monetary value, cannot be exchanged for real money, transferred between accounts, or refunded. They are a purely virtual reward mechanism with no commercial value outside the app.' },
   { t: 'p', text: 'We reserve the right to adjust coin earning rates or reset balances at any time, with reasonable notice provided in-app.' },
 

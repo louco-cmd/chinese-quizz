@@ -10,8 +10,8 @@ const SECTIONS = [
     label: 'Getting started',
     items: [
       { q: 'What is Jiayou?', a: 'Jiayou (加油！) is a Chinese vocabulary learning app. You build your own word collection, practice with quizzes (pinyin or characters), challenge friends to real-time duels, and track your progress through the HSK levels.' },
-      { q: 'How do I add words to my collection?', a: "From the Add Word page, type a Chinese character or a word in the search box. If the word exists in our database it will appear — confirm to add it. Each word costs 3 coins. You can also add custom words if the word isn't found." },
-      { q: 'How do I earn coins?', a: 'You earn coins by completing quizzes. The better your score, the more coins you receive (up to 5 coins per quiz). You can also win coins by winning duels with a bet.' },
+      { q: 'How do I add words to my collection?', a: "From the Add Word page, type a Chinese character or a word in the search box. If the word exists in our database it will appear — confirm to add it. Each word costs 3 feet. You can also add custom words if the word isn't found." },
+      { q: 'How do I earn feet?', a: 'You earn feet by completing quizzes. The better your score, the more feet you receive (up to 5 feet per quiz). You can also win feet by winning duels with a bet.' },
     ],
   },
   {
@@ -26,14 +26,14 @@ const SECTIONS = [
   {
     label: 'Duels',
     items: [
-      { q: 'How do duels work?', a: 'Challenge another player by searching their username. Both players answer the same set of words independently. The player with the highest score wins. You can optionally bet coins — the winner takes both bets.' },
+      { q: 'How do duels work?', a: 'Challenge another player by searching their username. Both players answer the same set of words independently. The player with the highest score wins. You can optionally bet feet — the winner takes both bets.' },
       { q: 'Will I be notified when I receive a duel?', a: "Yes — enable Duel notifications in Settings. You'll receive a push notification when someone challenges you and when a duel result is available." },
     ],
   },
   {
     label: 'Account & privacy',
     items: [
-      { q: 'How do I delete my account?', a: 'Go to Settings → Delete account. This permanently removes all your data including your word collection, quiz history, and coins. This action cannot be undone.' },
+      { q: 'How do I delete my account?', a: 'Go to Settings → Delete account. This permanently removes all your data including your word collection, quiz history, and feet. This action cannot be undone.' },
       { q: 'What data do you collect?', a: "We collect only what's necessary to run the service: your email address, name (from Google login or registration), and your in-app activity (words, quiz scores, duels). We never sell your data. Full details are in our Privacy Policy." },
     ],
   },

@@ -6,6 +6,7 @@ import { useT } from '../i18n';
 import { ProgressBar } from '../ui';
 import { COLORS, TAB_CLEARANCE, SHADOW_CARD } from '../theme';
 import CatLoader from '../components/CatLoader';
+import Feet from '../components/Feet';
 import { ErrorRetry } from '../components/ErrorRetry';
 import useAndroidBack from '../useAndroidBack';
 
@@ -58,7 +59,7 @@ function TrophyRow({ tr: trophy, t, last }) {
       {trophy.reward > 0 ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: on ? '#fff8e1' : '#f6f8fb', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
           {on ? <Ionicons name="checkmark-circle" size={13} color="#d97706" /> : null}
-          <Text style={{ fontSize: 12.5, fontWeight: '800', color: on ? '#856404' : '#adb5bd' }}>+{trophy.reward} ₵</Text>
+          <Text style={{ fontSize: 12.5, fontWeight: '800', color: on ? '#856404' : '#adb5bd' }}>+{trophy.reward} <Feet size={12} color={on ? '#856404' : '#adb5bd'} /></Text>
         </View>
       ) : (
         <View style={{ alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#f1f3f5' : '#f6f8fb', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 6 }}>

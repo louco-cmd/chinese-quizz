@@ -244,14 +244,14 @@ export default function LoginScreen({ onLoggedIn, onForgot }) {
                     )}
                     {refStatus === 'valid' && (
                       <Text className="text-green-600 text-xs mb-3 -mt-1">
-                        {refName ? `✓ Invited by ${refName} — you start with +50 coins!` : '✓ Valid code — you start with +50 coins!'}
+                        {refName ? `✓ Invited by ${refName} — you start with +50 feet!` : '✓ Valid code — you start with +50 feet!'}
                       </Text>
                     )}
                     {refStatus === 'invalid' && (
                       <Text className="text-red-500 text-xs mb-3 -mt-1">Code not found</Text>
                     )}
                     {!refStatus && (
-                      <Text className="text-gray-400 text-xs mb-3 -mt-1">Have a friend’s code? Start with 50 bonus coins.</Text>
+                      <Text className="text-gray-400 text-xs mb-3 -mt-1">Have a friend’s code? Start with 50 bonus feet.</Text>
                     )}
                   </>
                 )}
