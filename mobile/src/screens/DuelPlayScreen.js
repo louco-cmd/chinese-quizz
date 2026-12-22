@@ -12,7 +12,7 @@ import RevealAnswerCard from '../components/RevealAnswerCard';
 import { isZhLearning } from '../langs';
 import { registerPositiveMoment } from '../reviewPrompt';
 import { feedbackSuccess, feedbackError } from '../quizFeedback';
-import { useQuizJuice, QuizProgressBar, StreakBadge, SuccessBurst, EntranceView, CountUp, BouncyIcon } from '../components/quizJuice';
+import { useQuizJuice, QuizProgressBar, StreakBadge, SuccessBurst, EntranceView, CountUp, BouncyIcon, Confetti } from '../components/quizJuice';
 
 // Helpers identiques à quiz-play.ejs
 function normalizePinyin(str) {
@@ -270,10 +270,21 @@ export default function DuelPlayScreen({ duelId, onExit }) {
 
   // Résultat / soumission
   if (result) {
+    const isOutcome = result !== 'submitting' && !result.error;
+    const won = isOutcome && result.duel_completed && result.you_won;
+    const lost = isOutcome && result.duel_completed && !result.you_won && result.winner_id;
+    const tie = isOutcome && result.duel_completed && !result.you_won && !result.winner_id;
+    const accent = won ? '#f7c948' : lost ? COLORS.muted : tie ? COLORS.jiayou : COLORS.success;
+    const icon = won ? 'trophy' : lost ? 'flag' : tie ? 'remove-circle' : 'checkmark-circle';
+    const headline = isOutcome
+      ? (result.duel_completed
+        ? (won ? tr('dp_you_won') : lost ? tr('dp_you_lost') : tr('dp_tie'))
+        : tr('dp_score_submitted').replace('{name}', duel.opponent_name))
+      : '';
     return (
       <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
         <TopBar onExit={onExit} />
-        <Centered>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 }}>
           {result === 'submitting' ? (
             <><CatLoader size={110} /><Text style={{ color: COLORS.muted, marginTop: 12 }}>{tr('dp_submitting')}</Text></>
           ) : result.error ? (
@@ -285,28 +296,20 @@ export default function DuelPlayScreen({ duelId, onExit }) {
                 <Text style={{ color: COLORS.muted, fontWeight: '600', fontSize: 14 }}>{tr('dp_back_to_duels')}</Text>
               </Pressable>
             </>
-          ) : (() => {
-            const won = result.duel_completed && result.you_won;
-            const lost = result.duel_completed && !result.you_won && result.winner_id;
-            const tie = result.duel_completed && !result.you_won && !result.winner_id;
-            const accent = won ? '#f7c948' : lost ? COLORS.muted : tie ? COLORS.jiayou : COLORS.success;
-            const ring = won ? '#fff8e1' : lost ? '#f1f3f5' : tie ? '#eef2ff' : '#e8f5e9';
-            const icon = won ? 'trophy' : lost ? 'flag' : tie ? 'remove-circle' : 'checkmark-circle';
-            const headline = result.duel_completed
-              ? (won ? tr('dp_you_won') : lost ? tr('dp_you_lost') : tr('dp_tie'))
-              : tr('dp_score_submitted').replace('{name}', duel.opponent_name);
-            return (
-              <EntranceView style={{ backgroundColor: '#fff', borderRadius: 20, padding: 28, width: '100%', maxWidth: 420, alignItems: 'center', ...SHADOW_CARD }}>
-                <View style={{ width: 86, height: 86, borderRadius: 43, backgroundColor: ring, alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
-                  <BouncyIcon name={icon} size={46} color={accent} />
-                </View>
-                <CountUp to={correctCount} style={{ fontSize: 30, fontWeight: '800', color: '#1a1a2e', marginTop: 10 }} format={(n) => `${n}/${words.length}`} />
-                <Text style={{ fontSize: 16, fontWeight: '700', color: won ? '#b8860b' : '#1a1a2e', textAlign: 'center', marginTop: 8 }}>{headline}</Text>
-                <PrimaryBtn label={tr('dp_back_to_duels')} onPress={onExit} />
-              </EntranceView>
-            );
-          })()}
-        </Centered>
+          ) : (
+            // Résultat : sans carte, centré, boutons empilés (cohérent avec le quiz)
+            <EntranceView style={{ width: '100%', maxWidth: 420, alignItems: 'center' }}>
+              <BouncyIcon name={icon} size={50} color={accent} />
+              <CountUp to={correctCount} style={{ fontSize: 52, fontWeight: '900', color: '#1a1a2e', marginTop: 10 }} format={(n) => `${n}/${words.length}`} />
+              <Text style={{ fontSize: 17, fontWeight: '700', color: won ? '#b8860b' : '#1a1a2e', textAlign: 'center', marginTop: 8 }}>{headline}</Text>
+              <View style={{ width: '100%', marginTop: 36 }}>
+                <Button title={tr('dp_back_to_duels')} onPress={onExit} fullWidth style={{ justifyContent: 'center', paddingVertical: 15 }} />
+              </View>
+            </EntranceView>
+          )}
+        </View>
+        {/* Confettis sur victoire (overlay au-dessus, ne bloque pas les taps) */}
+        {won && <Confetti />}
       </View>
     );
   }
