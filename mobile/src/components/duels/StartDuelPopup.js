@@ -7,12 +7,21 @@ import WordCountSlider from '../quiz/WordCountSlider';
 import { COLORS } from '../../theme';
 import { useT } from '../../i18n';
 import { searchDuelPlayers, createDuel, getRecentOpponents } from '../../api';
+import Feet from '../Feet';
 
 function Label({ children }) {
   return (
     <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
       {children}
     </Text>
+  );
+}
+
+function StepBtn({ icon, onPress }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6} style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: '#f1f3f5', alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={icon} size={22} color={COLORS.jiayou} />
+    </Pressable>
   );
 }
 
@@ -192,16 +201,23 @@ export default function StartDuelPopup({ visible, presetOpponent, onClose, onCre
         />
       </View>
 
-      {/* Mise */}
+      {/* Mise : (-) [champ] (icône) (+) */}
       <Label>{t('du_bet')}</Label>
-      <TextInput
-        value={bet}
-        onChangeText={(v) => setBet(v.replace(/[^0-9]/g, ''))}
-        keyboardType="number-pad"
-        placeholder="0"
-        placeholderTextColor="#adb5bd"
-        style={{ backgroundColor: '#f8f9fa', borderWidth: 1, borderColor: '#e3e8f7', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, fontSize: 15, color: '#1a1a2e', marginBottom: 16 }}
-      />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+        <StepBtn icon="remove" onPress={() => setBet(String(Math.max(0, (parseInt(bet, 10) || 0) - 5)))} />
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8f9fa', borderWidth: 1, borderColor: '#e3e8f7', borderRadius: 12, paddingHorizontal: 14 }}>
+          <TextInput
+            value={bet}
+            onChangeText={(v) => setBet(v.replace(/[^0-9]/g, ''))}
+            keyboardType="number-pad"
+            placeholder="0"
+            placeholderTextColor="#adb5bd"
+            style={{ flex: 1, paddingVertical: 12, fontSize: 16, fontWeight: '700', color: '#1a1a2e', textAlign: 'center' }}
+          />
+          <Feet size={18} style={{ marginLeft: 6, transform: [{ translateY: 0 }] }} />
+        </View>
+        <StepBtn icon="add" onPress={() => setBet(String((parseInt(bet, 10) || 0) + 5))} />
+      </View>
 
       {error ? <Text style={{ color: COLORS.danger, fontSize: 13, marginBottom: 12, fontWeight: '600' }}>{error}</Text> : null}
 

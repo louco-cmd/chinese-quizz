@@ -280,7 +280,7 @@ export const TRANSLATIONS = {
     du_search_player: 'Search a player…', du_recent_opponents: 'Recent opponents',
     du_duel_type: 'Duel type', du_random: '🎲 Random', du_aa: '🤝 AA',
     du_random_sub: 'Both players', du_aa_sub: 'Shared words',
-    du_word_count: 'Word count', du_mode: 'Mode', du_bet: 'Bet (feet)',
+    du_word_count: 'Word count', du_mode: 'Mode', du_bet: 'Bet your chicken feet',
     du_pick_opponent: 'Pick an opponent first.', du_could_not_create: 'Could not create the duel.',
     du_create: 'Create duel',
     // ── Duel (play/detail) ──
@@ -799,7 +799,7 @@ export const TRANSLATIONS = {
     du_search_player: 'Rechercher un joueur…', du_recent_opponents: 'Adversaires récents',
     du_duel_type: 'Type de duel', du_random: '🎲 Aléatoire', du_aa: '🤝 AA',
     du_random_sub: 'Mix des deux', du_aa_sub: 'Mots communs',
-    du_word_count: 'Nombre de mots', du_mode: 'Mode', du_bet: 'Pari (pièces)',
+    du_word_count: 'Nombre de mots', du_mode: 'Mode', du_bet: 'Mise tes pieds de poule',
     du_pick_opponent: 'Choisis d’abord un adversaire.', du_could_not_create: 'Impossible de créer le duel.',
     du_create: 'Créer le duel',
     // ── Duel (play/detail) ──
@@ -1316,7 +1316,7 @@ export const TRANSLATIONS = {
     du_search_player: '搜索玩家…', du_recent_opponents: '最近的对手',
     du_duel_type: '对战类型', du_random: '🎲 随机', du_aa: '🤝 AA',
     du_random_sub: '双方混合', du_aa_sub: '共同词汇',
-    du_word_count: '词数', du_mode: '模式', du_bet: '押注（金币）',
+    du_word_count: '词数', du_mode: '模式', du_bet: '押上你的鸡爪',
     du_pick_opponent: '请先选择对手。', du_could_not_create: '无法创建对战。',
     du_create: '创建对战',
     // ── 对战（进行/详情）──
