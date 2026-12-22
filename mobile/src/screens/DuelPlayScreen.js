@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, TextInput, Pressable, ActivityIndicator, ScrollView, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ErrorRetry } from '../components/ErrorRetry';
 import { getMe, getDuel, submitDuelScore } from '../api';
@@ -12,6 +12,7 @@ import RevealAnswerCard from '../components/RevealAnswerCard';
 import { isZhLearning } from '../langs';
 import { registerPositiveMoment } from '../reviewPrompt';
 import { feedbackSuccess, feedbackError } from '../quizFeedback';
+import { useQuizJuice, QuizProgressBar, StreakBadge, SuccessBurst, EntranceView, CountUp, BouncyIcon } from '../components/quizJuice';
 
 // Helpers identiques à quiz-play.ejs
 function normalizePinyin(str) {
@@ -86,6 +87,14 @@ export default function DuelPlayScreen({ duelId, onExit }) {
   const inputRefs = useRef([]); // un ref par syllabe (auto-avance)
   const correctRef = useRef(0);
   useEffect(() => { correctRef.current = correctCount; }, [correctCount]);
+
+  // « Juice » visuel partagé avec le quiz (OTA-safe).
+  const juice = useQuizJuice();
+  const { burst, burstV, streak, setProgress, onCorrect, onWrong, popScale, shakeTx, streakScale, burstScale, progressW } = juice;
+  useEffect(() => {
+    const total = words?.length || 0;
+    setProgress(total ? (idx + 1) / total : 0);
+  }, [idx, words]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const type = duel?.quiz_type || 'pinyin';
   const isZh = isZhLearning(learningLang);
@@ -192,12 +201,14 @@ export default function DuelPlayScreen({ duelId, onExit }) {
     const bonus = 0; // saisie structurée (un mot par champ) → une seule réponse.
     if (ok) {
       feedbackSuccess();
+      onCorrect(!second); // pop + burst ✓ (+ série si trouvé du premier coup)
       if (!second) setCorrectCount((c) => c + 1 + bonus);
       setFeedback({ kind: 'success', text: tr('qp_correct') });
       setLocked(true);
       setTimeout(() => advance(idx + 1), 900);
     } else if (!second) {
       feedbackError();
+      onWrong(); // secousse + série cassée
       // 1re erreur : on marque faux, on MONTRE la réponse, puis 2e chance (recopie).
       setWrongCount((c) => c + 1);
       setSecond(true);
@@ -274,24 +285,27 @@ export default function DuelPlayScreen({ duelId, onExit }) {
                 <Text style={{ color: COLORS.muted, fontWeight: '600', fontSize: 14 }}>{tr('dp_back_to_duels')}</Text>
               </Pressable>
             </>
-          ) : (
-            <>
-              <Ionicons
-                name={result.duel_completed ? (result.you_won ? 'trophy' : 'flag') : 'checkmark-circle'}
-                size={52}
-                color={result.duel_completed ? (result.you_won ? '#f7c948' : COLORS.muted) : COLORS.success}
-              />
-              <Text style={{ fontSize: 24, fontWeight: '800', color: '#1a1a2e', marginTop: 12 }}>
-                {correctCount}/{words.length}
-              </Text>
-              <Text style={{ fontSize: 15, color: COLORS.muted, textAlign: 'center', marginTop: 8 }}>
-                {result.duel_completed
-                  ? (result.you_won ? tr('dp_you_won') : result.winner_id ? tr('dp_you_lost') : tr('dp_tie'))
-                  : tr('dp_score_submitted').replace('{name}', duel.opponent_name)}
-              </Text>
-              <PrimaryBtn label={tr('dp_back_to_duels')} onPress={onExit} />
-            </>
-          )}
+          ) : (() => {
+            const won = result.duel_completed && result.you_won;
+            const lost = result.duel_completed && !result.you_won && result.winner_id;
+            const tie = result.duel_completed && !result.you_won && !result.winner_id;
+            const accent = won ? '#f7c948' : lost ? COLORS.muted : tie ? COLORS.jiayou : COLORS.success;
+            const ring = won ? '#fff8e1' : lost ? '#f1f3f5' : tie ? '#eef2ff' : '#e8f5e9';
+            const icon = won ? 'trophy' : lost ? 'flag' : tie ? 'remove-circle' : 'checkmark-circle';
+            const headline = result.duel_completed
+              ? (won ? tr('dp_you_won') : lost ? tr('dp_you_lost') : tr('dp_tie'))
+              : tr('dp_score_submitted').replace('{name}', duel.opponent_name);
+            return (
+              <EntranceView style={{ backgroundColor: '#fff', borderRadius: 20, padding: 28, width: '100%', maxWidth: 420, alignItems: 'center', ...SHADOW_CARD }}>
+                <View style={{ width: 86, height: 86, borderRadius: 43, backgroundColor: ring, alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
+                  <BouncyIcon name={icon} size={46} color={accent} />
+                </View>
+                <CountUp to={correctCount} style={{ fontSize: 30, fontWeight: '800', color: '#1a1a2e', marginTop: 10 }} format={(n) => `${n}/${words.length}`} />
+                <Text style={{ fontSize: 16, fontWeight: '700', color: won ? '#b8860b' : '#1a1a2e', textAlign: 'center', marginTop: 8 }}>{headline}</Text>
+                <PrimaryBtn label={tr('dp_back_to_duels')} onPress={onExit} />
+              </EntranceView>
+            );
+          })()}
         </Centered>
       </View>
     );
@@ -323,14 +337,16 @@ export default function DuelPlayScreen({ duelId, onExit }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
       <TopBar onExit={requestExit} progress={`${idx + 1}/${words.length}`} label={`${tr('dp_vs')} ${duel.opponent_name}`} />
+      <QuizProgressBar progressW={progressW} />
       <ScrollView contentContainerStyle={{ padding: 16, alignItems: 'center' }} keyboardShouldPersistTaps="handled">
         <View style={{ width: '100%', maxWidth: 560 }}>
           <View style={{ alignItems: 'center', marginVertical: 22 }}>
             <Text style={{ fontSize: 16, color: COLORS.muted, textAlign: 'center' }}>{promptLine}</Text>
-            <Text style={{ fontSize: promptWordSize, fontWeight: '800', color: '#1a1a2e', marginTop: 10, textAlign: 'center' }}>{promptWord}</Text>
+            <Animated.Text style={{ fontSize: promptWordSize, fontWeight: '800', color: '#1a1a2e', marginTop: 10, textAlign: 'center', transform: [{ scale: popScale }] }}>{promptWord}</Animated.Text>
             {!isReading && w.tr_missing ? (
               <Text style={{ fontSize: 12, color: COLORS.mutedLight, textAlign: 'center', marginTop: 6 }}>{tr('dp_tr_fallback')}</Text>
             ) : null}
+            <StreakBadge streak={streak} streakScale={streakScale} label={tr('qp_streak')} />
           </View>
 
           {feedback && (
@@ -343,7 +359,7 @@ export default function DuelPlayScreen({ duelId, onExit }) {
               )
           )}
 
-          <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 20, ...SHADOW_CARD }}>
+          <Animated.View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 20, ...SHADOW_CARD, transform: [{ translateX: shakeTx }] }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginBottom: multiHint ? 6 : 16 }}>
               {tokenFields ? (
                 inputs.map((val, i) => {
@@ -386,7 +402,7 @@ export default function DuelPlayScreen({ duelId, onExit }) {
               </Text>
             ) : null}
             <Button onPress={submit} disabled={locked} icon="send" title={tr('qp_submit')} fullWidth style={{ paddingVertical: 14 }} />
-          </View>
+          </Animated.View>
 
           <View style={{ alignItems: 'center', marginTop: 18 }}>
             <Text style={{ fontWeight: '700', fontSize: 16, color: '#1a1a2e' }}>✅ {correctCount}  |  ❌ {wrongCount}</Text>
@@ -394,6 +410,9 @@ export default function DuelPlayScreen({ duelId, onExit }) {
           </View>
         </View>
       </ScrollView>
+
+      {/* Éclosion du ✓ sur une bonne réponse (overlay centré, ne bloque pas les taps) */}
+      <SuccessBurst burst={burst} burstV={burstV} burstScale={burstScale} />
 
       {/* Avertissement anti-triche avant de quitter */}
       <Modal visible={showLeave} onClose={() => setShowLeave(false)} maxWidth={400}>
