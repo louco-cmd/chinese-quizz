@@ -135,17 +135,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   // Coupe la lecture si on quitte l'écran.
   useEffect(() => () => { ttsstop(); }, []);
 
-  const fade = useRef(new Animated.Value(1)).current;        // change de carte
   const screenFade = useRef(new Animated.Value(1)).current;  // change de vue
-  // Position de la carte du dessus pendant le swipe (vrai effet carte : suit le
-  // doigt, s'incline). Réinitialisée à 0 à chaque nouvelle carte.
-  const swipe = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  // Calque de la carte SORTANTE : au lâcher, on détache la carte courante dans ce
-  // calque (qui s'envole) et on pose tout de suite la nouvelle au centre. L'ancienne
-  // ne repasse donc jamais par le centre → plus de flash de contenu.
-  const fly = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  const [flyout, setFlyout] = useState(null); // { word } carte en train de s'envoler
-  const [dragDir, setDragDir] = useState(null); // 'next' | 'prev' | null (voisine armée)
   // Rétrécissement (fuite en arrière) synchronisé avec le fondu de vue.
   const screenScale = screenFade.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
   const viewRef = useRef('card');
@@ -370,18 +360,6 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
     return () => window.removeEventListener('wheel', onWheel);
   }, [switchView]);
 
-  // `instant` : swap immédiat sans fondu (utilisé après l'envol du swipe, sinon la
-  // carte suivante « fondrait au blanc » et donnerait une impression de lenteur).
-  const go = (dir, instant) => {
-    const len = lenRef.current;
-    if (!len) return;
-    setIdx((i) => (dir === 'next' ? (i + 1) % len : (i - 1 + len) % len));
-    if (instant) { fade.setValue(1); return; }
-    fade.setValue(0);
-    // JS driver : la carte du dessus combine opacity(fade) + transform(swipe), qui
-    // est piloté en JS → les deux doivent rester sur le même thread.
-    Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: false }).start();
-  };
 
   async function openChar(ch) {
     setCharInfo({ char: ch, loading: true, data: null });
@@ -503,66 +481,14 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
     } catch { /* garde la popup */ } finally { setBulkBusy(false); }
   }
 
-  // `go` se recrée à chaque rendu → on le garde dans un ref pour que le
-  // PanResponder (créé une seule fois) appelle toujours la version à jour.
-  const goRef = useRef(go);
-  goRef.current = go;
-  // Mot courant, lu par le PanResponder au lâcher (pour le calque sortant).
-  const wRef = useRef(null);
-
-  // Largeur de référence pour les interpolations d'inclinaison / deck (valeur
-  // fixe : l'angle exact importe peu, seule la pente compte).
-  const SWIPE_REF = 320;
-  const cardRot = swipe.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: ['-9deg', '0deg', '9deg'], extrapolate: 'clamp' });
-  const flyRot = fly.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: ['-9deg', '0deg', '9deg'], extrapolate: 'clamp' });
-  // Sens de drag armé (quelle voisine passe au-dessus pendant le swipe).
-  const dragDirRef = useRef(null);
-
-  // Tout l'effet carte reste sur le thread JS (setValue au doigt) → on anime aussi
-  // la relâche en JS (useNativeDriver:false) pour éviter tout micro-saut lié au
-  // passage JS↔natif, cause probable de la « vibration » à l'apparition.
-  const recenter = () => Animated.spring(swipe, { toValue: { x: 0, y: 0 }, friction: 7, tension: 90, useNativeDriver: false }).start();
-  const cardPan = useRef(
+  // Réf de la FlatList horizontale paginée (vue carte).
+  const cardListRef = useRef(null);
+  // Geste vertical « swipe up → liste » posé autour de la liste (la FlatList gère
+  // l'horizontal ; on ne capte QUE le vertical vers le haut, sans bloquer le scroll).
+  const upPan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 || Math.abs(g.dy) > 10,
-      // On ne cède jamais le geste en cours → la carte ne reste pas coincée en biais.
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, g) => {
-        // Suit le doigt ; le vertical est amorti (sert surtout à révéler la liste).
-        swipe.setValue({ x: g.dx, y: g.dy < 0 ? g.dy * 0.4 : g.dy * 0.12 });
-        // Arme la voisine à révéler (celle qui sera promue au-dessus de l'autre).
-        const dir = Math.abs(g.dx) > Math.abs(g.dy) && Math.abs(g.dx) > 6 ? (g.dx < 0 ? 'next' : 'prev') : null;
-        if (dir && dir !== dragDirRef.current) { dragDirRef.current = dir; setDragDir(dir); }
-      },
-      onPanResponderRelease: (_, g) => {
-        const horiz = Math.abs(g.dx) > Math.abs(g.dy);
-        const fast = Math.abs(g.vx) > 0.5;
-        if (horiz && (Math.abs(g.dx) > 70 || fast)) {
-          const dir = g.dx < 0 ? 'next' : 'prev';
-          const toX = (g.dx < 0 ? -1 : 1) * SWIPE_REF * 1.5;
-          // 1) détache la carte COURANTE dans le calque sortant, à sa position actuelle.
-          fly.setValue({ x: g.dx, y: g.dy });
-          setFlyout(wRef.current);
-          // 2) avance l'index : la voisine DÉJÀ révélée au centre (même nœud, key=id)
-          //    devient le top sans rien changer visuellement (promotion), swipe→0.
-          swipe.setValue({ x: 0, y: 0 });
-          goRef.current(dir, true);
-          dragDirRef.current = null; setDragDir(null);
-          // 3) la carte sortante finit son envol puis disparaît.
-          Animated.timing(fly, { toValue: { x: toX, y: g.dy }, duration: 170, useNativeDriver: false })
-            .start(() => setFlyout(null));
-        } else if (!horiz && g.dy < -60) {
-          dragDirRef.current = null; setDragDir(null);
-          recenter();
-          switchView('list');
-        } else {
-          // Swipe trop court → retour élastique au centre.
-          dragDirRef.current = null; setDragDir(null);
-          recenter();
-        }
-      },
-      // Geste interrompu (ex. gesture système) → on remet la carte droite.
-      onPanResponderTerminate: () => { dragDirRef.current = null; setDragDir(null); recenter(); },
+      onMoveShouldSetPanResponder: (_, g) => g.dy < -18 && Math.abs(g.dy) > Math.abs(g.dx) * 1.4,
+      onPanResponderRelease: (_, g) => { if (g.dy < -50) switchView('list'); },
     })
   ).current;
 
@@ -617,7 +543,6 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
 
   const len = deck.length;
   const w = len ? deck[idx % len] : null;
-  wRef.current = w;
 
   // ── Vue LISTE ──
   if (view === 'list') {
@@ -761,10 +686,6 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   const isZh = learningLang === 'zh';
   // Encadré du "mot à apprendre" : hauteur FIXE, identique sur toutes les cartes.
   const glyphBoxH = Math.round(cardH * 0.34);
-  // Voisines préchargées derrière (vrai contenu, pas une carte blanche) : évitent
-  // le glitch au swap et se révèlent pendant le swipe selon le sens.
-  const nextW = len > 1 ? deck[(idx + 1) % len] : null;
-  const prevW = len > 1 ? deck[(idx - 1 + len) % len] : null;
 
   // Rend une face de carte complète pour `word`. `interactive=false` (carte du
   // dessous) : pas de callbacks de layout (sinon ils écraseraient l'état de la
@@ -873,22 +794,11 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
     );
   };
 
-  // Pile de cartes, toutes du MÊME type (Animated.View) et keyées par id du mot :
-  // ainsi, quand l'index avance, la voisine déjà révélée au centre devient le top
-  // par simple RÉUTILISATION de nœud (promotion), sans remontage ni changement
-  // visuel. La carte sortante est exclue de la pile (elle vit dans le calque fly).
-  const stackCards = [];
-  const stackSeen = new Set();
-  const pushCard = (word, role) => {
-    if (!word || stackSeen.has(word.id)) return;
-    if (flyout && word.id === flyout.id) return; // la sortante est dans le calque fly
-    stackSeen.add(word.id);
-    stackCards.push({ word, role });
+  // Défile la liste de cartes vers un index (flèches de navigation), borné.
+  const scrollToIdx = (i) => {
+    const t = Math.max(0, Math.min(len - 1, i));
+    cardListRef.current?.scrollToIndex({ index: t, animated: true });
   };
-  // Voisines d'abord (dessous), top en dernier (au-dessus).
-  pushCard(prevW, 'prev');
-  pushCard(nextW, 'next');
-  pushCard(w, 'top');
 
   return (
     <Animated.View style={{ flex: 1, backgroundColor: COLORS.page, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 16, opacity: screenFade, transform: [{ scale: screenScale }] }}>
@@ -912,50 +822,52 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
 
       <WrappedShareDrawer visible={wrappedOpen} onClose={() => setWrappedOpen(false)} t={tr} />
 
-      <View style={{ width: cardW, height: cardH }}>
-      {/* Pile : voisines au CENTRE à pleine opacité (cachées sous le top au repos,
-          révélées telles quelles pendant le swipe) + top draggable. Toutes keyées
-          par id → la voisine révélée DEVIENT le top sans remontage au swap. */}
-      {stackCards.map(({ word, role }) => {
-        const isTop = role === 'top';
-        const zIndex = isTop ? 3 : (dragDir === role ? 2 : 1);
-        return (
-          <Animated.View
-            key={word.id}
-            {...(isTop ? cardPan.panHandlers : {})}
-            pointerEvents={isTop ? 'auto' : 'none'}
-            style={{
-              position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex,
-              opacity: isTop ? fade : 1,
-              transform: isTop ? [{ translateX: swipe.x }, { translateY: swipe.y }, { rotate: cardRot }] : undefined,
-            }}
-          >
-            {renderFace(word, isTop)}
-          </Animated.View>
-        );
-      })}
-
-      {/* Calque de la carte SORTANTE (au-dessus de tout) : finit son envol puis
-          disparaît. Le top (voisine promue) est déjà en place dessous → zéro flash. */}
-      {flyout ? (
-        <Animated.View
-          pointerEvents="none"
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 4, transform: [{ translateX: fly.x }, { translateY: fly.y }, { rotate: flyRot }] }}
-        >
-          {renderFace(flyout, false)}
-        </Animated.View>
-      ) : null}
+      {/* Vue carte = FlatList HORIZONTALE paginée. Chaque carte est un item
+          PERMANENT de la liste : les voisines sont déjà montées (windowSize) et ne
+          sont jamais ré-échangées — on ne fait que défiler. Donc aucun swap de
+          contenu, aucun flash ni vibration « de chargement » au changement de carte.
+          Le geste vertical « swipe up → liste » est posé autour (upPan) sans gêner
+          le scroll horizontal. */}
+      <View {...upPan.panHandlers} style={{ width: cardW, height: cardH }}>
+        <FlatList
+          ref={cardListRef}
+          data={deck}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          keyExtractor={(it) => String(it.id)}
+          getItemLayout={(_, i) => ({ length: cardW, offset: cardW * i, index: i })}
+          initialScrollIndex={Math.min(idx, Math.max(0, len - 1))}
+          windowSize={3}
+          initialNumToRender={2}
+          maxToRenderPerBatch={3}
+          removeClippedSubviews={false}
+          decelerationRate="fast"
+          onMomentumScrollEnd={(e) => {
+            const i = Math.round(e.nativeEvent.contentOffset.x / cardW);
+            if (i !== idx && i >= 0 && i < len) setIdx(i);
+          }}
+          onScrollToIndexFailed={({ index }) => {
+            setTimeout(() => cardListRef.current?.scrollToIndex({ index, animated: false }), 50);
+          }}
+          style={{ width: cardW, height: cardH }}
+          renderItem={({ item }) => (
+            <View style={{ width: cardW, height: cardH }}>
+              {renderFace(item, true)}
+            </View>
+          )}
+        />
       </View>
 
       {/* contrôles nav : ‹  compteur  › — flèches aux bords, compteur centré entre elles. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: cardW, marginTop: 20 }}>
-        <Pressable onPress={() => go('prev')} style={{ width: 46, height: 46, borderRadius: 999, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={() => scrollToIdx(idx - 1)} style={{ width: 46, height: 46, borderRadius: 999, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="chevron-back" size={22} color="#fff" />
         </Pressable>
         <Text numberOfLines={1} style={{ flex: 1, textAlign: 'center', marginHorizontal: 8, color: COLORS.mutedLight, fontSize: 12 }}>
           {(idx % len) + 1} / {len} · {tr('co_swipe_list')}
         </Text>
-        <Pressable onPress={() => go('next')} style={{ width: 46, height: 46, borderRadius: 999, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={() => scrollToIdx(idx + 1)} style={{ width: 46, height: 46, borderRadius: 999, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="chevron-forward" size={22} color="#fff" />
         </Pressable>
       </View>
