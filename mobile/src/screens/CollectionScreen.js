@@ -103,10 +103,6 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   const [selected, setSelected] = useState([]); // ids sélectionnés
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
-  // Nb de lignes du titre / de la description sur la carte → aligné à GAUCHE
-  // au-delà de 2 lignes (plus lisible), centré sinon.
-  const [titleLines, setTitleLines] = useState(1);
-  const [descLines, setDescLines] = useState(1);
   const [charInfo, setCharInfo] = useState(null); // { char, loading, data }
   const [eraValue, setEraValue] = useState(0); // position du slider « time machine »
   // À l'ouverture d'un caractère : slider positionné sur le MODERNE (dernier stop).
@@ -376,7 +372,9 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
     setIdx((i) => (dir === 'next' ? (i + 1) % len : (i - 1 + len) % len));
     if (instant) { fade.setValue(1); return; }
     fade.setValue(0);
-    Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+    // JS driver : la carte du dessus combine opacity(fade) + transform(swipe), qui
+    // est piloté en JS → les deux doivent rester sur le même thread.
+    Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: false }).start();
   };
 
   async function openChar(ch) {
@@ -508,15 +506,23 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   // fixe : l'angle exact importe peu, seule la pente compte).
   const SWIPE_REF = 320;
   const cardRot = swipe.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: ['-9deg', '0deg', '9deg'], extrapolate: 'clamp' });
-  // Carte du dessous (suivante) : invisible au repos, se révèle à ~0.8 d'opacité
-  // et remonte vers l'échelle 1 à mesure qu'on tire la carte du dessus.
+  // Cartes du dessous (voisines préchargées) : invisibles au repos, se révèlent à
+  // ~0.8 d'opacité pendant le swipe, en montant vers l'échelle 1. On en précharge
+  // DEUX : la suivante (révélée en tirant à gauche) et la précédente (à droite),
+  // pour que ce qu'on voit derrière soit toujours la carte qui va apparaître.
   const deckScale = swipe.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: [1, 0.97, 1], extrapolate: 'clamp' });
-  // Révélée uniquement en tirant vers la GAUCHE (sens "carte suivante").
-  const deckOpacity = swipe.x.interpolate({ inputRange: [-SWIPE_REF, -40, 0, SWIPE_REF], outputRange: [0.8, 0, 0, 0], extrapolate: 'clamp' });
+  const deckNextOpacity = swipe.x.interpolate({ inputRange: [-SWIPE_REF, -40, 0, SWIPE_REF], outputRange: [0.8, 0, 0, 0], extrapolate: 'clamp' });
+  const deckPrevOpacity = swipe.x.interpolate({ inputRange: [-SWIPE_REF, 0, 40, SWIPE_REF], outputRange: [0, 0, 0, 0.8], extrapolate: 'clamp' });
 
+  // Tout l'effet carte reste sur le thread JS (setValue au doigt) → on anime aussi
+  // la relâche en JS (useNativeDriver:false) pour éviter tout micro-saut lié au
+  // passage JS↔natif, cause probable de la « vibration » à l'apparition.
+  const recenter = () => Animated.spring(swipe, { toValue: { x: 0, y: 0 }, friction: 7, tension: 90, useNativeDriver: false }).start();
   const cardPan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 || Math.abs(g.dy) > 10,
+      // On ne cède jamais le geste en cours → la carte ne reste pas coincée en biais.
+      onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => {
         // Suit le doigt ; le vertical est amorti (sert surtout à révéler la liste).
         swipe.setValue({ x: g.dx, y: g.dy < 0 ? g.dy * 0.4 : g.dy * 0.12 });
@@ -528,18 +534,20 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
           // Envol dans la direction du swipe, puis swap de carte au centre.
           const dir = g.dx < 0 ? 'next' : 'prev';
           const toX = (g.dx < 0 ? -1 : 1) * SWIPE_REF * 1.5;
-          Animated.timing(swipe, { toValue: { x: toX, y: g.dy }, duration: 170, useNativeDriver: true }).start(() => {
+          Animated.timing(swipe, { toValue: { x: toX, y: g.dy }, duration: 160, useNativeDriver: false }).start(() => {
             goRef.current(dir, true);       // swap immédiat, sans fondu
             swipe.setValue({ x: 0, y: 0 }); // la nouvelle carte repart du centre
           });
         } else if (!horiz && g.dy < -60) {
-          Animated.spring(swipe, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start();
+          recenter();
           switchView('list');
         } else {
           // Swipe trop court → retour élastique au centre.
-          Animated.spring(swipe, { toValue: { x: 0, y: 0 }, friction: 6, tension: 90, useNativeDriver: true }).start();
+          recenter();
         }
       },
+      // Geste interrompu (ex. gesture système) → on remet la carte droite.
+      onPanResponderTerminate: () => recenter(),
     })
   ).current;
 
@@ -737,9 +745,10 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   const isZh = learningLang === 'zh';
   // Encadré du "mot à apprendre" : hauteur FIXE, identique sur toutes les cartes.
   const glyphBoxH = Math.round(cardH * 0.34);
-  // Carte SUIVANTE, préchargée derrière (vrai contenu, pas une carte blanche) :
-  // évite le glitch au swap et se révèle à ~0.8 d'opacité pendant le swipe.
+  // Voisines préchargées derrière (vrai contenu, pas une carte blanche) : évitent
+  // le glitch au swap et se révèlent pendant le swipe selon le sens.
   const nextW = len > 1 ? deck[(idx + 1) % len] : null;
+  const prevW = len > 1 ? deck[(idx - 1 + len) % len] : null;
 
   // Rend une face de carte complète pour `word`. `interactive=false` (carte du
   // dessous) : pas de callbacks de layout (sinon ils écraseraient l'état de la
@@ -802,15 +811,15 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
             <Text style={{ color: COLORS.mutedLight, fontStyle: 'italic' }}>{tr('co_translation_hidden')}</Text>
           ) : (
             <>
+              {/* Alignement décidé par la LONGUEUR (pas par onTextLayout) : sinon la
+                  mesure change textAlign après le 1er rendu → la carte « vibre ». */}
               <Text
-                onTextLayout={interactive ? (e) => setTitleLines(e.nativeEvent.lines.length) : undefined}
-                style={{ fontSize: 20, fontWeight: '600', color: COLORS.jiayou, alignSelf: 'stretch', textAlign: interactive && titleLines > 2 ? 'left' : 'center' }}
+                style={{ fontSize: 20, fontWeight: '600', color: COLORS.jiayou, alignSelf: 'stretch', textAlign: (word.english || '').length > 26 ? 'left' : 'center' }}
               >
                 {word.english ? cap(word.english) : tr('co_no_translation')}
               </Text>
               <Text
-                onTextLayout={interactive ? (e) => setDescLines(e.nativeEvent.lines.length) : undefined}
-                style={{ fontSize: 14.5, lineHeight: 20, color: descriptionText ? COLORS.mutedLight : '#d3d7de', fontStyle: 'italic', alignSelf: 'stretch', textAlign: interactive && descLines > 2 ? 'left' : 'center', marginTop: 8 }}
+                style={{ fontSize: 14.5, lineHeight: 20, color: descriptionText ? COLORS.mutedLight : '#d3d7de', fontStyle: 'italic', alignSelf: 'stretch', textAlign: (descriptionText || '').length > 64 ? 'left' : 'center', marginTop: 8 }}
               >
                 {descriptionText || tr('co_no_description')}
               </Text>
@@ -865,12 +874,21 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
       <WrappedShareDrawer visible={wrappedOpen} onClose={() => setWrappedOpen(false)} t={tr} />
 
       <View style={{ width: cardW, height: cardH }}>
-      {/* Carte du dessous = carte SUIVANTE préchargée (vrai contenu). Invisible au
-          repos, elle monte à ~0.8 d'opacité pendant le swipe → pas de glitch au swap. */}
+      {/* Cartes du dessous = voisines préchargées (vrai contenu). Invisibles au
+          repos ; pendant le swipe la bonne (next à gauche, prev à droite) monte à
+          ~0.8 d'opacité → pas de glitch, et c'est bien la carte qui va apparaître. */}
+      {prevW ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: deckPrevOpacity, transform: [{ scale: deckScale }] }}
+        >
+          {renderFace(prevW, false)}
+        </Animated.View>
+      ) : null}
       {nextW ? (
         <Animated.View
           pointerEvents="none"
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: deckOpacity, transform: [{ scale: deckScale }] }}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: deckNextOpacity, transform: [{ scale: deckScale }] }}
         >
           {renderFace(nextW, false)}
         </Animated.View>
