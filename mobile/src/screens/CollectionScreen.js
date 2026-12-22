@@ -492,15 +492,17 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   // l'horizontal ; on ne capte QUE le vertical vers le haut, sans bloquer le scroll).
   const upPan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => g.dy < -18 && Math.abs(g.dy) > Math.abs(g.dx) * 1.4,
-      onPanResponderRelease: (_, g) => { if (g.dy < -50) switchView('list'); },
+      // Capte dès un petit mouvement vertical dominant (sans voler le scroll
+      // horizontal des cartes) ; déclenche au moindre glissement OU flick vers le haut.
+      onMoveShouldSetPanResponder: (_, g) => g.dy < -6 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderRelease: (_, g) => { if (g.dy < -28 || g.vy < -0.25) switchView('list'); },
     })
   ).current;
 
   const listPan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 16 && Math.abs(g.dy) > Math.abs(g.dx),
-      onPanResponderRelease: (_, g) => { if (g.dy > 50) switchView('card'); },
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderRelease: (_, g) => { if (g.dy > 28 || g.vy > 0.25) switchView('card'); },
     })
   ).current;
 
