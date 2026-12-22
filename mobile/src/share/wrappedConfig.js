@@ -13,3 +13,31 @@ export const WRAPPED_BANNER_ENABLED = false;
 export function wrappedBannerVisible() {
   return WRAPPED_ENABLED && WRAPPED_BANNER_ENABLED;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Mémo "l'utilisateur a déjà partagé sa story Wrap Up (pour l'année N)".
+//  Stockage local OTA-safe : SecureStore en natif, localStorage sur web (même
+//  pattern que le token / reviewPrompt). Sert à rétrograder l'entrée Wrap Up en
+//  bloc secondaire une fois la story partagée.
+// ─────────────────────────────────────────────────────────────────────────────
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+
+const isWeb = Platform.OS === 'web';
+const sharedKey = (year) => `jiayou_wrapped_shared_${year}`;
+
+export async function hasSharedWrapped(year) {
+  const k = sharedKey(year);
+  try {
+    if (isWeb) return typeof localStorage !== 'undefined' && localStorage.getItem(k) === '1';
+    return (await SecureStore.getItemAsync(k)) === '1';
+  } catch { return false; }
+}
+
+export async function markWrappedShared(year) {
+  const k = sharedKey(year);
+  try {
+    if (isWeb) { if (typeof localStorage !== 'undefined') localStorage.setItem(k, '1'); return; }
+    await SecureStore.setItemAsync(k, '1');
+  } catch { /* noop */ }
+}

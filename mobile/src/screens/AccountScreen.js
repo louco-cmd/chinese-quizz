@@ -15,7 +15,7 @@ import MyTeacherScreen from './MyTeacherScreen';
 import ProgressShareCard from '../share/ProgressShareCard';
 import { imageShareAvailable, captureAndShare } from '../share/shareImage';
 import WrappedShareDrawer from '../share/WrappedShareDrawer';
-import { WRAPPED_ENABLED } from '../share/wrappedConfig';
+import { WRAPPED_ENABLED, hasSharedWrapped } from '../share/wrappedConfig';
 import { ErrorRetry } from '../components/ErrorRetry';
 import { getAccount, getStudentClasses, getUpcomingSessions, prefetchSettings } from '../api';
 import { useT } from '../i18n';
@@ -55,6 +55,7 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
   const [sharing, setSharing] = useState(false);
   const shareCardRef = useRef(null);
   const [wrappedOpen, setWrappedOpen] = useState(false); // drawer "récap annuel Wrap Up"
+  const [wrappedShared, setWrappedShared] = useState(false); // story déjà partagée → bloc secondaire
   const { width } = useWindowDimensions();
   const isDesktop = width >= 992;
 
@@ -92,6 +93,14 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // A-t-on déjà partagé la story Wrap Up de cette année ? (flag local OTA-safe)
+  useEffect(() => {
+    if (data?.year == null) return;
+    let alive = true;
+    hasSharedWrapped(data.year).then((v) => { if (alive) setWrappedShared(v); });
+    return () => { alive = false; };
+  }, [data?.year]);
   // Précharge les réglages en arrière-plan → slide vers Settings instantané.
   useEffect(() => { prefetchSettings(); }, []);
 
@@ -140,6 +149,26 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
   const charPct = total > 0 ? Math.round(((charDist.mastered || 0) / total) * 100) : 0;
   const readingPct = total > 0 ? Math.round(((readingDist.mastered || 0) / total) * 100) : 0;
 
+  // Entrée "Jiayou Wrap Up". `secondary` = story déjà partagée → fond gris, placée
+  // après les statistiques au lieu de trôner en tête.
+  const wrapEntry = (secondary) => (
+    <Pressable
+      onPress={() => setWrappedOpen(true)}
+      style={{
+        flexDirection: 'row', alignItems: 'center', gap: 12,
+        backgroundColor: secondary ? '#f1f3f5' : COLORS.jiayou,
+        borderRadius: 18, paddingVertical: 16, paddingHorizontal: 18, marginBottom: 16,
+      }}
+    >
+      <Text style={{ fontSize: 24 }}>🎉</Text>
+      <View style={{ flex: 1 }}>
+        <Text weight="800" color={secondary ? '#1a1a2e' : '#fff'} style={{ fontSize: 16 }}>{t('wr_entry')}</Text>
+        <Text color={secondary ? COLORS.muted : 'rgba(255,255,255,0.85)'} style={{ fontSize: 13, marginTop: 1 }}>{t('wr_subtitle')}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={22} color={secondary ? COLORS.muted : 'rgba(255,255,255,0.9)'} />
+    </Pressable>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.page }} {...pan.panHandlers}>
       {/* edges=[] (monté sous le Header), padded/center=false : le hero est
@@ -170,24 +199,10 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
 
         {/* Corps centré et borné à 1200px comme .account-layout de l'EJS */}
         <View style={{ width: '100%', maxWidth: 1200, alignSelf: 'center', paddingHorizontal: hPad, paddingVertical: 16 }}>
-          {/* Entrée "Jiayou Wrap Up" — récap annuel partageable (flag OTA). */}
-          {WRAPPED_ENABLED && (
-            <Pressable
-              onPress={() => setWrappedOpen(true)}
-              style={{
-                flexDirection: 'row', alignItems: 'center', gap: 12,
-                backgroundColor: COLORS.jiayou, borderRadius: 18,
-                paddingVertical: 16, paddingHorizontal: 18, marginBottom: 16,
-              }}
-            >
-              <Text style={{ fontSize: 24 }}>🎉</Text>
-              <View style={{ flex: 1 }}>
-                <Text weight="800" color="#fff" style={{ fontSize: 16 }}>{t('wr_entry')}</Text>
-                <Text color="rgba(255,255,255,0.85)" style={{ fontSize: 13, marginTop: 1 }}>{t('wr_subtitle')}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={22} color="rgba(255,255,255,0.9)" />
-            </Pressable>
-          )}
+          {/* Entrée "Jiayou Wrap Up" — en tête (primaire) tant que la story n'est
+              pas partagée ; une fois partagée → rétrogradée en bloc secondaire
+              après les statistiques (plus bas). */}
+          {WRAPPED_ENABLED && !wrappedShared && wrapEntry(false)}
 
           <View style={isDesktop ? { flexDirection: 'row', alignItems: 'flex-start', gap: 24 } : null}>
             {/* ── Colonne gauche : Your info (sticky sur desktop) ── */}
@@ -225,6 +240,9 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
                   <MasteryBar dist={readingDist} total={total} caption={`${readingPct}% ${t('ac_reading_mastered')}`} />
                 </View>
               </AccountCard>
+
+              {/* Story déjà partagée → entrée Wrap Up en secondaire, juste après les stats. */}
+              {WRAPPED_ENABLED && wrappedShared && wrapEntry(true)}
             </View>
 
             {/* ── Colonne droite : mentors + stats + quiz récents ── */}
@@ -293,7 +311,7 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
       </Modal>
 
       {/* Récap annuel "Jiayou Wrap Up" (drawer + partage story). */}
-      <WrappedShareDrawer visible={wrappedOpen} onClose={() => setWrappedOpen(false)} t={t} />
+      <WrappedShareDrawer visible={wrappedOpen} onClose={() => setWrappedOpen(false)} onShared={() => setWrappedShared(true)} t={t} />
     </View>
   );
 }

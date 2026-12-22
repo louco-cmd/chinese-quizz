@@ -5,13 +5,14 @@ import { Sheet, Text, Button, Spinner } from '../ui';
 import WrappedCard from './WrappedCard';
 import { langMeta } from '../langs';
 import { getWrapped } from '../api';
+import { markWrappedShared } from './wrappedConfig';
 import { nativeCaptureAvailable, captureAndShare } from './shareImage';
 
 // Drawer "Share your learning of the year" : récupère le récap annuel, affiche la
 // carte Wrap Up, et partage le PNG via la feuille native (story). Réutilise l'infra
 // OTA-safe shareImage.js. Le bouton de partage reste masqué si le build n'embarque
 // pas la capture native (web / ancien binaire).
-export default function WrappedShareDrawer({ visible, onClose, t }) {
+export default function WrappedShareDrawer({ visible, onClose, onShared, t }) {
   const tr = t || ((k) => k);
   const { width } = useWindowDimensions();
   const cardRef = useRef(null);
@@ -56,6 +57,7 @@ export default function WrappedShareDrawer({ visible, onClose, t }) {
               setSharing(true);
               await captureAndShare(cardRef, { dialogTitle: tr('wr_title') });
               setSharing(false);
+              if (data?.year != null) { markWrappedShared(data.year); onShared?.(data.year); }
             }}
             style={{ marginTop: 14 }}
           />
