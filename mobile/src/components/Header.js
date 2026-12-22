@@ -80,7 +80,7 @@ export default function Header({ onAccount, onLogo, onBalance, onPlan, onNotifNa
             <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>
               {balance == null ? '…' : balance}
             </Text>
-            {balance == null ? null : <Feet size={14} color="#fff" style={{ marginLeft: 1 }} />}
+            {balance == null ? null : <Feet size={15} style={{ marginLeft: 1, transform: [{ translateY: 0 }] }} />}
           </Pressable>
           {/* Cloche notifications + badge */}
           <Pressable onPress={openNotifs} hitSlop={8}>

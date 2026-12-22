@@ -103,11 +103,11 @@ export default function BankScreen({ onBack }) {
       {/* Solde centré */}
       <View style={{ alignItems: 'center', marginTop: 4 }}>
         <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '600', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 6 }}>Your balance</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text style={{ color: '#fff', fontSize: 46, fontWeight: '800', lineHeight: 50 }}>
             {data ? Number(data.balance).toLocaleString() : '—'}
           </Text>
-          <Feet size={26} color="rgba(255,255,255,0.85)" style={{ marginLeft: 6, marginBottom: 6 }} />
+          <Feet size={30} style={{ marginLeft: 8, transform: [{ translateY: 0 }] }} />
         </View>
 
         {/* Solde bas → « How to earn coins » ; sinon envoyer une red envelope. */}
