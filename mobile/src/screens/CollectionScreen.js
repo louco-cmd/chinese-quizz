@@ -141,6 +141,9 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
 
   const fade = useRef(new Animated.Value(1)).current;        // change de carte
   const screenFade = useRef(new Animated.Value(1)).current;  // change de vue
+  // Position de la carte du dessus pendant le swipe (vrai effet carte : suit le
+  // doigt, s'incline, s'envole). Réinitialisée à 0 à chaque nouvelle carte.
+  const swipe = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   // Rétrécissement (fuite en arrière) synchronisé avec le fondu de vue.
   const screenScale = screenFade.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
   const viewRef = useRef('card');
@@ -493,12 +496,44 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
     } catch { /* garde la popup */ } finally { setBulkBusy(false); }
   }
 
+  // `go` se recrée à chaque rendu → on le garde dans un ref pour que le
+  // PanResponder (créé une seule fois) appelle toujours la version à jour.
+  const goRef = useRef(go);
+  goRef.current = go;
+
+  // Largeur de référence pour les interpolations d'inclinaison / deck (valeur
+  // fixe : l'angle exact importe peu, seule la pente compte).
+  const SWIPE_REF = 320;
+  const cardRot = swipe.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: ['-9deg', '0deg', '9deg'], extrapolate: 'clamp' });
+  // Carte du dessous (deck) : remonte vers 1 à mesure qu'on tire la carte du dessus.
+  const deckScale = swipe.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: [1, 0.93, 1], extrapolate: 'clamp' });
+  const deckOpacity = swipe.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: [1, 0.45, 1], extrapolate: 'clamp' });
+
   const cardPan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 14 || Math.abs(g.dy) > 14,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 || Math.abs(g.dy) > 10,
+      onPanResponderMove: (_, g) => {
+        // Suit le doigt ; le vertical est amorti (sert surtout à révéler la liste).
+        swipe.setValue({ x: g.dx, y: g.dy < 0 ? g.dy * 0.4 : g.dy * 0.12 });
+      },
       onPanResponderRelease: (_, g) => {
-        if (Math.abs(g.dx) > Math.abs(g.dy) && Math.abs(g.dx) > 40) go(g.dx < 0 ? 'next' : 'prev');
-        else if (g.dy < -40 && Math.abs(g.dy) > Math.abs(g.dx)) switchView('list');
+        const horiz = Math.abs(g.dx) > Math.abs(g.dy);
+        const fast = Math.abs(g.vx) > 0.5;
+        if (horiz && (Math.abs(g.dx) > 70 || fast)) {
+          // Envol dans la direction du swipe, puis swap de carte au centre.
+          const dir = g.dx < 0 ? 'next' : 'prev';
+          const toX = (g.dx < 0 ? -1 : 1) * SWIPE_REF * 1.5;
+          Animated.timing(swipe, { toValue: { x: toX, y: g.dy }, duration: 170, useNativeDriver: true }).start(() => {
+            goRef.current(dir);            // change l'index (+ fondu interne)
+            swipe.setValue({ x: 0, y: 0 }); // la nouvelle carte repart du centre
+          });
+        } else if (!horiz && g.dy < -60) {
+          Animated.spring(swipe, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start();
+          switchView('list');
+        } else {
+          // Swipe trop court → retour élastique au centre.
+          Animated.spring(swipe, { toValue: { x: 0, y: 0 }, friction: 6, tension: 90, useNativeDriver: true }).start();
+        }
       },
     })
   ).current;
@@ -751,7 +786,19 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
 
       <WrappedShareDrawer visible={wrappedOpen} onClose={() => setWrappedOpen(false)} t={tr} />
 
-      <Animated.View {...cardPan.panHandlers} style={{ width: cardW, height: cardH, opacity: fade }}>
+      <View style={{ width: cardW, height: cardH }}>
+      {/* Carte du dessous (deck) : donne la profondeur, se révèle pendant le swipe. */}
+      <Animated.View
+        pointerEvents="none"
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: deckOpacity, transform: [{ scale: deckScale }, { translateY: 12 }] }}
+      >
+        <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 24, ...SHADOW_CARD_FLAT }} />
+      </Animated.View>
+
+      <Animated.View
+        {...cardPan.panHandlers}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: fade, transform: [{ translateX: swipe.x }, { translateY: swipe.y }, { rotate: cardRot }] }}
+      >
         <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 24, padding: 18, ...SHADOW_CARD_FLAT }}>
           {/* haut : picto score + HSK */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -832,6 +879,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
           </View>
         </View>
       </Animated.View>
+      </View>
 
       {/* contrôles nav : ‹  compteur  › — flèches aux bords, compteur centré entre elles. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: cardW, marginTop: 20 }}>
