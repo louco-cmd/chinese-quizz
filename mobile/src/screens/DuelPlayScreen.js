@@ -361,8 +361,7 @@ export default function DuelPlayScreen({ duelId, onExit, onOpenDetail, onRematch
               </View>
             </EntranceView>
             );
-          })()
-          )}
+          })()}
         </View>
         {/* Confettis sur victoire (overlay au-dessus, ne bloque pas les taps) */}
         {won && <Confetti />}
