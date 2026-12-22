@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, Animated, Easing } from 'react-native';
+import { View, Text, Animated, Easing, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme';
 
@@ -129,6 +129,49 @@ export function CountUp({ to, duration = 750, style, format = (n) => String(n) }
     return () => v.removeListener(id);
   }, [to]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Text style={style}>{format(n)}</Text>;
+}
+
+// Confettis maison : N pièces colorées qui tombent du haut avec dérive + rotation,
+// une seule fois au montage. 100% Animated (useNativeDriver) → OTA-safe, pas de
+// dépendance. À monter en overlay (pointerEvents none) quand le score est élevé.
+const CONFETTI_COLORS = ['#f7c948', '#4c6ef5', '#51cf66', '#ff6b6b', '#cc5de8', '#ff922b', '#20c997'];
+export function Confetti({ count = 40, duration = 2300 }) {
+  const { width, height } = useWindowDimensions();
+  const pieces = useRef(
+    Array.from({ length: count }).map((_, i) => ({
+      key: i,
+      left: Math.random() * width,
+      size: 6 + Math.random() * 7,
+      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      delay: Math.random() * 450,
+      drift: (Math.random() * 2 - 1) * 70,
+      spin: (Math.random() * 3 + 1) * 360 * (Math.random() < 0.5 ? -1 : 1),
+      v: new Animated.Value(0),
+    }))
+  ).current;
+  useEffect(() => {
+    const anims = pieces.map((p) =>
+      Animated.timing(p.v, { toValue: 1, duration, delay: p.delay, easing: Easing.in(Easing.quad), useNativeDriver: true })
+    );
+    Animated.parallel(anims).start();
+    return () => anims.forEach((a) => a.stop());
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
+      {pieces.map((p) => {
+        const translateY = p.v.interpolate({ inputRange: [0, 1], outputRange: [-24, height + 24] });
+        const translateX = p.v.interpolate({ inputRange: [0, 1], outputRange: [0, p.drift] });
+        const rotate = p.v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${p.spin}deg`] });
+        const opacity = p.v.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] });
+        return (
+          <Animated.View
+            key={p.key}
+            style={{ position: 'absolute', left: p.left, top: 0, width: p.size, height: p.size * 0.6, backgroundColor: p.color, borderRadius: 1.5, opacity, transform: [{ translateY }, { translateX }, { rotate }] }}
+          />
+        );
+      })}
+    </View>
+  );
 }
 
 // Icône qui « rebondit » au montage (trophée gagné, etc.).

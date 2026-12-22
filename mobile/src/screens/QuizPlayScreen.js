@@ -13,7 +13,7 @@ import { isZhLearning } from '../langs';
 import { registerPositiveMoment } from '../reviewPrompt';
 import { feedbackSuccess, feedbackError } from '../quizFeedback';
 import Feet from '../components/Feet';
-import { useQuizJuice, QuizProgressBar, StreakBadge, SuccessBurst, EntranceView, CountUp, BouncyIcon } from '../components/quizJuice';
+import { useQuizJuice, QuizProgressBar, StreakBadge, SuccessBurst, EntranceView, CountUp, BouncyIcon, Confetti } from '../components/quizJuice';
 
 // ── Helpers (identiques à quiz-play.ejs) ──
 function normalizePinyin(str) {
@@ -352,6 +352,7 @@ export default function QuizPlayScreen({ config, onExit }) {
     return (
       <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
         <TopBar onExit={onExit} />
+        {great && <Confetti />}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
           <EntranceView style={{ backgroundColor: '#fff', borderRadius: 20, padding: 28, width: '100%', maxWidth: 420, alignItems: 'center', ...SHADOW_CARD }}>
             <View style={{ width: 86, height: 86, borderRadius: 43, backgroundColor: great ? '#fff8e1' : '#eef2ff', alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
@@ -365,9 +366,12 @@ export default function QuizPlayScreen({ config, onExit }) {
             </View>
             <Text style={{ fontSize: 14, color: COLORS.muted, textAlign: 'center', marginTop: 14 }}>{motivation}</Text>
             {coins > 0 && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff8e1', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginTop: 16 }}>
-                <Text style={{ color: '#856404', fontWeight: '800' }}>+{coins}</Text>
-                <Feet size={18} style={{ transform: [{ translateY: 0 }] }} />
+              <View style={{ alignItems: 'center', marginTop: 18 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Text style={{ color: '#b8860b', fontWeight: '900', fontSize: 34 }}>+{coins}</Text>
+                  <Feet size={40} style={{ transform: [{ translateY: 0 }] }} />
+                </View>
+                <Text style={{ fontSize: 13.5, color: COLORS.muted, fontWeight: '600', marginTop: 4 }}>{tr('qp_feet_earned')}</Text>
               </View>
             )}
             <View style={{ flexDirection: 'row', gap: 12, marginTop: 24, width: '100%' }}>
