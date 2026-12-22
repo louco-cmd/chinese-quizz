@@ -71,6 +71,11 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   const { width, height } = useWindowDimensions();
   const cardW = Math.min(width * 0.86, 340);
   const cardH = Math.min(height * 0.62, 500);
+  // Carrousel pleine largeur : chaque item = carte + gap ; inset latéral pour
+  // centrer la carte courante (les voisines débordent jusqu'aux bords de l'écran).
+  const CARD_GAP = 28;
+  const itemW = cardW + CARD_GAP;
+  const cardSide = (width - itemW) / 2;
 
   const [words, setWords] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -828,31 +833,38 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
           contenu, aucun flash ni vibration « de chargement » au changement de carte.
           Le geste vertical « swipe up → liste » est posé autour (upPan) sans gêner
           le scroll horizontal. */}
-      <View {...upPan.panHandlers} style={{ width: cardW, height: cardH }}>
+      {/* Carrousel PLEINE LARGEUR : la liste occupe tout l'écran (les voisines
+          débordent jusqu'au bord, plus de clip au niveau cardW). Chaque item fait
+          cardW + CARD_GAP ; snap par item (snapToInterval) et inset latéral pour
+          centrer la carte courante. */}
+      <View {...upPan.panHandlers} style={{ width, height: cardH }}>
         <FlatList
           ref={cardListRef}
           data={deck}
           horizontal
-          pagingEnabled
           showsHorizontalScrollIndicator={false}
           keyExtractor={(it) => String(it.id)}
-          getItemLayout={(_, i) => ({ length: cardW, offset: cardW * i, index: i })}
+          getItemLayout={(_, i) => ({ length: itemW, offset: itemW * i, index: i })}
           initialScrollIndex={Math.min(idx, Math.max(0, len - 1))}
           windowSize={3}
           initialNumToRender={2}
           maxToRenderPerBatch={3}
           removeClippedSubviews={false}
+          snapToInterval={itemW}
+          snapToAlignment="start"
+          disableIntervalMomentum
           decelerationRate="fast"
+          contentContainerStyle={{ paddingHorizontal: cardSide }}
           onMomentumScrollEnd={(e) => {
-            const i = Math.round(e.nativeEvent.contentOffset.x / cardW);
+            const i = Math.round(e.nativeEvent.contentOffset.x / itemW);
             if (i !== idx && i >= 0 && i < len) setIdx(i);
           }}
           onScrollToIndexFailed={({ index }) => {
             setTimeout(() => cardListRef.current?.scrollToIndex({ index, animated: false }), 50);
           }}
-          style={{ width: cardW, height: cardH }}
+          style={{ width, height: cardH }}
           renderItem={({ item }) => (
-            <View style={{ width: cardW, height: cardH }}>
+            <View style={{ width: itemW, height: cardH, paddingHorizontal: CARD_GAP / 2 }}>
               {renderFace(item, true)}
             </View>
           )}
