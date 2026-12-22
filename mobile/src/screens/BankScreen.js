@@ -107,7 +107,7 @@ export default function BankScreen({ onBack }) {
           <Text style={{ color: '#fff', fontSize: 46, fontWeight: '800', lineHeight: 50 }}>
             {data ? Number(data.balance).toLocaleString() : '—'}
           </Text>
-          <Feet size={30} style={{ marginLeft: 8, transform: [{ translateY: 0 }] }} />
+          <Feet size={44} style={{ marginLeft: 10, transform: [{ translateY: 0 }] }} />
         </View>
 
         {/* Solde bas → « How to earn coins » ; sinon envoyer une red envelope. */}
@@ -147,8 +147,8 @@ export default function BankScreen({ onBack }) {
       >
         {Hero}
 
-        <View style={{ backgroundColor: COLORS.jiayou, paddingVertical: 7, alignItems: 'center' }}>
-          <Text style={{ fontSize: 10, fontWeight: '700', color: 'rgba(255,255,255,0.45)', letterSpacing: 2, textTransform: 'uppercase' }}>All in app money is fake</Text>
+        <View style={{ backgroundColor: COLORS.jiayou, paddingVertical: 7, paddingHorizontal: 20, alignItems: 'center' }}>
+          <Text style={{ fontSize: 10, fontWeight: '700', color: 'rgba(255,255,255,0.45)', letterSpacing: 1, textTransform: 'uppercase', textAlign: 'center' }}>Chicken feet coins are never related to real money</Text>
         </View>
 
         <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 16, marginTop: 16 }}>
