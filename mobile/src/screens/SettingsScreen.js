@@ -18,6 +18,15 @@ import CatLoader from '../components/CatLoader';
 import { LANG_META } from '../langs';
 import LearningPathPopup from '../components/settings/LearningPathPopup';
 
+// ── Simplification "marché anglophone" ──────────────────────────────────────
+// On épure l'app pour la rendre plus digeste. Les fonctions de la plateforme
+// enseignant (trouver un prof, mon prof, messagerie) et la pratique d'écriture
+// sont masquées pour l'instant. Repasser à true pour les réafficher.
+const SHOW_TEACHER_FEATURES = false;
+const SHOW_WRITING_PRACTICE = false;
+// App recentrée EN→CN pour les nouveaux : on masque les parcours multi-langues.
+const SHOW_LEARNING_PATHS = false;
+
 // Petit badge PREMIUM pour les fonctions verrouillées au plan gratuit.
 function PremiumPill() {
   return <Badge tone="warning" icon="star">PREMIUM</Badge>;
@@ -221,7 +230,9 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
           {/* ── Learning paths (parcours multi-langues) ──
               Chaque parcours a sa collection (déjà scindée par mots.lang). La carte
               active en haut ; tap sur un autre parcours = bascule ; tap sur l'actif
-              = édition (base + titre, direction verrouillée). */}
+              = édition (base + titre, direction verrouillée). Masqué tant que l'app
+              est recentrée EN→CN. */}
+          {SHOW_LEARNING_PATHS && (
           <View style={{ marginBottom: 24 }}>
             <Text style={{ fontSize: 11, fontWeight: '700', color: '#888', textTransform: 'uppercase', letterSpacing: 0.6, paddingHorizontal: 16, paddingBottom: 8 }}>
               {t('set_learning_paths')}
@@ -275,16 +286,19 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
               );
             })()}
           </View>
+          )}
 
           {/* ── Learning (outils du cours) ── */}
           <SettingsGroup title={t('set_grp_learning')}>
             <SettingsRow icon="trophy" iconColor="#f5b301" iconBg="#fff7e6" label={t('set_trophies')} sub={t('set_trophies_sub')} onPress={() => onOpen?.('trophies')} />
             <SettingsRow icon="cloud-upload" iconColor="#0d6efd" iconBg="#e8f0ff" label={t('set_import')} sub={t('set_import_sub')} onPress={() => onOpen?.('import')} />
-            <SettingsRow
-              icon="brush" iconColor="#7c3aed" iconBg="#f3e8ff" label={t('set_writing')} sub={t('set_writing_sub')}
-              onPress={() => onOpen?.('writing')}
-              right={<BetaPill />}
-            />
+            {SHOW_WRITING_PRACTICE && (
+              <SettingsRow
+                icon="brush" iconColor="#7c3aed" iconBg="#f3e8ff" label={t('set_writing')} sub={t('set_writing_sub')}
+                onPress={() => onOpen?.('writing')}
+                right={<BetaPill />}
+              />
+            )}
           </SettingsGroup>
 
           {/* ── Notifications ── Master (notifications_enabled) + une catégorie par
@@ -350,9 +364,13 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
 
           {/* ── Account ── */}
           <SettingsGroup title={t('set_grp_account')}>
-            <SettingsRow icon="school" iconColor="#0d6efd" iconBg="#e8f0ff" label={t('set_find_teacher')} sub={t('set_find_teacher_sub')} onPress={() => onOpen?.('teachers')} right={<BetaPill />} />
-            <SettingsRow icon="person" iconColor="#6f42c1" iconBg="#efe7fb" label={t('set_my_teacher')} sub={t('set_my_teacher_sub')} onPress={openMyTeacher} right={teacherBusy ? <ActivityIndicator color={COLORS.jiayou} /> : <BetaPill />} />
-            <SettingsRow icon="chatbubbles" iconColor="#0d6efd" iconBg="#e8f0ff" label={t('set_messages')} sub={t('set_messages_sub')} onPress={() => onOpen?.('messages')} right={<BetaPill />} />
+            {SHOW_TEACHER_FEATURES && (
+              <>
+                <SettingsRow icon="school" iconColor="#0d6efd" iconBg="#e8f0ff" label={t('set_find_teacher')} sub={t('set_find_teacher_sub')} onPress={() => onOpen?.('teachers')} right={<BetaPill />} />
+                <SettingsRow icon="person" iconColor="#6f42c1" iconBg="#efe7fb" label={t('set_my_teacher')} sub={t('set_my_teacher_sub')} onPress={openMyTeacher} right={teacherBusy ? <ActivityIndicator color={COLORS.jiayou} /> : <BetaPill />} />
+                <SettingsRow icon="chatbubbles" iconColor="#0d6efd" iconBg="#e8f0ff" label={t('set_messages')} sub={t('set_messages_sub')} onPress={() => onOpen?.('messages')} right={<BetaPill />} />
+              </>
+            )}
             <SettingsRow icon="star" iconColor="#856404" iconBg="#fff3cd" label={t('set_premium')} sub={t('set_premium_sub')} onPress={() => onOpen?.('pricing')} />
           </SettingsGroup>
 

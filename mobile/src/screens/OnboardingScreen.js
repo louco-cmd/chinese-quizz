@@ -187,9 +187,15 @@ function BalanceChip({ balance, label = 'balance :' }) {
 
 // Onboarding — miroir de views/onboarding.ejs, restylé NativeWind.
 // `initial` = { name } pré-rempli ; `refCode` = code de parrainage éventuel ;
+// Pivot "marché anglophone" : app recentrée EN→CN pour les nouveaux arrivants.
+// On fige l'interface en anglais et la langue apprise en chinois, et on saute la
+// page de choix du rôle (élève par défaut). Repasser à false pour rouvrir le
+// multi-langue + le choix prof/élève.
+const EN_CN_ONLY = true;
+
 // `onDone(role)` appelé après enregistrement ; `onClose` si rejoué depuis réglages.
 export default function OnboardingScreen({ initial, refCode, onDone, onClose }) {
-  const [step, setStep] = useState('role'); // 'role' | 'teacher' | 'learner'
+  const [step, setStep] = useState(EN_CN_ONLY ? 'learner' : 'role'); // 'role' | 'teacher' | 'learner'
   const { width } = useWindowDimensions();
   const isDesktop = width >= 700;
   const [fontsLoaded] = useFonts({ LaBelleAurore_400Regular });
@@ -200,9 +206,11 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
   // l'initialise depuis le contexte global et on le répercute au global à chaque
   // changement pour que le reste de l'app (et le tutoriel) suive immédiatement.
   const { lang: globalLang, setLang: setGlobalLang } = useT();
-  const [lang, setLang] = useState(globalLang || 'en');
+  const [lang, setLang] = useState(EN_CN_ONLY ? 'en' : (globalLang || 'en'));
   const t = makeT(lang);
   const changeLang = (l) => { setLang(l); setGlobalLang?.(l); };
+  // Pivot EN→CN : on force l'interface de toute l'app en anglais dès l'entrée.
+  useEffect(() => { if (EN_CN_ONLY && globalLang !== 'en') setGlobalLang?.('en'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [name, setName] = useState(initial?.name || '');
   const [country, setCountry] = useState(null);
@@ -557,7 +565,10 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
   // ferme (si rejoué depuis les réglages), sinon rien (c'est la 1re étape).
   const stepMeta = {
     role: { index: 0, total: 3, back: onClose || null },
-    learner: { index: 1, total: 3, back: () => { setStep('role'); setError(''); } },
+    // EN-CN : 'learner' est la 1re étape (page rôle sautée) → retour = sortie.
+    learner: EN_CN_ONLY
+      ? { index: 0, total: 2, back: onClose || null }
+      : { index: 1, total: 3, back: () => { setStep('role'); setError(''); } },
     teacher: { index: 1, total: 3, back: () => { setStep('role'); setError(''); } },
     teacher_avail: { index: 2, total: 3, back: () => { setStep('teacher'); setError(''); } },
   }[step] || { index: 0, total: 3, back: null };
@@ -584,7 +595,7 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
     <SafeAreaView className="flex-1 bg-surface-page">
       {/* Header figé en haut (identique sur toutes les étapes) — toggle de langue
           à droite, dispo dès l'écran de choix du rôle. */}
-      {fixedTopBar({ onBack: stepMeta.back, index: stepMeta.index, total: stepMeta.total, right: <LangToggle lang={lang} onChange={changeLang} /> })}
+      {fixedTopBar({ onBack: stepMeta.back, index: stepMeta.index, total: stepMeta.total, right: EN_CN_ONLY ? null : <LangToggle lang={lang} onChange={changeLang} /> })}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView
         contentContainerStyle={twoCol ? { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 28, paddingBottom: 28 } : { padding: 20, paddingBottom: 120 }}
@@ -800,35 +811,42 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
                   className={`${inputClass} mb-5`}
                 />
 
-                <View className="h-px bg-line-soft mb-4" />
+                {/* Pivot EN→CN : interface anglais + apprentissage chinois figés
+                    → on masque les deux sélecteurs de langue. Repasser EN_CN_ONLY
+                    à false pour réafficher le multi-langue. */}
+                {!EN_CN_ONLY && (
+                  <>
+                    <View className="h-px bg-line-soft mb-4" />
 
-                {/* Langue de l'interface = langue de BASE (native = depuis quoi on
-                    apprend). On la choisit EN PREMIER : elle définit native_lang et
-                    filtre la langue apprise juste en dessous. */}
-                <StepLabel icon="language">{t('ob_interface_lang')}</StepLabel>
-                <View className="mb-5">
-                  <SegmentedPicker
-                    value={lang}
-                    onChange={(v) => { changeLang(v); if (v === learnLang) setLearnLang(learnable.find((c) => c !== v) || 'zh'); }}
-                    options={[
-                      { value: 'en', label: 'English' },
-                      { value: 'zh', label: '中文' },
-                      { value: 'fr', label: 'Français' },
-                    ]}
-                  />
-                </View>
+                    {/* Langue de l'interface = langue de BASE (native = depuis quoi on
+                        apprend). On la choisit EN PREMIER : elle définit native_lang et
+                        filtre la langue apprise juste en dessous. */}
+                    <StepLabel icon="language">{t('ob_interface_lang')}</StepLabel>
+                    <View className="mb-5">
+                      <SegmentedPicker
+                        value={lang}
+                        onChange={(v) => { changeLang(v); if (v === learnLang) setLearnLang(learnable.find((c) => c !== v) || 'zh'); }}
+                        options={[
+                          { value: 'en', label: 'English' },
+                          { value: 'zh', label: '中文' },
+                          { value: 'fr', label: 'Français' },
+                        ]}
+                      />
+                    </View>
 
-                <View className="h-px bg-line-soft mb-4" />
+                    <View className="h-px bg-line-soft mb-4" />
 
-                {/* Langue apprise (exclut la langue de base = interface) */}
-                <StepLabel icon="school">{t('ob_learn_lang_q')}</StepLabel>
-                <View className="mb-2">
-                  <SegmentedPicker
-                    value={learnLang}
-                    onChange={setLearnLang}
-                    options={learnable.filter((c) => c !== lang).map((c) => ({ value: c, label: (LANG_META[c] || {}).endonym || c }))}
-                  />
-                </View>
+                    {/* Langue apprise (exclut la langue de base = interface) */}
+                    <StepLabel icon="school">{t('ob_learn_lang_q')}</StepLabel>
+                    <View className="mb-2">
+                      <SegmentedPicker
+                        value={learnLang}
+                        onChange={setLearnLang}
+                        options={learnable.filter((c) => c !== lang).map((c) => ({ value: c, label: (LANG_META[c] || {}).endonym || c }))}
+                      />
+                    </View>
+                  </>
+                )}
 
                 {error ? <Text className="text-danger text-[13px] font-semibold mt-2">{error}</Text> : null}
                 <PrimaryButton label={t('ob_continue')} onPress={submitLearner} saving={saving} />

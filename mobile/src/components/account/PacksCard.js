@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { View, Text, Pressable, ActivityIndicator, TextInput } from 'react-native';
+import { View, Text, Pressable, Image, ActivityIndicator, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AccountCard from './AccountCard';
 import Popup from '../../ui/Popup';
-import { getMyPacks, updatePack, deletePack } from '../../api';
+import PackDetailPopup, { packPalette, packGlyph } from '../PackDetailPopup';
+import { getMyPacks, getPurchasedPacks, getMe, updatePack, deletePack } from '../../api';
 import { useT } from '../../i18n';
 import { COLORS } from '../../theme';
 import CatLoader from '../CatLoader';
@@ -13,64 +14,122 @@ const inputStyle = {
   paddingHorizontal: 14, paddingVertical: 10, fontSize: 15,
 };
 
-export default function MyPacksCard({ onNavigate }) {
+// Glyph de la cover (logo / icône / caractère), façon tuile du JiaStore.
+function Glyph({ pack, color }) {
+  const g = packGlyph(pack);
+  if (g.type === 'logo') {
+    return (
+      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+        <Image source={{ uri: g.uri }} style={{ width: 24, height: 24 }} resizeMode="contain" />
+      </View>
+    );
+  }
+  if (g.type === 'icon') return <Ionicons name={g.name} size={26} color={color} />;
+  return <Text style={{ fontSize: 26, fontWeight: '700', color }}>{g.char}</Text>;
+}
+
+// Une tuile de pack (créé ou acheté). kind: 'mine' | 'bought'.
+function PackTile({ pack, kind, onPress }) {
+  const { t } = useT();
+  const pal = packPalette(pack);
+  const stats = kind === 'mine'
+    ? `${pack.word_count} ${t('st_words')} · ${pack.sales_count || 0} ${t('mp_sold')}`
+    : `${pack.word_count} ${t('st_words')} · ${t('st_by')} ${pack.creator}`;
+  return (
+    <View style={{ width: '50%', paddingHorizontal: 5, marginBottom: 10 }}>
+      <Pressable
+        onPress={() => onPress(pack)}
+        style={{ borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#eceff3', backgroundColor: '#fff' }}
+      >
+        {/* Bandeau coloré + glyph */}
+        <View style={{ height: 54, backgroundColor: pal.bg, justifyContent: 'center', paddingHorizontal: 12 }}>
+          <Glyph pack={pack} color={pal.fg} />
+          {kind === 'mine' ? (
+            <View style={{ position: 'absolute', top: 7, right: 7, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="pencil" size={12} color={pal.fg} />
+            </View>
+          ) : (
+            <View style={{ position: 'absolute', top: 7, right: 7, backgroundColor: COLORS.success, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 }}>
+              <Text style={{ color: '#fff', fontSize: 9.5, fontWeight: '800' }}>{t('st_owned')}</Text>
+            </View>
+          )}
+        </View>
+        {/* Corps */}
+        <View style={{ padding: 10 }}>
+          <Text numberOfLines={1} style={{ fontSize: 13.5, fontWeight: '800', color: '#1a1a2e' }}>{pack.title}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 11, color: COLORS.muted, marginTop: 3 }}>{stats}</Text>
+          {kind === 'mine' ? (
+            <Text style={{ fontSize: 12.5, fontWeight: '800', color: COLORS.jiayou, marginTop: 6 }}>
+              {pack.price === 0 ? t('st_free') : `${pack.price} ₵`}
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+// Carte unique de la page account regroupant les packs créés par l'utilisateur
+// (éditables) et les packs achetés (ouverts en détail). Rendu en grille 2 colonnes
+// de tuiles reprenant le style du JiaStore.
+export default function PacksCard({ onNavigate, onStartQuiz }) {
   const { t: tr } = useT();
-  const [packs, setPacks] = useState(null);
+  const [mine, setMine] = useState(null);
+  const [bought, setBought] = useState(null);
+  const [isPremium, setIsPremium] = useState(false); // « Forget this pack » = premium
+
+  // Édition d'un pack créé.
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ title: '', description: '', price: '' });
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
-    try { const d = await getMyPacks(); setPacks(d.packs || []); } catch { setPacks([]); }
+  // Détail d'un pack acheté (popup identique au store).
+  const [selected, setSelected] = useState(null);
+
+  const loadMine = useCallback(async () => {
+    try { const d = await getMyPacks(); setMine(d.packs || []); } catch { setMine([]); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  const loadBought = useCallback(async () => {
+    try { const d = await getPurchasedPacks(); setBought(d.packs || []); } catch { setBought([]); }
+  }, []);
+  useEffect(() => { loadMine(); loadBought(); }, [loadMine, loadBought]);
+  useEffect(() => { getMe().then((u) => setIsPremium(!!u?.isPremium)).catch(() => {}); }, []);
 
   function openEdit(p) {
     setForm({ title: p.title, description: p.description || '', price: String(p.price) });
     setError(''); setConfirmDel(false); setEditing(p);
   }
-
   async function save() {
     setBusy(true); setError('');
     try {
       await updatePack(editing.id, { title: form.title.trim(), description: form.description.trim(), price: parseInt(form.price, 10) });
-      await load(); setEditing(null);
+      await loadMine(); setEditing(null);
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
   async function remove() {
     setBusy(true); setError('');
-    try { await deletePack(editing.id); await load(); setEditing(null); }
+    try { await deletePack(editing.id); await loadMine(); setEditing(null); }
     catch (e) { setError(e.message); setBusy(false); }
   }
 
-  // Pas de packs → on n'affiche pas la section (création depuis le JiaStore).
-  if (packs !== null && packs.length === 0) return null;
+  const loading = mine === null || bought === null;
+  // Rien à montrer (ni créés ni achetés) → on masque la carte.
+  if (!loading && mine.length === 0 && bought.length === 0) return null;
 
   return (
     <AccountCard icon="pricetags-outline" title={tr('ac_my_packs')} actionLabel={tr('ac_create_pack')} onPress={() => onNavigate?.('create-pack')}>
-      {packs === null ? (
+      {loading ? (
         <View style={{ marginVertical: 12, alignItems: 'center' }}><CatLoader size={80} /></View>
       ) : (
-        packs.map((p, i) => (
-          <Pressable
-            key={p.id}
-            onPress={() => openEdit(p)}
-            style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: i === packs.length - 1 ? 0 : 1, borderColor: '#f2f2f4' }}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: '#1a1a2e' }} numberOfLines={1}>{p.title}</Text>
-              <Text style={{ fontSize: 12, color: COLORS.muted, marginTop: 2 }}>
-                {p.word_count} {tr('st_words')} · {p.sales_count || 0} {tr('mp_sold')} · {p.price} ₵
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.mutedLight} />
-          </Pressable>
-        ))
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 }}>
+          {mine.map((p) => <PackTile key={`m${p.id}`} pack={p} kind="mine" onPress={openEdit} />)}
+          {bought.map((p) => <PackTile key={`b${p.id}`} pack={p} kind="bought" onPress={setSelected} />)}
+        </View>
       )}
 
-      {/* ── Popup éditer / supprimer ── */}
+      {/* ── Popup éditer / supprimer (pack créé) ── */}
       <Popup visible={!!editing} onClose={() => { if (!busy) setEditing(null); }} maxWidth={440}>
         {confirmDel ? (
           <View>
@@ -111,6 +170,15 @@ export default function MyPacksCard({ onNavigate }) {
           </View>
         )}
       </Popup>
+
+      {/* ── Popup détail (pack acheté) ── */}
+      <PackDetailPopup
+        pack={selected}
+        isPremium={isPremium}
+        onClose={() => setSelected(null)}
+        onForgotten={() => loadBought()}
+        onStartQuiz={onStartQuiz ? (p) => { setSelected(null); onStartQuiz(p); } : undefined}
+      />
     </AccountCard>
   );
 }

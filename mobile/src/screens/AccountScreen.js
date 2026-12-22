@@ -9,8 +9,7 @@ import HskStatList from '../components/account/HskStatList';
 import RecentQuizzes from '../components/account/RecentQuizzes';
 import EditProfilePopup from '../components/account/EditProfilePopup';
 import YourMentorsCard from '../components/teachers/YourMentorsCard';
-import MyPacksCard from '../components/account/MyPacksCard';
-import PurchasedPacksCard from '../components/account/PurchasedPacksCard';
+import PacksCard from '../components/account/PacksCard';
 import CoursePage from './CoursePage';
 import MyTeacherScreen from './MyTeacherScreen';
 import ProgressShareCard from '../share/ProgressShareCard';
@@ -252,8 +251,7 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
                 <RecentQuizzes quizzes={data.recentQuizzes} />
               </AccountCard>
 
-              <MyPacksCard onNavigate={onNavigate} />
-              <PurchasedPacksCard onStartQuiz={onStartQuiz} />
+              <PacksCard onNavigate={onNavigate} onStartQuiz={onStartQuiz} />
             </View>
           </View>
 

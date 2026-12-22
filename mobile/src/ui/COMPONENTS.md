@@ -81,7 +81,7 @@ Ces composants `src/components/**` et écrans se **reconstruisent/refactorent** 
 | settings/SettingsRow, settings/SettingsGroup | **ListItem** / **KeyValue** dans une **SectionCard** |
 | settings/SegmentedPicker | **SegmentedControl** / **Tabs** |
 | teachers/MentorFilters | **Chip** |
-| account/AccountCard, MyPacksCard, PurchasedPacksCard, duels/DuelSectionCard, CtaCard, quiz/QuizTypeCard, teachers/MentorCard, YourMentorsCard | **SectionCard / Card** + primitives |
+| account/AccountCard, PacksCard, duels/DuelSectionCard, CtaCard, quiz/QuizTypeCard, teachers/MentorCard, YourMentorsCard | **SectionCard / Card** + primitives |
 | duels/DuelRows, teachers/StudentLessonRows, account/RecentQuizzes, quiz/TaskQuizzes, quiz/DifficultWords | listes de **ListItem** |
 | Tous les *Popup / *Sheet (EarnCoins, PackDetail, PremiumLimit, UpdateAvailable, WordCapture, StartDuel, QuizSettings, LearningPath, JoinClass, EditProfile, CreateTask, InstagramPromo, ReviewPrompt, TrophyUnlocked, Notifications, RedEnvelope) | contenu dans **Modal/Sheet** + Button/Card/Text/Input |
 | Header, Hero, account/AccountHero | shells : peuvent consommer Text/IconButton/Avatar |
