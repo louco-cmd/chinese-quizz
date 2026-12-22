@@ -138,8 +138,13 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   const fade = useRef(new Animated.Value(1)).current;        // change de carte
   const screenFade = useRef(new Animated.Value(1)).current;  // change de vue
   // Position de la carte du dessus pendant le swipe (vrai effet carte : suit le
-  // doigt, s'incline, s'envole). Réinitialisée à 0 à chaque nouvelle carte.
+  // doigt, s'incline). Réinitialisée à 0 à chaque nouvelle carte.
   const swipe = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  // Calque de la carte SORTANTE : au lâcher, on détache la carte courante dans ce
+  // calque (qui s'envole) et on pose tout de suite la nouvelle au centre. L'ancienne
+  // ne repasse donc jamais par le centre → plus de flash de contenu.
+  const fly = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const [flyout, setFlyout] = useState(null); // { word } carte en train de s'envoler
   // Rétrécissement (fuite en arrière) synchronisé avec le fondu de vue.
   const screenScale = screenFade.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
   const viewRef = useRef('card');
@@ -501,11 +506,14 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   // PanResponder (créé une seule fois) appelle toujours la version à jour.
   const goRef = useRef(go);
   goRef.current = go;
+  // Mot courant, lu par le PanResponder au lâcher (pour le calque sortant).
+  const wRef = useRef(null);
 
   // Largeur de référence pour les interpolations d'inclinaison / deck (valeur
   // fixe : l'angle exact importe peu, seule la pente compte).
   const SWIPE_REF = 320;
   const cardRot = swipe.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: ['-9deg', '0deg', '9deg'], extrapolate: 'clamp' });
+  const flyRot = fly.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: ['-9deg', '0deg', '9deg'], extrapolate: 'clamp' });
   // Cartes du dessous (voisines préchargées) : invisibles au repos, se révèlent à
   // ~0.8 d'opacité pendant le swipe, en montant vers l'échelle 1. On en précharge
   // DEUX : la suivante (révélée en tirant à gauche) et la précédente (à droite),
@@ -531,13 +539,17 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
         const horiz = Math.abs(g.dx) > Math.abs(g.dy);
         const fast = Math.abs(g.vx) > 0.5;
         if (horiz && (Math.abs(g.dx) > 70 || fast)) {
-          // Envol dans la direction du swipe, puis swap de carte au centre.
           const dir = g.dx < 0 ? 'next' : 'prev';
           const toX = (g.dx < 0 ? -1 : 1) * SWIPE_REF * 1.5;
-          Animated.timing(swipe, { toValue: { x: toX, y: g.dy }, duration: 160, useNativeDriver: false }).start(() => {
-            goRef.current(dir, true);       // swap immédiat, sans fondu
-            swipe.setValue({ x: 0, y: 0 }); // la nouvelle carte repart du centre
-          });
+          // 1) détache la carte COURANTE dans le calque sortant, à sa position actuelle
+          fly.setValue({ x: g.dx, y: g.dy });
+          setFlyout(wRef.current);
+          // 2) pose tout de suite la nouvelle carte au centre (bon contenu, sans fondu)
+          swipe.setValue({ x: 0, y: 0 });
+          goRef.current(dir, true);
+          // 3) la carte sortante finit son envol puis disparaît
+          Animated.timing(fly, { toValue: { x: toX, y: g.dy }, duration: 170, useNativeDriver: false })
+            .start(() => setFlyout(null));
         } else if (!horiz && g.dy < -60) {
           recenter();
           switchView('list');
@@ -602,6 +614,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
 
   const len = deck.length;
   const w = len ? deck[idx % len] : null;
+  wRef.current = w;
 
   // ── Vue LISTE ──
   if (view === 'list') {
@@ -910,6 +923,17 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
       >
         {renderFace(w, true)}
       </Animated.View>
+
+      {/* Calque de la carte SORTANTE (au-dessus) : finit son envol et disparaît.
+          La nouvelle carte est déjà au centre, derrière → aucun flash d'ancien contenu. */}
+      {flyout ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, transform: [{ translateX: fly.x }, { translateY: fly.y }, { rotate: flyRot }] }}
+        >
+          {renderFace(flyout, false)}
+        </Animated.View>
+      ) : null}
       </View>
 
       {/* contrôles nav : ‹  compteur  › — flèches aux bords, compteur centré entre elles. */}
