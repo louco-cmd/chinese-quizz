@@ -74,18 +74,16 @@ export default function StoreScreen({ onBack, onCreate, canCreate = true, onStar
           ) : null}
         </View>
 
-        {/* Filtres : « My packs » (scope) + tri (chips) */}
+        {/* Filtres (un seul sélectionné) : « My packs » puis les tris */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ gap: 8, paddingTop: 10, paddingRight: 8, alignItems: 'center' }}
         >
-          <Chip variant="solid" label={t('st_my_packs')} selected={mineOnly} onPress={() => setMineOnly((v) => !v)} />
-          {/* Séparateur vertical entre le scope et les tris */}
-          <View style={{ width: 1, height: 20, backgroundColor: COLORS.line, marginHorizontal: 2 }} />
+          <Chip variant="solid" label={t('st_my_packs')} selected={mineOnly} onPress={() => setMineOnly(true)} />
           {SORTS.map((s) => (
-            <Chip key={s.value} variant="solid" label={s.label} selected={sort === s.value} onPress={() => setSort(s.value)} />
+            <Chip key={s.value} variant="solid" label={s.label} selected={!mineOnly && sort === s.value} onPress={() => { setMineOnly(false); setSort(s.value); }} />
           ))}
         </ScrollView>
       </View>
