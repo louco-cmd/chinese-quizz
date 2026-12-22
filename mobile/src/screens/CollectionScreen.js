@@ -913,11 +913,10 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
         </Animated.View>
       ) : null}
 
-      {/* key = id du mot : après l'envol, la carte suivante monte NEUVE au centre
-          (au lieu de réutiliser le nœud qui revient de l'envol) → pas de flash de
-          l'ancien contenu, le texte ne se recale qu'une fois. */}
+      {/* PAS de `key` ici : le nœud de la carte du dessus est RÉUTILISÉ et ne fait
+          que changer de contenu (même frame React que le recentrage swipe→0), donc
+          aucun remontage/flash. La carte sortante vit dans le calque `flyout`. */}
       <Animated.View
-        key={w.id ?? idx}
         {...cardPan.panHandlers}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: fade, transform: [{ translateX: swipe.x }, { translateY: swipe.y }, { rotate: cardRot }] }}
       >
