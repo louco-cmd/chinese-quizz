@@ -508,9 +508,11 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   // fixe : l'angle exact importe peu, seule la pente compte).
   const SWIPE_REF = 320;
   const cardRot = swipe.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: ['-9deg', '0deg', '9deg'], extrapolate: 'clamp' });
-  // Carte du dessous (deck) : remonte vers 1 à mesure qu'on tire la carte du dessus.
-  const deckScale = swipe.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: [1, 0.93, 1], extrapolate: 'clamp' });
-  const deckOpacity = swipe.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: [1, 0.45, 1], extrapolate: 'clamp' });
+  // Carte du dessous (suivante) : invisible au repos, se révèle à ~0.8 d'opacité
+  // et remonte vers l'échelle 1 à mesure qu'on tire la carte du dessus.
+  const deckScale = swipe.x.interpolate({ inputRange: [-SWIPE_REF, 0, SWIPE_REF], outputRange: [1, 0.97, 1], extrapolate: 'clamp' });
+  // Révélée uniquement en tirant vers la GAUCHE (sens "carte suivante").
+  const deckOpacity = swipe.x.interpolate({ inputRange: [-SWIPE_REF, -40, 0, SWIPE_REF], outputRange: [0.8, 0, 0, 0], extrapolate: 'clamp' });
 
   const cardPan = useRef(
     PanResponder.create({
@@ -731,41 +733,114 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   }
 
   // ── Vue CARTE ──
-  const chars = Array.from(w.chinese || '');
-  // Le terme appris est toujours w.chinese ; sa traduction native est w.english.
   // isZh pilote hanzi+pinyin+HSK+tap-caractère ; sinon on affiche un mot latin.
   const isZh = learningLang === 'zh';
-
   // Encadré du "mot à apprendre" : hauteur FIXE, identique sur toutes les cartes.
   const glyphBoxH = Math.round(cardH * 0.34);
+  // Carte SUIVANTE, préchargée derrière (vrai contenu, pas une carte blanche) :
+  // évite le glitch au swap et se révèle à ~0.8 d'opacité pendant le swipe.
+  const nextW = len > 1 ? deck[(idx + 1) % len] : null;
 
-  // Taille de police du chinois selon la longueur (phrase → plus petit + retour
-  // à la ligne). Le nombre de caractères pilote la taille pour tenir dans la boîte.
-  const n = chars.length;
-  const zhSize = n <= 1 ? 88 : n <= 2 ? 76 : n <= 4 ? 58 : n <= 8 ? 42
-    : n <= 12 ? 32 : n <= 18 ? 26 : n <= 26 ? 21 : 18;
-  // Taille de l'anglais quand il est le "mot à apprendre" (haut, sens zh→en).
-  const enLen = (w.english || '').length;
-  const enSize = enLen <= 6 ? 42 : enLen <= 12 ? 34 : enLen <= 22 ? 27
-    : enLen <= 40 ? 22 : 18;
+  // Rend une face de carte complète pour `word`. `interactive=false` (carte du
+  // dessous) : pas de callbacks de layout (sinon ils écraseraient l'état de la
+  // carte du dessus), caractères non cliquables. Le reste est identique.
+  const renderFace = (word, interactive) => {
+    const chars = Array.from(word.chinese || '');
+    const n = chars.length;
+    const zhSize = n <= 1 ? 88 : n <= 2 ? 76 : n <= 4 ? 58 : n <= 8 ? 42
+      : n <= 12 ? 32 : n <= 18 ? 26 : n <= 26 ? 21 : 18;
+    const enLen = (word.english || '').length;
+    const enSize = enLen <= 6 ? 42 : enLen <= 12 ? 34 : enLen <= 22 ? 27
+      : enLen <= 40 ? 22 : 18;
+    const descriptionText = word.description;
+    const glyphs = (size) => (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' }}>
+        {chars.map((ch, i) =>
+          interactive ? (
+            <Pressable key={i} onPress={() => openChar(ch)}>
+              <Text style={{ fontSize: size, lineHeight: size * 1.12, fontWeight: '800', color: '#1a1a2e' }}>{ch}</Text>
+            </Pressable>
+          ) : (
+            <Text key={i} style={{ fontSize: size, lineHeight: size * 1.12, fontWeight: '800', color: '#1a1a2e' }}>{ch}</Text>
+          )
+        )}
+      </View>
+    );
+    return (
+      <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 24, padding: 18, ...SHADOW_CARD_FLAT }}>
+        {/* haut : picto score + HSK */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <Text style={{ fontSize: 22 }}>{scorePicto(word.score || 0)}</Text>
+          {learningLang === 'zh' ? (
+            <View style={{ borderWidth: 1, borderColor: COLORS.line, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+              <Text style={{ fontSize: 11, color: COLORS.muted, fontWeight: '600' }}>HSK : {word.hsk || tr('qz_street')}</Text>
+            </View>
+          ) : null}
+        </View>
 
-  // Rend les caractères chinois ; chaque caractère est cliquable (ouvre la popup :
-  // tracés + décomposition + sens), y compris sur les mots d'un seul caractère.
-  const renderGlyphs = (size, interactive) => (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' }}>
-      {chars.map((ch, i) =>
-        interactive ? (
-          <Pressable key={i} onPress={() => openChar(ch)}>
-            <Text style={{ fontSize: size, lineHeight: size * 1.12, fontWeight: '800', color: '#1a1a2e' }}>{ch}</Text>
+        {/* Encadré "mot à apprendre" — hauteur FIXE, police adaptative. */}
+        <View style={{ height: glyphBoxH, borderWidth: 1, borderColor: COLORS.lineSoft, borderRadius: 16, paddingHorizontal: 10, marginTop: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          {isZh ? (
+            <View style={{ alignItems: 'center' }}>
+              {glyphs(zhSize)}
+              {word.pinyin ? (
+                <Text style={{ fontSize: 16, fontWeight: '600', color: COLORS.muted, textAlign: 'center', marginTop: 6 }}>
+                  {word.pinyin}
+                </Text>
+              ) : null}
+            </View>
+          ) : (
+            <Text style={{ fontSize: enSize, fontWeight: '800', color: '#1a1a2e', textAlign: 'center' }}>
+              {word.chinese}
+            </Text>
+          )}
+        </View>
+
+        {/* Réponse (masquable) = traduction native + description. */}
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingHorizontal: 6, paddingTop: 16 }}>
+          {hideTranslation ? (
+            <Text style={{ color: COLORS.mutedLight, fontStyle: 'italic' }}>{tr('co_translation_hidden')}</Text>
+          ) : (
+            <>
+              <Text
+                onTextLayout={interactive ? (e) => setTitleLines(e.nativeEvent.lines.length) : undefined}
+                style={{ fontSize: 20, fontWeight: '600', color: COLORS.jiayou, alignSelf: 'stretch', textAlign: interactive && titleLines > 2 ? 'left' : 'center' }}
+              >
+                {word.english ? cap(word.english) : tr('co_no_translation')}
+              </Text>
+              <Text
+                onTextLayout={interactive ? (e) => setDescLines(e.nativeEvent.lines.length) : undefined}
+                style={{ fontSize: 14.5, lineHeight: 20, color: descriptionText ? COLORS.mutedLight : '#d3d7de', fontStyle: 'italic', alignSelf: 'stretch', textAlign: interactive && descLines > 2 ? 'left' : 'center', marginTop: 8 }}
+              >
+                {descriptionText || tr('co_no_description')}
+              </Text>
+            </>
+          )}
+        </View>
+
+        {/* contrôles ronds : écoute · masquer la traduction · réglages */}
+        <View style={{ position: 'absolute', bottom: 14, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Pressable onPress={() => play(word.chinese, ttsFor(learningLang), 'card')} style={circleBtn}>
+            {interactive && speakingKey === 'card'
+              ? <ActivityIndicator size="small" color={COLORS.jiayou} />
+              : <Ionicons name="volume-medium" size={22} color={COLORS.jiayou} />}
           </Pressable>
-        ) : (
-          <Text key={i} style={{ fontSize: size, lineHeight: size * 1.12, fontWeight: '800', color: '#1a1a2e' }}>{ch}</Text>
-        )
-      )}
-    </View>
-  );
-
-  const descriptionText = w.description;
+          <Pressable
+            onPress={() => setHideTranslation((h) => !h)}
+            style={{ ...circleBtn, width: undefined, borderRadius: 22, flexDirection: 'row', gap: 6, paddingHorizontal: 14 }}
+          >
+            <Ionicons name={hideTranslation ? 'eye' : 'eye-off'} size={18} color={COLORS.muted} />
+            <Text style={{ color: COLORS.muted, fontSize: 13, fontWeight: '600' }}>
+              {hideTranslation ? tr('co_show_btn') : tr('co_hide_btn')}
+            </Text>
+          </Pressable>
+          <Pressable onPress={() => setMenuOpen(true)} style={circleBtn}>
+            <Ionicons name="settings-outline" size={20} color={COLORS.muted} />
+          </Pressable>
+        </View>
+      </View>
+    );
+  };
 
   return (
     <Animated.View style={{ flex: 1, backgroundColor: COLORS.page, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 16, opacity: screenFade, transform: [{ scale: screenScale }] }}>
@@ -790,97 +865,22 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
       <WrappedShareDrawer visible={wrappedOpen} onClose={() => setWrappedOpen(false)} t={tr} />
 
       <View style={{ width: cardW, height: cardH }}>
-      {/* Carte du dessous (deck) : donne la profondeur, se révèle pendant le swipe. */}
-      <Animated.View
-        pointerEvents="none"
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: deckOpacity, transform: [{ scale: deckScale }, { translateY: 12 }] }}
-      >
-        <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 24, ...SHADOW_CARD_FLAT }} />
-      </Animated.View>
+      {/* Carte du dessous = carte SUIVANTE préchargée (vrai contenu). Invisible au
+          repos, elle monte à ~0.8 d'opacité pendant le swipe → pas de glitch au swap. */}
+      {nextW ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: deckOpacity, transform: [{ scale: deckScale }] }}
+        >
+          {renderFace(nextW, false)}
+        </Animated.View>
+      ) : null}
 
       <Animated.View
         {...cardPan.panHandlers}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: fade, transform: [{ translateX: swipe.x }, { translateY: swipe.y }, { rotate: cardRot }] }}
       >
-        <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 24, padding: 18, ...SHADOW_CARD_FLAT }}>
-          {/* haut : picto score + HSK */}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <Text style={{ fontSize: 22 }}>{scorePicto(w.score || 0)}</Text>
-            {/* Badge HSK : spécifique au chinois → masqué pour les autres langues apprises. */}
-            {learningLang === 'zh' ? (
-              <View style={{ borderWidth: 1, borderColor: COLORS.line, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
-                <Text style={{ fontSize: 11, color: COLORS.muted, fontWeight: '600' }}>HSK : {w.hsk || tr('qz_street')}</Text>
-              </View>
-            ) : null}
-          </View>
-
-          {/* Encadré "mot à apprendre" — hauteur FIXE, wrap, police adaptative.
-              Toujours le terme appris (w.chinese) : hanzi+pinyin si chinois, sinon
-              mot dans la langue apprise. */}
-          <View style={{ height: glyphBoxH, borderWidth: 1, borderColor: COLORS.lineSoft, borderRadius: 16, paddingHorizontal: 10, marginTop: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-            {isZh ? (
-              <View style={{ alignItems: 'center' }}>
-                {renderGlyphs(zhSize, true)}
-                {w.pinyin ? (
-                  <Text style={{ fontSize: 16, fontWeight: '600', color: COLORS.muted, textAlign: 'center', marginTop: 6 }}>
-                    {w.pinyin}
-                  </Text>
-                ) : null}
-              </View>
-            ) : (
-              <Text style={{ fontSize: enSize, fontWeight: '800', color: '#1a1a2e', textAlign: 'center' }}>
-                {w.chinese}
-              </Text>
-            )}
-          </View>
-
-          {/* Réponse (masquable) = la traduction native (w.english) + description.
-              Identique quelle que soit la langue apprise. */}
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingHorizontal: 6, paddingTop: 16 }}>
-            {hideTranslation ? (
-              <Text style={{ color: COLORS.mutedLight, fontStyle: 'italic' }}>{tr('co_translation_hidden')}</Text>
-            ) : (
-              <>
-                <Text
-                  onTextLayout={(e) => setTitleLines(e.nativeEvent.lines.length)}
-                  style={{ fontSize: 20, fontWeight: '600', color: COLORS.jiayou, alignSelf: 'stretch', textAlign: titleLines > 2 ? 'left' : 'center' }}
-                >
-                  {w.english ? cap(w.english) : tr('co_no_translation')}
-                </Text>
-                <Text
-                  onTextLayout={(e) => setDescLines(e.nativeEvent.lines.length)}
-                  style={{ fontSize: 14.5, lineHeight: 20, color: descriptionText ? COLORS.mutedLight : '#d3d7de', fontStyle: 'italic', alignSelf: 'stretch', textAlign: descLines > 2 ? 'left' : 'center', marginTop: 8 }}
-                >
-                  {descriptionText || tr('co_no_description')}
-                </Text>
-              </>
-            )}
-          </View>
-
-          {/* contrôles ronds : écoute · masquer la traduction · réglages */}
-          <View style={{ position: 'absolute', bottom: 14, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Pressable
-              onPress={() => play(w.chinese, ttsFor(learningLang), 'card')}
-              style={circleBtn}
-            >
-              {speakingKey === 'card'
-                ? <ActivityIndicator size="small" color={COLORS.jiayou} />
-                : <Ionicons name="volume-medium" size={22} color={COLORS.jiayou} />}
-            </Pressable>
-            <Pressable
-              onPress={() => setHideTranslation((h) => !h)}
-              style={{ ...circleBtn, width: undefined, borderRadius: 22, flexDirection: 'row', gap: 6, paddingHorizontal: 14 }}
-            >
-              <Ionicons name={hideTranslation ? 'eye' : 'eye-off'} size={18} color={COLORS.muted} />
-              <Text style={{ color: COLORS.muted, fontSize: 13, fontWeight: '600' }}>
-                {hideTranslation ? tr('co_show_btn') : tr('co_hide_btn')}
-              </Text>
-            </Pressable>
-            <Pressable onPress={() => setMenuOpen(true)} style={circleBtn}>
-              <Ionicons name="settings-outline" size={20} color={COLORS.muted} />
-            </Pressable>
-          </View>
-        </View>
+        {renderFace(w, true)}
       </Animated.View>
       </View>
 
