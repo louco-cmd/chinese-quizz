@@ -352,34 +352,34 @@ export default function QuizPlayScreen({ config, onExit }) {
     return (
       <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
         <TopBar onExit={onExit} />
-        {great && <Confetti />}
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <EntranceView style={{ backgroundColor: '#fff', borderRadius: 20, padding: 28, width: '100%', maxWidth: 420, alignItems: 'center', ...SHADOW_CARD }}>
-            <View style={{ width: 86, height: 86, borderRadius: 43, backgroundColor: great ? '#fff8e1' : '#eef2ff', alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
-              <BouncyIcon name={great ? 'trophy' : 'ribbon'} size={46} color={great ? '#f7c948' : COLORS.jiayou} />
-            </View>
-            <CountUp to={correctCount} style={{ fontSize: 30, fontWeight: '800', color: '#1a1a2e', marginTop: 10 }} format={(n) => `${n}/${total}`} />
-            <Text style={{ fontSize: 15, color: COLORS.jiayou, fontWeight: '600', marginTop: 2 }}>{pct}% {tr('qp_pct_correct')}</Text>
+        {/* Contenu centré verticalement, sans carte */}
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 }}>
+          <EntranceView style={{ width: '100%', maxWidth: 420, alignItems: 'center' }}>
+            <CountUp to={correctCount} style={{ fontSize: 52, fontWeight: '900', color: '#1a1a2e' }} format={(n) => `${n}/${total}`} />
+            <Text style={{ fontSize: 16, color: COLORS.jiayou, fontWeight: '700', marginTop: 4 }}>{pct}% {tr('qp_pct_correct')}</Text>
             {/* Barre de score animée */}
-            <View style={{ width: '100%', height: 8, backgroundColor: '#eceef3', borderRadius: 999, marginTop: 14, overflow: 'hidden' }}>
+            <View style={{ width: '100%', height: 8, backgroundColor: '#e7eaef', borderRadius: 999, marginTop: 18, overflow: 'hidden' }}>
               <View style={{ width: `${pct}%`, height: '100%', borderRadius: 999, backgroundColor: great ? COLORS.success : COLORS.jiayou }} />
             </View>
-            <Text style={{ fontSize: 14, color: COLORS.muted, textAlign: 'center', marginTop: 14 }}>{motivation}</Text>
+            <Text style={{ fontSize: 15, color: COLORS.muted, textAlign: 'center', marginTop: 18 }}>{motivation}</Text>
             {coins > 0 && (
-              <View style={{ alignItems: 'center', marginTop: 18 }}>
+              <View style={{ alignItems: 'center', marginTop: 24 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Text style={{ color: '#b8860b', fontWeight: '900', fontSize: 34 }}>+{coins}</Text>
-                  <Feet size={40} style={{ transform: [{ translateY: 0 }] }} />
+                  <Text style={{ color: '#b8860b', fontWeight: '900', fontSize: 40 }}>+{coins}</Text>
+                  <Feet size={46} style={{ transform: [{ translateY: 0 }] }} />
                 </View>
-                <Text style={{ fontSize: 13.5, color: COLORS.muted, fontWeight: '600', marginTop: 4 }}>{tr('qp_feet_earned')}</Text>
+                <Text style={{ fontSize: 14, color: COLORS.muted, fontWeight: '600', marginTop: 6 }}>{tr('qp_feet_earned')}</Text>
               </View>
             )}
-            <View style={{ flexDirection: 'row', gap: 12, marginTop: 24, width: '100%' }}>
-              <Button title={tr('common_back')} variant="secondary" onPress={onExit} style={{ flex: 1, justifyContent: 'center' }} textStyle={{ color: COLORS.muted }} />
-              <Button title={tr('qp_new_quiz')} onPress={restart} style={{ flex: 1, justifyContent: 'center' }} />
+            {/* Boutons empilés */}
+            <View style={{ width: '100%', marginTop: 36 }}>
+              <Button title={tr('qp_new_quiz')} onPress={restart} fullWidth style={{ justifyContent: 'center', paddingVertical: 15 }} />
+              <Button title={tr('qp_continue_later')} variant="secondary" onPress={onExit} fullWidth style={{ justifyContent: 'center', marginTop: 12 }} textStyle={{ color: COLORS.muted }} />
             </View>
           </EntranceView>
         </View>
+        {/* Confettis AU-DESSUS du contenu (overlay, ne bloque pas les taps) */}
+        {great && <Confetti />}
       </View>
     );
   }
