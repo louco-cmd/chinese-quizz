@@ -109,6 +109,45 @@ export default function QuizPlayScreen({ config, onExit }) {
   const firstRef = useRef(null);
   const inputRefs = useRef([]); // un ref par champ syllabe (auto-avance)
   const scrollRef = useRef(null);
+
+  // ── « Juice » visuel (tout en Animated JS → OTA-safe, aucun module natif) ──
+  const progressV = useRef(new Animated.Value(0)).current; // 0..1, barre du haut
+  const shakeX = useRef(new Animated.Value(0)).current;     // secousse champ (faux)
+  const popV = useRef(new Animated.Value(0)).current;       // rebond mot (juste)
+  const burstV = useRef(new Animated.Value(0)).current;     // éclosion du ✓
+  const [burst, setBurst] = useState(false);                // overlay ✓ monté ?
+  const [streak, setStreak] = useState(0);                  // série de bonnes réponses
+  const streakV = useRef(new Animated.Value(0)).current;    // pulse du badge série
+
+  const doShake = () => {
+    shakeX.setValue(0);
+    Animated.sequence([
+      Animated.timing(shakeX, { toValue: 1, duration: 55, useNativeDriver: true }),
+      Animated.timing(shakeX, { toValue: -1, duration: 55, useNativeDriver: true }),
+      Animated.timing(shakeX, { toValue: 0.6, duration: 55, useNativeDriver: true }),
+      Animated.timing(shakeX, { toValue: 0, duration: 55, useNativeDriver: true }),
+    ]).start();
+  };
+  const doPop = () => {
+    popV.setValue(0);
+    Animated.sequence([
+      Animated.spring(popV, { toValue: 1, friction: 3.5, tension: 170, useNativeDriver: true }),
+      Animated.timing(popV, { toValue: 0, duration: 130, useNativeDriver: true }),
+    ]).start();
+  };
+  const doBurst = () => {
+    setBurst(true);
+    burstV.setValue(0);
+    Animated.sequence([
+      Animated.spring(burstV, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }),
+      Animated.delay(360),
+      Animated.timing(burstV, { toValue: 0, duration: 160, useNativeDriver: true }),
+    ]).start(({ finished }) => { if (finished) setBurst(false); });
+  };
+  const pulseStreak = () => {
+    streakV.setValue(0);
+    Animated.spring(streakV, { toValue: 1, friction: 4, tension: 130, useNativeDriver: true }).start();
+  };
   // Hauteur du clavier : avec l'edge-to-edge (défaut Expo 57) Android ne
   // redimensionne plus la vue sous le clavier → on réserve nous-mêmes ce bas de
   // page (paddingBottom) pour que l'input + le bouton puissent remonter au-dessus.
@@ -125,6 +164,12 @@ export default function QuizPlayScreen({ config, onExit }) {
     const s2 = Keyboard.addListener(hideEvt, onHide);
     return () => { s1.remove(); s2.remove(); };
   }, []);
+  // Barre de progression du haut : se remplit à mesure qu'on avance dans le set.
+  useEffect(() => {
+    const total = words?.length || 0;
+    const ratio = total ? Math.min(1, (idx + 1) / total) : 0;
+    Animated.timing(progressV, { toValue: ratio, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [idx, words]); // eslint-disable-line react-hooks/exhaustive-deps
   // Au focus d'un champ : remonte le contenu pour que l'input + le bouton ne
   // soient pas cachés par le clavier (surtout quand une description s'affiche).
   const onInputFocus = () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
@@ -264,6 +309,10 @@ export default function QuizPlayScreen({ config, onExit }) {
 
     if (ok) {
       feedbackSuccess();
+      doPop();
+      doBurst();
+      // Série : +1 seulement si trouvé du premier coup (sinon on la garde, pas de combo).
+      if (!second) { setStreak((s) => s + 1); pulseStreak(); }
       // Point (+ bonus) seulement si trouvé à la 1re tentative.
       if (results.current[idx].correct === null) { results.current[idx].correct = true; results.current[idx].bonus = bonus; }
       if (!second) setCorrectCount((c) => c + 1 + bonus);
@@ -278,6 +327,8 @@ export default function QuizPlayScreen({ config, onExit }) {
       }
     } else if (!second) {
       feedbackError();
+      doShake();
+      setStreak(0); // série cassée
       // 1re erreur : on marque faux, on MONTRE la réponse, puis 2e chance (recopie).
       results.current[idx].correct = false;
       setWrongCount((c) => c + 1);
@@ -385,9 +436,19 @@ export default function QuizPlayScreen({ config, onExit }) {
   const tokenTarget = (i) => (latinTokens ? stripLetters(primary[i] || '').length : normalizePinyin(primary[i] || '').length);
   const typedLen = (tt) => (latinTokens ? stripLetters(tt).length : (tt || '').length);
 
+  const popScale = popV.interpolate({ inputRange: [0, 1], outputRange: [1, 1.22] });
+  const shakeTx = shakeX.interpolate({ inputRange: [-1, 1], outputRange: [-11, 11] });
+  const streakScale = streakV.interpolate({ inputRange: [0, 1], outputRange: [1.4, 1], extrapolate: 'clamp' });
+  const burstScale = burstV.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1], extrapolate: 'clamp' });
+  const progressW = progressV.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+
   return (
     <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
       <TopBar onExit={onExit} progress={`${idx + 1}/${words.length}`} />
+      {/* Barre de progression animée (remplissage au fil du set) */}
+      <View style={{ height: 5, backgroundColor: '#eceef3' }}>
+        <Animated.View style={{ height: '100%', width: progressW, backgroundColor: COLORS.jiayou, borderTopRightRadius: 3, borderBottomRightRadius: 3 }} />
+      </View>
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{ padding: 16, paddingBottom: 48 + kbHeight, alignItems: 'center' }}
@@ -398,7 +459,14 @@ export default function QuizPlayScreen({ config, onExit }) {
           {/* Question — consigne + mot sur sa propre ligne (unifié EN/ZH) */}
           <View style={{ alignItems: 'center', marginVertical: 22 }}>
             <Text style={{ fontSize: 16, color: COLORS.muted, textAlign: 'center' }}>{promptLine}</Text>
-            <Text style={{ fontSize: promptWordSize, fontWeight: '800', color: '#1a1a2e', marginTop: 10, textAlign: 'center' }}>{promptWord}</Text>
+            <Animated.Text style={{ fontSize: promptWordSize, fontWeight: '800', color: '#1a1a2e', marginTop: 10, textAlign: 'center', transform: [{ scale: popScale }] }}>{promptWord}</Animated.Text>
+            {/* Badge série (combo) : apparaît dès 2 bonnes réponses d'affilée */}
+            {streak >= 2 && (
+              <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff3e0', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, marginTop: 12, transform: [{ scale: streakScale }] }}>
+                <Text style={{ fontSize: 15 }}>🔥</Text>
+                <Text style={{ color: '#e8590c', fontWeight: '800', fontSize: 14 }}>{streak} {tr('qp_streak')}</Text>
+              </Animated.View>
+            )}
           </View>
 
           {/* Feedback : carte de réponse (caractère/pinyin/audio) après une erreur,
@@ -416,7 +484,7 @@ export default function QuizPlayScreen({ config, onExit }) {
           )}
 
           {/* Champs de réponse */}
-          <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 20, ...SHADOW_CARD }}>
+          <Animated.View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 20, ...SHADOW_CARD, transform: [{ translateX: shakeTx }] }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginBottom: multiHint ? 6 : 16 }}>
               {tokenFields ? (
                 inputs.map((val, i) => {
@@ -474,7 +542,7 @@ export default function QuizPlayScreen({ config, onExit }) {
             ) : null}
 
             <Button onPress={submit} disabled={locked} icon="send" title={tr('qp_submit')} fullWidth style={{ paddingVertical: 14 }} />
-          </View>
+          </Animated.View>
 
           {/* Score + progression */}
           <View style={{ alignItems: 'center', marginTop: 18 }}>
@@ -484,6 +552,15 @@ export default function QuizPlayScreen({ config, onExit }) {
           </View>
         </View>
       </ScrollView>
+
+      {/* Éclosion du ✓ sur une bonne réponse (overlay centré, ne bloque pas les taps) */}
+      {burst && (
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+          <Animated.View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: COLORS.success, alignItems: 'center', justifyContent: 'center', opacity: burstV, transform: [{ scale: burstScale }], shadowColor: COLORS.success, shadowOpacity: 0.4, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
+            <Ionicons name="checkmark" size={56} color="#fff" />
+          </Animated.View>
+        </View>
+      )}
     </View>
   );
 }
