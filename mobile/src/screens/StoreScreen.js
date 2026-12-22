@@ -18,6 +18,7 @@ export default function StoreScreen({ onBack, onCreate, canCreate = true, onStar
   const { width } = useWindowDimensions();
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState(initialSort || 'featured');
+  const [mineOnly, setMineOnly] = useState(false); // filtre « My packs » (créés ou possédés)
   // Tri imposé à l'ouverture (ex. notif « nouveau pack » → tri `recent`). On
   // l'applique même si l'écran est déjà monté, puis on le « consomme » (App le
   // remet à null) pour ne pas re-forcer le tri quand l'utilisateur en change.
@@ -73,13 +74,16 @@ export default function StoreScreen({ onBack, onCreate, canCreate = true, onStar
           ) : null}
         </View>
 
-        {/* Tri (chips) */}
+        {/* Filtres : « My packs » (scope) + tri (chips) */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: 8, paddingTop: 10, paddingRight: 8 }}
+          contentContainerStyle={{ gap: 8, paddingTop: 10, paddingRight: 8, alignItems: 'center' }}
         >
+          <Chip variant="solid" label={t('st_my_packs')} selected={mineOnly} onPress={() => setMineOnly((v) => !v)} />
+          {/* Séparateur vertical entre le scope et les tris */}
+          <View style={{ width: 1, height: 20, backgroundColor: COLORS.line, marginHorizontal: 2 }} />
           {SORTS.map((s) => (
             <Chip key={s.value} variant="solid" label={s.label} selected={sort === s.value} onPress={() => setSort(s.value)} />
           ))}
@@ -90,6 +94,7 @@ export default function StoreScreen({ onBack, onCreate, canCreate = true, onStar
       <PackMarket
         search={search}
         sort={sort}
+        mineOnly={mineOnly}
         onStartQuiz={onStartQuiz}
         onEditPack={onEditPack}
         onUpgrade={onUpgrade}

@@ -9,7 +9,6 @@ import HskStatList from '../components/account/HskStatList';
 import RecentQuizzes from '../components/account/RecentQuizzes';
 import EditProfilePopup from '../components/account/EditProfilePopup';
 import YourMentorsCard from '../components/teachers/YourMentorsCard';
-import PacksCard from '../components/account/PacksCard';
 import CoursePage from './CoursePage';
 import MyTeacherScreen from './MyTeacherScreen';
 import ProgressShareCard from '../share/ProgressShareCard';
@@ -268,8 +267,6 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
               <AccountCard icon="time-outline" title={t('ac_recent_quizzes')} actionLabel={t('ac_start_new_quiz')} onPress={() => onNavigate?.('quiz')}>
                 <RecentQuizzes quizzes={data.recentQuizzes} />
               </AccountCard>
-
-              <PacksCard onNavigate={onNavigate} onStartQuiz={onStartQuiz} />
             </View>
           </View>
 

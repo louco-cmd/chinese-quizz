@@ -156,6 +156,7 @@ export default function PackMarket({
   columns = null,  // force le nombre de colonnes (sinon auto selon la largeur fenêtre)
   search = '',     // recherche texte (q)
   sort = 'featured', // tri : featured | recent | popular | price_asc | price_desc
+  mineOnly = false, // n'affiche que MES packs (créés ou possédés)
   learningLang = null, // langue apprise (override du profil, ex. onboarding)
   baseLang = null,     // langue de base / native (override du profil)
 }) {
@@ -201,11 +202,13 @@ export default function PackMarket({
 
   // Construit la grille : packs (filtrés par prix si maxPrice) + tuile injectée +
   // spacers pour compléter la dernière rangée (multiple de numColumns).
-  const visiblePacks = maxPrice == null ? packs : packs.filter((p) => (p.price || 0) < maxPrice);
+  // Filtre « My packs » : packs que l'utilisateur a créés (is_mine) OU possède (owned).
+  const scoped = mineOnly ? packs.filter((p) => p.is_mine || p.owned) : packs;
+  const visiblePacks = maxPrice == null ? scoped : scoped.filter((p) => (p.price || 0) < maxPrice);
   // Packs boostés → cartes « mises en avant » au-dessus de la grille (retirés de
-  // la grille pour ne pas apparaître deux fois).
-  const featured = visiblePacks.filter((p) => p.boosted);
-  const items = visiblePacks.filter((p) => !p.boosted);
+  // la grille pour ne pas apparaître deux fois). Pas de mise en avant en vue « mes packs ».
+  const featured = mineOnly ? [] : visiblePacks.filter((p) => p.boosted);
+  const items = mineOnly ? visiblePacks : visiblePacks.filter((p) => !p.boosted);
   // Aucun pack réel chargé (hors tuile injectée) → on montrera une carte info.
   const noRealPacks = !loading && !error && items.length === 0;
   // La tuile injectée (ex. « import manuel » de l'onboarding) n'apparaît qu'une
@@ -258,6 +261,11 @@ export default function PackMarket({
               <CatLoader size={110} />
             ) : error ? (
               <ErrorRetry onRetry={fetchPacks} />
+            ) : mineOnly ? (
+              <View style={{ alignItems: 'center', paddingHorizontal: 28, maxWidth: 380 }}>
+                <Ionicons name="pricetags-outline" size={40} color={COLORS.mutedLight} />
+                <Text style={{ textAlign: 'center', color: COLORS.muted, fontSize: 15, marginTop: 12, lineHeight: 21 }}>{t('st_no_my_packs')}</Text>
+              </View>
             ) : (['zh', 'en'].includes(learningLang || me?.learning_lang || 'zh') && ['zh', 'en'].includes(baseLang || me?.native_lang || 'en')) ? (
               <Text style={{ textAlign: 'center', color: COLORS.muted, fontSize: 15, paddingHorizontal: 24 }}>{t('st_no_packs')}</Text>
             ) : (
