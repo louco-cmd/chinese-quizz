@@ -53,9 +53,22 @@ export function useQuizJuice() {
     setStreak(0);
   };
 
+  // Remet TOUT à zéro (relance de quiz) : coupe un burst ✓ encore en cours, la
+  // série, et toutes les valeurs animées — sinon l'anim de la partie précédente
+  // « bave » sur la première question de la nouvelle.
+  const reset = () => {
+    setBurst(false);
+    setStreak(0);
+    progressV.stopAnimation(() => progressV.setValue(0));
+    burstV.stopAnimation(() => burstV.setValue(0));
+    popV.stopAnimation(() => popV.setValue(0));
+    streakV.stopAnimation(() => streakV.setValue(0));
+    shakeX.stopAnimation(() => shakeX.setValue(0));
+  };
+
   return {
     burstV, burst, streak,
-    setProgress, onCorrect, onWrong,
+    setProgress, onCorrect, onWrong, reset,
     resetStreak: () => setStreak(0),
     popScale: popV.interpolate({ inputRange: [0, 1], outputRange: [1, 1.22] }),
     shakeTx: shakeX.interpolate({ inputRange: [-1, 1], outputRange: [-11, 11] }),

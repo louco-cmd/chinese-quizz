@@ -177,7 +177,7 @@ export default function QuizPlayScreen({ config, onExit }) {
     setCorrectCount(0);
     setWrongCount(0);
     setCoins(0);
-    juice.resetStreak(); // repart à 🔥 0, sinon la série de l'ancien quiz persiste
+    juice.reset(); // coupe burst ✓/série/anim en cours, sinon ça bave sur la question 1
     correctCountRef.current = 0;
     load();
   }
