@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList } from 'react-native';
+import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList, Easing, useWindowDimensions } from 'react-native';
+import { useFonts, LaBelleAurore_400Regular } from '@expo-google-fonts/la-belle-aurore';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -30,7 +31,7 @@ import { useT } from '../i18n';
 
 const STRINGS = {
   en: {
-    profile_title: 'Welcome to Jiayou! 👋',
+    profile_title: 'Welcome to Jiayou!',
     profile_body: 'Let’s get you set up. What should we call you?',
     profile_name_label: 'Your name',
     profile_name_ph: 'Your name…',
@@ -74,7 +75,7 @@ const STRINGS = {
     friend: 'friend',
   },
   fr: {
-    profile_title: 'Bienvenue sur Jiayou ! 👋',
+    profile_title: 'Bienvenue sur Jiayou !',
     profile_body: 'Faisons connaissance. Comment doit-on t’appeler ?',
     profile_name_label: 'Ton nom',
     profile_name_ph: 'Ton nom…',
@@ -118,7 +119,7 @@ const STRINGS = {
     friend: 'toi',
   },
   zh: {
-    profile_title: '欢迎来到 Jiayou！👋',
+    profile_title: '欢迎来到 Jiayou！',
     profile_body: '先来认识一下。我们该怎么称呼你？',
     profile_name_label: '你的名字',
     profile_name_ph: '你的名字…',
@@ -182,6 +183,9 @@ function isOnboardingPack(p) {
 export default function TutorialScreen({ onDone, onClose, collectProfile = false, refCode = null, initialName = '', onOnboarded }) {
   const { lang, t } = useT();
   const insets = useSafeAreaInsets();
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const [fontsLoaded] = useFonts({ LaBelleAurore_400Regular });
+  const scrollRef = useRef(null);
   const S = STRINGS[lang] || STRINGS.en;
   const tr = (k, vars) => {
     let s = S[k] || STRINGS.en[k] || k;
@@ -202,6 +206,27 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   const [me, setMe] = useState(null);
   const [balance, setBalance] = useState(null);
   const [finishing, setFinishing] = useState(false);
+
+  // Étape coins : les pièces « glissent » de l'encart vers le header avant l'étape
+  // suivante → l'utilisateur remarque l'apparition du solde dans le header.
+  const coinFly = useRef(new Animated.Value(0)).current;
+  const [flying, setFlying] = useState(false);
+  const flyFromTo = useRef({ sx: 0, sy: 0, ex: 0, ey: 0 });
+  const cardCoinRef = useRef(null);
+  function acceptCoins() {
+    const ex = screenW - 44;        // centre approx. de la pièce dans le header (droite)
+    const ey = insets.top + 32;
+    const launch = (sx, sy) => {
+      flyFromTo.current = { sx, sy, ex, ey };
+      coinFly.setValue(0);
+      setFlying(true);
+      Animated.timing(coinFly, { toValue: 1, duration: 640, easing: Easing.in(Easing.cubic), useNativeDriver: true })
+        .start(() => { setFlying(false); goNext(); });
+    };
+    const node = cardCoinRef.current;
+    if (node?.measureInWindow) node.measureInWindow((x, y, w, h) => launch(x + w / 2, y + h / 2));
+    else launch(screenW / 2 - 60, screenH * 0.42);
+  }
 
   // Étape profile (nom + pays + accroche, comme l'ancien onboarding).
   const [name, setName] = useState(initialName || '');
@@ -449,10 +474,15 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             </View>
           </View>
         ) : (
-        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28 + insets.bottom, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28 + insets.bottom, justifyContent: 'center' }}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           {cur === 'profile' && (
             <View style={{ alignItems: 'center' }}>
-              <Text style={titleStyle}>{tr('profile_title')}</Text>
+              <Text style={[titleStyle, fontsLoaded ? { fontFamily: 'LaBelleAurore_400Regular', fontWeight: '400', fontSize: 42, lineHeight: 52 } : null]}>{tr('profile_title')}</Text>
               <Text style={bodyStyle}>{tr('profile_body')}</Text>
               <View style={{ width: '100%', maxWidth: 420, marginTop: 28 }}>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{tr('profile_name_label')}</Text>
@@ -490,6 +520,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 <TextInput
                   value={tagline}
                   onChangeText={setTagline}
+                  onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60)}
                   maxLength={100}
                   placeholder={t('ob_tagline_ph')}
                   placeholderTextColor={COLORS.mutedLight}
@@ -516,7 +547,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   >
                     <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase' }}>{tr('s1_balance')}</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 }}>
-                      <Feet size={52} />
+                      <View ref={cardCoinRef} collapsable={false} style={{ opacity: flying ? 0 : 1 }}>
+                        <Feet size={52} />
+                      </View>
                       {balance != null
                         ? <CountUp to={balance} duration={1200} style={{ fontSize: 60, fontWeight: '900', color: '#fff', letterSpacing: -1 }} />
                         : <Text style={{ fontSize: 60, fontWeight: '900', color: '#fff' }}>…</Text>}
@@ -525,7 +558,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 </View>
               </EntranceView>
 
-              <Button title={tr('s1_cta')} size="lg" onPress={goNext} style={{ marginTop: 28, alignSelf: 'center' }} />
+              <Button title={tr('s1_cta')} size="lg" disabled={flying} onPress={acceptCoins} style={{ marginTop: 28, alignSelf: 'center' }} />
             </View>
           )}
 
@@ -631,6 +664,24 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 12, alignItems: 'center' }}>
           <Text style={{ fontSize: 11, fontWeight: '600', color: COLORS.mutedLight, textAlign: 'center', letterSpacing: 0.3 }}>{tr('s1_disclaimer')}</Text>
         </View>
+      ) : null}
+
+      {/* Pièce qui glisse de l'encart vers le header (étape coins). */}
+      {flying ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: 'absolute', left: 0, top: 0, zIndex: 60,
+            opacity: coinFly.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 1, 0] }),
+            transform: [
+              { translateX: coinFly.interpolate({ inputRange: [0, 1], outputRange: [flyFromTo.current.sx - 26, flyFromTo.current.ex - 13] }) },
+              { translateY: coinFly.interpolate({ inputRange: [0, 1], outputRange: [flyFromTo.current.sy - 26, flyFromTo.current.ey - 13] }) },
+              { scale: coinFly.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] }) },
+            ],
+          }}
+        >
+          <Feet size={52} />
+        </Animated.View>
       ) : null}
 
       {/* Barre d'onglets qui se dévoile étape par étape (masquée pendant le quiz
