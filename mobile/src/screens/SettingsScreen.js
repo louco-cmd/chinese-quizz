@@ -376,8 +376,8 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
 
           {/* ── Getting started ── */}
           <SettingsGroup title={t('set_grp_getting_started')}>
+            {/* Onboarding + tutoriel désormais FUSIONNÉS → une seule entrée. */}
             <SettingsRow icon="play-circle" iconColor={COLORS.jiayou} iconBg="#e8f0ff" label={t('set_replay_tutorial')} sub={t('set_replay_tutorial_sub')} onPress={() => onOpen?.('tutorial')} />
-            <SettingsRow icon="sparkles" iconColor="#7c3aed" iconBg="#f3e8ff" label={t('set_redo_onboarding')} sub={t('set_redo_onboarding_sub')} onPress={() => onOpen?.('onboarding')} />
           </SettingsGroup>
 
           {/* ── Legal & Support ── */}

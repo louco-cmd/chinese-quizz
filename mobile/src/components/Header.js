@@ -10,7 +10,7 @@ import { COLORS } from '../theme';
 
 // Header bleu constant, identique à l'EJS (partials/header.ejs) :
 // gauche = 加油！ + badge de plan ; droite = solde + icône compte.
-export default function Header({ onAccount, onLogo, onBalance, onPlan, onNotifNavigate, plan: planProp, profile, bg, hideLogo = false, accountIcon = 'person-circle', refreshKey = 0 }) {
+export default function Header({ onAccount, onLogo, onBalance, onPlan, onNotifNavigate, plan: planProp, profile, bg, hideLogo = false, accountIcon = 'person-circle', refreshKey = 0, badge, hideBalance = false, hideBell = false }) {
   const [balance, setBalance] = useState(profile?.balance ?? null);
   const [plan, setPlan] = useState(planProp || profile?.plan || 'free');
 
@@ -20,8 +20,9 @@ export default function Header({ onAccount, onLogo, onBalance, onPlan, onNotifNa
   const [notifOpen, setNotifOpen] = useState(false);
 
   const loadNotifs = useCallback(() => {
+    if (hideBell) return; // onboarding : pas de cloche → pas de requête notifs
     getNotifications().then((d) => { setNotifs(d.notifications || []); setUnread(d.unread || 0); }).catch(() => {});
-  }, []);
+  }, [hideBell]);
   useEffect(() => { loadNotifs(); }, [loadNotifs, refreshKey]);
 
   function openNotifs() {
@@ -62,35 +63,42 @@ export default function Header({ onAccount, onLogo, onBalance, onPlan, onNotifNa
               <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800' }}>加油!</Text>
             </Pressable>
           )}
-          <Pressable onPress={onPlan}>
-            <PlanBadge plan={plan} />
-          </Pressable>
+          {/* `badge` remplace le chip de plan (ex. stepper du tutoriel). */}
+          {badge !== undefined ? badge : (
+            <Pressable onPress={onPlan}>
+              <PlanBadge plan={plan} />
+            </Pressable>
+          )}
         </View>
 
         {/* Droite : solde + compte */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-          <Pressable
-            onPress={onBalance}
-            style={{
-              flexDirection: 'row', alignItems: 'center', gap: 6,
-              backgroundColor: 'rgba(255,255,255,0.12)',
-              paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999,
-            }}
-          >
-            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>
-              {balance == null ? '…' : balance}
-            </Text>
-            {balance == null ? null : <Feet size={15} style={{ marginLeft: 1, transform: [{ translateY: 0 }] }} />}
-          </Pressable>
+          {hideBalance ? null : (
+            <Pressable
+              onPress={onBalance}
+              style={{
+                flexDirection: 'row', alignItems: 'center', gap: 6,
+                backgroundColor: 'rgba(255,255,255,0.12)',
+                paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999,
+              }}
+            >
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>
+                {balance == null ? '…' : balance}
+              </Text>
+              {balance == null ? null : <Feet size={15} style={{ marginLeft: 1, transform: [{ translateY: 0 }] }} />}
+            </Pressable>
+          )}
           {/* Cloche notifications + badge */}
-          <Pressable onPress={openNotifs} hitSlop={8}>
-            <Ionicons name="notifications" size={24} color="#fff" />
-            {unread > 0 ? (
-              <View style={{ position: 'absolute', top: -4, right: -5, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3, backgroundColor: '#e0322e', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: bg || COLORS.jiayou }}>
-                <Text style={{ color: '#fff', fontSize: 9.5, fontWeight: '800' }}>{unread > 9 ? '9+' : unread}</Text>
-              </View>
-            ) : null}
-          </Pressable>
+          {hideBell ? null : (
+            <Pressable onPress={openNotifs} hitSlop={8}>
+              <Ionicons name="notifications" size={24} color="#fff" />
+              {unread > 0 ? (
+                <View style={{ position: 'absolute', top: -4, right: -5, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3, backgroundColor: '#e0322e', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: bg || COLORS.jiayou }}>
+                  <Text style={{ color: '#fff', fontSize: 9.5, fontWeight: '800' }}>{unread > 9 ? '9+' : unread}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+          )}
           <Pressable onPress={onAccount} hitSlop={8}>
             {/* L'avatar ne remplace QUE le bouton compte (person-circle). Sur la
                 page account, `accountIcon` = roue crantée (réglages) → on la garde. */}

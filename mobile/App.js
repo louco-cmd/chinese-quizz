@@ -481,10 +481,11 @@ function App() {
       );
     }
     if (flow === 'tutorial') {
-      // collectProfile : nouvel élève pas encore onboardé → le tutoriel saisit le
-      // nom et appelle completeOnboarding à sa 1re étape (flux fusionné). Rejoué
-      // depuis les réglages ou déjà onboardé → on démarre directement l'histoire.
-      const needsProfile = !profile?.onboarding_done && !flowFromSettings;
+      // collectProfile : le tutoriel saisit le nom et appelle completeOnboarding à
+      // sa 1re étape (flux onboarding + tutoriel fusionné). Actif pour un nouvel
+      // élève pas encore onboardé ET pour la relecture depuis les réglages (qui
+      // remplace l'ancien « Refaire l'onboarding »).
+      const needsProfile = !profile?.onboarding_done || flowFromSettings;
       return (
         <TutorialScreen
           onDone={onTutorialDone}

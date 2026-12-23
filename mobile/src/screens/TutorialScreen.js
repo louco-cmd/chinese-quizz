@@ -8,6 +8,7 @@ import Feet from '../components/Feet';
 import { Confetti } from '../components/quizJuice';
 import { PackCard } from '../components/PackMarket';
 import WordCapturePopup from '../components/WordCapturePopup';
+import Header from '../components/Header';
 import QuizPlayScreen from './QuizPlayScreen';
 import { COLORS } from '../theme';
 import { useT } from '../i18n';
@@ -268,26 +269,25 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
   const anim = { opacity: fade, transform: [{ translateY: slide }] };
   const barVisible = orank(cur) >= orank('search');
+  // Progressive disclosure : les pièces apparaissent dans le header APRÈS la capture.
+  const coinsRevealed = orank(cur) >= orank('packs');
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }}>
-      {/* En-tête : logo + fermer éventuel + progression */}
-      <View style={{ height: 56, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontSize: 28, fontWeight: '700', color: COLORS.jiayou, letterSpacing: 2 }}>加油</Text>
-        {onClose ? (
-          <Pressable onPress={onClose} hitSlop={10} style={{ position: 'absolute', right: 18, top: 16 }}>
-            <Ionicons name="close" size={24} color={COLORS.muted} />
-          </Pressable>
-        ) : null}
-      </View>
-      <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', paddingBottom: 8 }}>
-        {STEP_KEYS.map((_, i) => (
-          <View key={i} style={{ height: 6, borderRadius: 20, width: i === stepIdx ? 22 : 6, backgroundColor: i <= stepIdx ? COLORS.jiayou : '#dbe2f0' }} />
-        ))}
-      </View>
+    <View style={{ flex: 1, backgroundColor: '#fff' }}>
+      {/* Header de l'app : le chip de plan est remplacé par le stepper ; les pièces
+          ne se révèlent qu'après la 1re capture ; cloche masquée (onboarding). */}
+      <Header
+        profile={{ ...(me || {}), balance }}
+        hideLogo={false}
+        hideBell
+        hideBalance={!coinsRevealed}
+        badge={<HeaderStepper stepIdx={stepIdx} total={STEP_KEYS.length} />}
+        accountIcon={onClose ? 'close' : 'person-circle'}
+        onAccount={onClose}
+      />
 
       <Animated.View style={[{ flex: 1 }, anim]}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28 + insets.bottom, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
           {cur === 'profile' && (
             <View style={{ alignItems: 'center' }}>
               <Text style={titleStyle}>{tr('profile_title')}</Text>
@@ -441,7 +441,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
       {/* Confettis de célébration sur la dernière étape (au-dessus du contenu). */}
       {cur === 'celebrate' ? <Confetti /> : null}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -490,6 +490,24 @@ function PreviewTabBar({ cur, insets, t }) {
           );
         })}
       </View>
+    </View>
+  );
+}
+
+// Stepper placé dans le header (fond bleu) à la place du chip de plan.
+function HeaderStepper({ stepIdx, total }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      {Array.from({ length: total }).map((_, i) => (
+        <View
+          key={i}
+          style={{
+            height: 6, borderRadius: 20,
+            width: i === stepIdx ? 20 : 6,
+            backgroundColor: i <= stepIdx ? '#fff' : 'rgba(255,255,255,0.4)',
+          }}
+        />
+      ))}
     </View>
   );
 }
