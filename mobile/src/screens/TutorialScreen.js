@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList, Easing, useWindowDimensions } from 'react-native';
-import { useFonts, LaBelleAurore_400Regular } from '@expo-google-fonts/la-belle-aurore';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -184,7 +183,6 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   const { lang, t } = useT();
   const insets = useSafeAreaInsets();
   const { width: screenW, height: screenH } = useWindowDimensions();
-  const [fontsLoaded] = useFonts({ LaBelleAurore_400Regular });
   const scrollRef = useRef(null);
   const S = STRINGS[lang] || STRINGS.en;
   const tr = (k, vars) => {
@@ -339,20 +337,46 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   // Capture du 1er mot : la carte GLISSE vers l'emplacement de l'onglet Collection
   // (qui apparaît alors), puis on bascule sur le JiaStore (étape packs).
   const capturedOnceRef = useRef(false);
-  const [collectionRevealed, setCollectionRevealed] = useState(false);
+  // Onglets « forcés visibles » en avance de phase (le tag apparaît dans le menu
+  // AVANT que la page correspondante ne charge → transition lisible en 2 temps).
+  const [revealedTabs, setRevealedTabs] = useState([]);
+  const revealTab = (...keys) => setRevealedTabs((prev) => Array.from(new Set([...prev, ...keys])));
   const cardFly = useRef(new Animated.Value(0)).current;
   const [flyCard, setFlyCard] = useState(null); // { chinese, pinyin } | null
   function refreshBalance() { getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {}); }
+
+  // Avance en 2 temps : (1) le(s) onglet(s) de l'étape suivante apparaît/apparaissent
+  // dans le menu ; (2) après une pause, la page charge. tabsFor = clés d'onglets dont
+  // le revealKey == étape suivante.
+  function stagedGoNext(delay = 820) {
+    const nextIdx = Math.min(STEP_KEYS.length - 1, stepIdx + 1);
+    const nextKey = STEP_KEYS[nextIdx];
+    const keys = PREVIEW_TABS.filter((tb) => tb.revealKey === nextKey).map((tb) => tb.key);
+    fxTap();
+    if (keys.length) { revealTab(...keys); setTimeout(() => setStepIdx(nextIdx), delay); }
+    else setStepIdx(nextIdx);
+  }
+
+  // Capture du 1er mot → séquence claire : la carte glisse vers l'onglet Collection
+  // (qui apparaît), pause, puis l'onglet JiaStore apparaît, pause, et la page packs
+  // charge. On laisse respirer entre chaque temps.
   function handleCaptured(w) {
     refreshBalance();
     if (capturedOnceRef.current) return;
     capturedOnceRef.current = true;
     fxSuccess();
-    setCollectionRevealed(true); // l'onglet Collection pop → la carte y atterrit
+    revealTab('collection'); // Temps 1 : l'onglet Collection pop → la carte y atterrit
     setFlyCard({ chinese: w?.chinese || '', pinyin: w?.pinyin || '' });
     cardFly.setValue(0);
-    Animated.timing(cardFly, { toValue: 1, duration: 860, easing: Easing.inOut(Easing.cubic), useNativeDriver: true })
-      .start(() => { setFlyCard(null); goNext(); });
+    Animated.timing(cardFly, { toValue: 1, duration: 820, easing: Easing.inOut(Easing.cubic), useNativeDriver: true })
+      .start(() => {
+        setFlyCard(null);
+        setTimeout(() => {
+          revealTab('store');            // Temps 2 : l'onglet JiaStore apparaît…
+          fxTap();
+          setTimeout(() => goNext(), 820); // …puis la page packs charge.
+        }, 700);
+      });
   }
 
   // Étape packs : capturer le pack de démarrage (= seed des 10 mots) pour continuer.
@@ -364,8 +388,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       setStarterIds(d?.ids || []);
       fxSuccess();
       getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {});
-      goNext();
-    } catch { goNext(); } finally { setCapturingStarter(false); }
+      stagedGoNext(); // l'onglet Quiz apparaît, puis la page quiz charge
+    } catch { stagedGoNext(); } finally { setCapturingStarter(false); }
   }
 
   async function startFirstQuiz() {
@@ -410,7 +434,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             <QuizPlayScreen
               config={quizCfg}
               hideTopBar
-              onComplete={(r) => { setQuizResult(r || null); setQuizCfg(null); fxSuccess(); getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {}); goNext(); }}
+              onComplete={(r) => { setQuizResult(r || null); setQuizCfg(null); fxSuccess(); getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {}); stagedGoNext(); }}
               onExit={() => setQuizCfg(null)}
             />
           </View>
@@ -485,27 +509,16 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         ) : (
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={{ flexGrow: 1, paddingTop: cur === 'profile' ? 0 : 24, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28 + insets.bottom, justifyContent: cur === 'profile' ? 'flex-start' : 'center' }}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28 + insets.bottom, justifyContent: 'center' }}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
           {cur === 'profile' && (
-            <View>
-              {/* Hero doux : pastille marque + titre cursif bleu + sous-titre. */}
-              <LinearGradient
-                colors={['#eef4ff', '#ffffff']}
-                style={{ marginHorizontal: -26, paddingTop: 24, paddingBottom: 22, paddingHorizontal: 24, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, alignItems: 'center' }}
-              >
-                <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 14, shadowColor: COLORS.jiayou, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.18, shadowRadius: 20, elevation: 6 }}>
-                  <Text style={{ fontSize: 38, fontWeight: '800', color: COLORS.jiayou }}>加油</Text>
-                </View>
-                <Text style={[titleStyle, { color: COLORS.jiayou, marginBottom: 12 }, fontsLoaded ? { fontFamily: 'LaBelleAurore_400Regular', fontWeight: '400', fontSize: 44, lineHeight: 50 } : null]}>{tr('profile_title')}</Text>
-                <Text style={bodyStyle}>{tr('profile_body')}</Text>
-              </LinearGradient>
-
-              {/* Champs regroupés dans une carte douce. */}
-              <View style={{ backgroundColor: '#f7f9ff', borderWidth: 1, borderColor: '#e7ecfb', borderRadius: 20, padding: 16, marginTop: 22, shadowColor: '#141e3c', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.05, shadowRadius: 20, elevation: 2 }}>
-                <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.mutedLight, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>{tr('profile_name_label')}</Text>
+            <View style={{ alignItems: 'center' }}>
+              <Text style={titleStyle}>{tr('profile_title')}</Text>
+              <Text style={bodyStyle}>{tr('profile_body')}</Text>
+              <View style={{ width: '100%', maxWidth: 420, marginTop: 28 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{tr('profile_name_label')}</Text>
                 <TextInput
                   value={name}
                   onChangeText={setName}
@@ -514,15 +527,15 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   placeholder={tr('profile_name_ph')}
                   placeholderTextColor={COLORS.mutedLight}
                   returnKeyType="done"
-                  style={{ borderWidth: 1.5, borderColor: '#e4e8f2', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 17, color: '#1a1a2e', backgroundColor: '#fff' }}
+                  style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 17, color: '#1a1a2e' }}
                 />
                 {profileErr ? <Text style={{ color: COLORS.danger, fontSize: 13, fontWeight: '600', marginTop: 8 }}>{profileErr}</Text> : null}
 
                 {/* Pays (optionnel) → ouvre le sélecteur. */}
-                <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.mutedLight, marginTop: 18, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('ob_your_country')}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 20, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{t('ob_your_country')}</Text>
                 <Pressable
                   onPress={() => setPicking(true)}
-                  style={{ borderWidth: 1.5, borderColor: '#e4e8f2', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff' }}
+                  style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <Text style={{ fontSize: 20 }}>{flagEmoji(country)}</Text>
@@ -534,7 +547,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 </Pressable>
 
                 {/* Accroche (optionnelle). */}
-                <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.mutedLight, marginTop: 18, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 20, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>
                   {t('ob_tagline')} · {t('ob_optional')}
                 </Text>
                 <TextInput
@@ -544,7 +557,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   maxLength={100}
                   placeholder={t('ob_tagline_ph')}
                   placeholderTextColor={COLORS.mutedLight}
-                  style={{ borderWidth: 1.5, borderColor: '#e4e8f2', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: '#1a1a2e', backgroundColor: '#fff' }}
+                  style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: '#1a1a2e' }}
                 />
               </View>
               <Button title={tr('profile_cta')} icon="arrow-forward" size="lg" loading={savingProfile} onPress={submitProfile} style={{ marginTop: 28, alignSelf: 'center' }} />
@@ -669,11 +682,6 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
       {/* Étape profile : le chat endormi de la nav-bar (navbar-char), posé sur le
           bord bas de l'écran — même perso que la home. pointerEvents none. */}
-      {/* Sol dégradé doux qui « pose » le chat (étape profile). */}
-      {cur === 'profile' ? (
-        <LinearGradient pointerEvents="none" colors={['rgba(227,242,253,0)', '#eef4ff']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 170 }} />
-      ) : null}
-
       {cur === 'profile' ? (
         // Mesuré au rendu : dans la lottie 500×500, le chat (ombre comprise) va de
         // y=209 à 348. À size=320 (échelle 0.64) les pattes sont à 223px du haut →
@@ -738,7 +746,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
       {/* Barre d'onglets qui se dévoile étape par étape (masquée pendant le quiz
           actif : le clavier la couvrirait et elle réduirait la place du quiz). */}
-      {barVisible && !quizCfg ? <PreviewTabBar cur={cur} insets={insets} t={t} collectionForced={collectionRevealed} /> : null}
+      {barVisible && !quizCfg ? <PreviewTabBar cur={cur} insets={insets} t={t} extraRevealed={revealedTabs} /> : null}
 
       {/* Confettis de célébration sur la dernière étape (au-dessus du contenu). */}
       {cur === 'celebrate' ? <Confetti /> : null}
@@ -825,14 +833,14 @@ function RevealTab({ revealed, children }) {
   );
 }
 
-function PreviewTabBar({ cur, insets, t, collectionForced = false }) {
+function PreviewTabBar({ cur, insets, t, extraRevealed = [] }) {
   const activeKey = ACTIVE_BY_CUR[cur] || null;
   const bottomPad = insets.bottom > 0 ? insets.bottom + 6 : 12;
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#ececf0', paddingTop: 8, paddingBottom: bottomPad }}>
       <View style={{ flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 560, paddingHorizontal: 6 }}>
         {PREVIEW_TABS.map((tab) => {
-          const revealed = orank(cur) >= orank(tab.revealKey) || (collectionForced && tab.key === 'collection');
+          const revealed = orank(cur) >= orank(tab.revealKey) || extraRevealed.includes(tab.key);
           const active = activeKey === tab.key;
           const color = active ? COLORS.jiayou : COLORS.muted;
           const Icon = tab.lib;
