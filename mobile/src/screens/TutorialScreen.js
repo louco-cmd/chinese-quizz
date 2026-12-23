@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated } from 'react-native';
+import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { COUNTRIES } from '../data/countries';
+import { flagEmoji } from '../components/account/EditProfilePopup';
 import { completeTutorial, completeOnboarding, getMe, searchWords, getMarketPacks, addStarterWords } from '../api';
 import { Button } from '../ui';
 import Feet from '../components/Feet';
@@ -148,8 +150,12 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   const [balance, setBalance] = useState(null);
   const [finishing, setFinishing] = useState(false);
 
-  // Étape profile (nom).
+  // Étape profile (nom + pays + accroche, comme l'ancien onboarding).
   const [name, setName] = useState(initialName || '');
+  const [country, setCountry] = useState(null);
+  const [tagline, setTagline] = useState('');
+  const [picking, setPicking] = useState(false);
+  const [countryQuery, setCountryQuery] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileErr, setProfileErr] = useState('');
 
@@ -184,6 +190,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       if (!alive) return;
       setMe(m); setBalance(m?.balance ?? null);
       setName((n) => n || (m?.name || ''));
+      setCountry((c) => c || m?.country || null);
+      setTagline((tg) => tg || m?.tagline || '');
     }).catch(() => {});
     return () => { alive = false; };
   }, []);
@@ -207,8 +215,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       await completeOnboarding({
         role: 'student',
         name: n,
-        tagline: '',
-        country: null,
+        tagline: tagline.trim(),
+        country: country || null,
         learning_lang: me?.learning_lang || 'zh',
         native_lang: me?.native_lang || 'en',
         interface_lang: lang,
@@ -281,6 +289,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         hideLogo={false}
         hideBell
         hideBalance={!coinsRevealed}
+        balanceAnimIn
         badge={<HeaderStepper stepIdx={stepIdx} total={STEP_KEYS.length} />}
         accountIcon={onClose ? 'close' : 'person-circle'}
         onAccount={onClose}
@@ -305,6 +314,34 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 17, color: '#1a1a2e' }}
                 />
                 {profileErr ? <Text style={{ color: COLORS.danger, fontSize: 13, fontWeight: '600', marginTop: 8 }}>{profileErr}</Text> : null}
+
+                {/* Pays (optionnel) → ouvre le sélecteur. */}
+                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 20, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{t('ob_your_country')}</Text>
+                <Pressable
+                  onPress={() => setPicking(true)}
+                  style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Text style={{ fontSize: 20 }}>{flagEmoji(country)}</Text>
+                    <Text style={{ fontSize: 16, color: country ? '#1a1a2e' : COLORS.mutedLight }}>
+                      {country ? (COUNTRIES.find((c) => c.code === country)?.name || country) : t('ob_select_country')}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-down" size={18} color={COLORS.muted} />
+                </Pressable>
+
+                {/* Accroche (optionnelle). */}
+                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 20, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                  {t('ob_tagline')} · {t('ob_optional')}
+                </Text>
+                <TextInput
+                  value={tagline}
+                  onChangeText={setTagline}
+                  maxLength={100}
+                  placeholder={t('ob_tagline_ph')}
+                  placeholderTextColor={COLORS.mutedLight}
+                  style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: '#1a1a2e' }}
+                />
               </View>
               <Button title={tr('profile_cta')} icon="arrow-forward" size="lg" loading={savingProfile} onPress={submitProfile} style={{ marginTop: 28, alignSelf: 'center' }} />
             </View>
@@ -356,7 +393,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                     <ActivityIndicator color={COLORS.jiayou} />
                     <Text style={{ color: COLORS.muted, marginTop: 10 }}>{tr('s2_searching')}</Text>
                   </View>
-                ) : result ? (
+                ) : result && !showCapture ? (
                   <Pressable
                     onPress={() => setShowCapture(true)}
                     style={{ backgroundColor: '#f4f7ff', borderRadius: 20, padding: 22, alignItems: 'center', borderWidth: 1, borderColor: '#e3e8f7' }}
@@ -368,7 +405,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                       <>{tr('s2_capture')} (3 <Feet size={14} color="#fff" />)</>
                     </Button>
                   </Pressable>
-                ) : searched ? (
+                ) : searched && !showCapture ? (
                   <Text style={{ color: COLORS.muted, textAlign: 'center', paddingVertical: 24 }}>{tr('s2_none')}</Text>
                 ) : null}
               </View>
@@ -441,7 +478,62 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
       {/* Confettis de célébration sur la dernière étape (au-dessus du contenu). */}
       {cur === 'celebrate' ? <Confetti /> : null}
+
+      {/* Sélecteur de pays (étape profile). */}
+      <CountryPicker
+        visible={picking}
+        selected={country}
+        query={countryQuery}
+        setQuery={setCountryQuery}
+        onPick={(code) => { setCountry(code); setPicking(false); setCountryQuery(''); }}
+        onClose={() => { setPicking(false); setCountryQuery(''); }}
+        t={t}
+        insets={insets}
+      />
     </View>
+  );
+}
+
+// Sélecteur de pays plein écran (Modal), aligné sur l'ancien onboarding.
+function CountryPicker({ visible, selected, query, setQuery, onPick, onClose, t, insets }) {
+  const filtered = query.trim()
+    ? COUNTRIES.filter((c) => c.name.toLowerCase().includes(query.trim().toLowerCase()))
+    : COUNTRIES;
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose} transparent={false}>
+      <View style={{ flex: 1, backgroundColor: '#fff', paddingTop: insets.top + 8, paddingHorizontal: 18 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+          <Pressable onPress={onClose} hitSlop={10}>
+            <Ionicons name="arrow-back" size={22} color="#1a1a2e" />
+          </Pressable>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: '#1a1a2e' }}>{t('ob_select_country')}</Text>
+        </View>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('ob_search_country')}
+          placeholderTextColor={COLORS.mutedLight}
+          autoFocus
+          style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, fontSize: 16, color: '#1a1a2e', marginBottom: 10 }}
+        />
+        <FlatList
+          data={filtered}
+          keyExtractor={(c) => c.code}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}
+          renderItem={({ item }) => (
+            <Pressable
+              onPress={() => onPick(item.code)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#f0f0f3' }}
+            >
+              <Text style={{ fontSize: 20 }}>{flagEmoji(item.code)}</Text>
+              <Text style={{ fontSize: 15, color: '#1a1a2e', flex: 1 }}>{item.name}</Text>
+              {selected === item.code ? <Ionicons name="checkmark" size={18} color={COLORS.jiayou} /> : null}
+            </Pressable>
+          )}
+        />
+      </View>
+    </Modal>
   );
 }
 

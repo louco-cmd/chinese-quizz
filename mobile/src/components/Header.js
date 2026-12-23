@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { View, Text, Pressable, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { getMe, getNotifications, markNotificationsRead } from '../api';
@@ -10,9 +10,17 @@ import { COLORS } from '../theme';
 
 // Header bleu constant, identique à l'EJS (partials/header.ejs) :
 // gauche = 加油！ + badge de plan ; droite = solde + icône compte.
-export default function Header({ onAccount, onLogo, onBalance, onPlan, onNotifNavigate, plan: planProp, profile, bg, hideLogo = false, accountIcon = 'person-circle', refreshKey = 0, badge, hideBalance = false, hideBell = false }) {
+export default function Header({ onAccount, onLogo, onBalance, onPlan, onNotifNavigate, plan: planProp, profile, bg, hideLogo = false, accountIcon = 'person-circle', refreshKey = 0, badge, hideBalance = false, hideBell = false, balanceAnimIn = false }) {
   const [balance, setBalance] = useState(profile?.balance ?? null);
   const [plan, setPlan] = useState(planProp || profile?.plan || 'free');
+
+  // Révélation animée du chip solde (tutoriel : apparaît à la 1re capture).
+  const balAnim = useRef(new Animated.Value(balanceAnimIn && hideBalance ? 0 : 1)).current;
+  useEffect(() => {
+    if (!balanceAnimIn) return;
+    if (hideBalance) { balAnim.setValue(0); return; }
+    Animated.spring(balAnim, { toValue: 1, friction: 6, tension: 80, useNativeDriver: true }).start();
+  }, [hideBalance, balanceAnimIn]);
 
   // Notifications (centre 🔔)
   const [notifs, setNotifs] = useState([]);
@@ -74,19 +82,21 @@ export default function Header({ onAccount, onLogo, onBalance, onPlan, onNotifNa
         {/* Droite : solde + compte */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
           {hideBalance ? null : (
-            <Pressable
-              onPress={onBalance}
-              style={{
-                flexDirection: 'row', alignItems: 'center', gap: 6,
-                backgroundColor: 'rgba(255,255,255,0.12)',
-                paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999,
-              }}
-            >
-              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>
-                {balance == null ? '…' : balance}
-              </Text>
-              {balance == null ? null : <Feet size={15} style={{ marginLeft: 1, transform: [{ translateY: 0 }] }} />}
-            </Pressable>
+            <Animated.View style={{ opacity: balAnim, transform: [{ scale: balAnim.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }] }}>
+              <Pressable
+                onPress={onBalance}
+                style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 6,
+                  backgroundColor: 'rgba(255,255,255,0.12)',
+                  paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999,
+                }}
+              >
+                <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>
+                  {balance == null ? '…' : balance}
+                </Text>
+                {balance == null ? null : <Feet size={15} style={{ marginLeft: 1, transform: [{ translateY: 0 }] }} />}
+              </Pressable>
+            </Animated.View>
           )}
           {/* Cloche notifications + badge */}
           {hideBell ? null : (
