@@ -277,8 +277,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
   const anim = { opacity: fade, transform: [{ translateY: slide }] };
   const barVisible = orank(cur) >= orank('search');
-  // Progressive disclosure : les pièces apparaissent dans le header APRÈS la capture.
-  const coinsRevealed = orank(cur) >= orank('packs');
+  // Progressive disclosure : l'utilisateur « récupère » ses pièces via le CTA de
+  // l'étape welcome (« Capture them ») → le chip solde apparaît dès l'étape search.
+  const coinsRevealed = orank(cur) >= orank('search');
 
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
