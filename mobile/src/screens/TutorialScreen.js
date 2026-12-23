@@ -247,6 +247,11 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   const displayName = (name || me?.name || '').trim() || tr('friend');
   const learningZh = (me?.learning_lang || 'zh') === 'zh';
 
+  // Données de la grille packs : pack de démarrage en tête, puis la vitrine. On
+  // complète à un nombre pair (spacer) pour que la dernière rangée reste alignée.
+  const gridData = [{ id: 'starter', __starter: true }, ...(packs || [])];
+  if (gridData.length % 2 === 1) gridData.push({ id: '__spacer', __spacer: true });
+
   async function submitProfile() {
     const n = name.trim();
     if (!n) { setProfileErr(tr('profile_name_required')); return; }
@@ -371,33 +376,42 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             </View>
 
             <View style={{ flex: 1, marginTop: 14, overflow: 'hidden' }}>
-              {/* ScrollView (scroll désactivé) = contexte d'auto-hauteur pour que les
-                  PackCard (flex:1) se rendent ; le fondu + overflow clippent le bas. */}
-              <ScrollView scrollEnabled={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                {/* Pack de démarrage : même design que les autres cartes, mais le
-                    bouton « capturer » est INTÉGRÉ dans la carte (seul moyen d'avancer). */}
-                <View style={{ width: '48%' }}>
-                  <View style={{ backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', marginBottom: 18, ...SHADOW_CARD }}>
-                    <View style={{ height: 72, backgroundColor: COLORS.jiayouContainer, alignItems: 'flex-start', justifyContent: 'center', paddingLeft: 14 }}>
-                      <Text style={{ fontSize: 32, fontWeight: '700', color: COLORS.jiayou }}>汉</Text>
-                      <View style={{ position: 'absolute', top: 8, right: 8, backgroundColor: '#ff6b35', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
-                        <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{t('st_new')}</Text>
+              {/* Grille 2 colonnes via FlatList (même pattern que le Store) : les
+                  PackCard ont flex:1 → DIRECTS enfants d'une rangée, flex:1 = largeur
+                  (pas hauteur). Enveloppés dans une colonne width:48%, flex:1 devenait
+                  la hauteur et la carte s'effondrait à 0. Scroll désactivé + fondu. */}
+              <FlatList
+                data={gridData}
+                keyExtractor={(it) => String(it.id)}
+                numColumns={2}
+                scrollEnabled={false}
+                showsVerticalScrollIndicator={false}
+                initialNumToRender={12}
+                removeClippedSubviews={false}
+                columnWrapperStyle={{ gap: 14 }}
+                renderItem={({ item }) => {
+                  if (item.__spacer) return <View style={{ flex: 1 }} />;
+                  if (item.__starter) {
+                    return (
+                      <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', marginBottom: 18, ...SHADOW_CARD }}>
+                        <View style={{ height: 72, backgroundColor: COLORS.jiayouContainer, alignItems: 'flex-start', justifyContent: 'center', paddingLeft: 14 }}>
+                          <Text style={{ fontSize: 32, fontWeight: '700', color: COLORS.jiayou }}>汉</Text>
+                          <View style={{ position: 'absolute', top: 8, right: 8, backgroundColor: '#ff6b35', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+                            <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{t('st_new')}</Text>
+                          </View>
+                        </View>
+                        <View style={{ padding: 11 }}>
+                          <Text numberOfLines={1} style={{ fontSize: 14.5, fontWeight: '800', color: '#1a1a2e' }}>{tr('s3_starter_title')}</Text>
+                          <Text numberOfLines={1} style={{ fontSize: 11.5, color: COLORS.mutedLight, marginTop: 2 }}>10 {t('st_words')} · {tr('s3_starter_free')}</Text>
+                          <Text numberOfLines={2} style={{ fontSize: 12, color: COLORS.muted, lineHeight: 16, marginTop: 7, minHeight: 32 }}>{tr('s3_starter_sub')}</Text>
+                          <Button title={tr('s3_starter_cta')} icon="add-circle" size="sm" fullWidth loading={capturingStarter} onPress={captureStarterPack} style={{ marginTop: 10 }} />
+                        </View>
                       </View>
-                    </View>
-                    <View style={{ padding: 11 }}>
-                      <Text numberOfLines={1} style={{ fontSize: 14.5, fontWeight: '800', color: '#1a1a2e' }}>{tr('s3_starter_title')}</Text>
-                      <Text numberOfLines={1} style={{ fontSize: 11.5, color: COLORS.mutedLight, marginTop: 2 }}>10 {t('st_words')} · {tr('s3_starter_free')}</Text>
-                      <Text numberOfLines={2} style={{ fontSize: 12, color: COLORS.muted, lineHeight: 16, marginTop: 7, minHeight: 32 }}>{tr('s3_starter_sub')}</Text>
-                      <Button title={tr('s3_starter_cta')} icon="add-circle" size="sm" fullWidth loading={capturingStarter} onPress={captureStarterPack} style={{ marginTop: 10 }} />
-                    </View>
-                  </View>
-                </View>
-                {(packs || []).map((p) => (
-                  <View key={p.id} style={{ width: '48%' }}>
-                    <PackCard pack={p} onPress={() => {}} />
-                  </View>
-                ))}
-              </ScrollView>
+                    );
+                  }
+                  return <PackCard pack={item} onPress={() => {}} />;
+                }}
+              />
               {/* Fondu au blanc : la liste continue mais la page ne scrolle pas. */}
               <LinearGradient
                 pointerEvents="none"
