@@ -101,7 +101,7 @@ export default function Coachmarks({ visible, onDone }) {
       <Pressable onPress={next} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(10,14,34,0.62)' }} />
       <Spotlight style={cur.spot} />
       <View style={cur.box} pointerEvents="box-none">
-        {cur.dir === 'up' ? <>{arrow('up')}{card}</> : <>{card}{arrow('down')}</>}
+        {cur.dir === 'up' ? <>{arrow('up', cur.arrowRight)}{card}</> : <>{card}{arrow('down', cur.arrowRight)}</>}
       </View>
     </View>
   );

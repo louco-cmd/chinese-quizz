@@ -434,11 +434,13 @@ export default function AddWordScreen({ onBalanceChanged, initialQuery = '', sub
               vers le bouton loupe, fond blanc transparent, texte blanc). */}
           {hint && !showResults ? (
             <View style={{ marginTop: 14, width: '86%', maxWidth: 440 }}>
-              {/* Encoche : triangle centré sous le centre du bouton loupe (à droite). */}
-              <View style={{ position: 'absolute', top: 0, right: BAR_H / 2 - 9, width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderBottomWidth: 10, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: 'rgba(255,255,255,0.22)' }} />
-              <View style={{ alignSelf: 'flex-end', marginTop: 9, backgroundColor: 'rgba(255,255,255,0.22)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                <Ionicons name="search" size={15} color="#fff" />
-                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{hint}</Text>
+              {/* Bulle OPAQUE blanche + encoche blanche (même couleur) : l'encoche
+                  chevauche de 1px le haut de la bulle (blanc sur blanc) → aucune
+                  ligne visible, le triangle fait corps avec la bulle. */}
+              <View style={{ position: 'absolute', top: 0, right: BAR_H / 2 - 9, width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderBottomWidth: 10, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: '#fff', zIndex: 1 }} />
+              <View style={{ alignSelf: 'flex-end', marginTop: 9, backgroundColor: '#fff', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 7, shadowColor: '#0b1a40', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.18, shadowRadius: 10, elevation: 4 }}>
+                <Ionicons name="search" size={15} color={COLORS.jiayou} />
+                <Text style={{ color: COLORS.jiayou, fontWeight: '800', fontSize: 14 }}>{hint}</Text>
               </View>
             </View>
           ) : null}
@@ -568,6 +570,7 @@ export default function AddWordScreen({ onBalanceChanged, initialQuery = '', sub
                           onEdit={() => openEdit(w)}
                           shine={i === activeIndex ? shine : null}
                           isZh={isZh}
+                          forceEdit={onboarding}
                         />
                       </Animated.View>
                     );
@@ -795,7 +798,7 @@ function ModalInput({ noMargin, multiline, ...props }) {
   );
 }
 
-function BoosterCard({ w, exact, owned, capturing, onCapture, onEdit, shine, isZh = true }) {
+function BoosterCard({ w, exact, owned, capturing, onCapture, onEdit, shine, isZh = true, forceEdit = false }) {
   // Reflet : bande de lumière diagonale qui traverse la carte quand elle se cale.
   const shineTx = shine
     ? shine.interpolate({ inputRange: [0, 1], outputRange: [-90, CARD_W + 90] })
@@ -861,9 +864,10 @@ function BoosterCard({ w, exact, owned, capturing, onCapture, onEdit, shine, isZ
             <>Capture (3 <Feet size={13} color="#fff" />)</>
           </Button>
         )}
-        {!owned ? (
-          <Pressable onPress={onEdit} hitSlop={6} style={{ alignItems: 'center', paddingTop: 10 }}>
-            <Text style={{ color: COLORS.muted, fontSize: 12.5, textDecorationLine: 'underline' }}>Edit before capture</Text>
+        {(!owned || forceEdit) ? (
+          <Pressable onPress={onEdit} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingTop: 12 }}>
+            <Ionicons name="pencil" size={13} color={COLORS.jiayou} />
+            <Text style={{ color: COLORS.jiayou, fontSize: 13, fontWeight: '700' }}>Edit before capture</Text>
           </Pressable>
         ) : null}
       </View>

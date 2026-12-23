@@ -16,6 +16,7 @@ import Header from '../components/Header';
 import QuizPlayScreen from './QuizPlayScreen';
 import AddWordScreen from './AddWordScreen';
 import NavBarLottie from '../components/NavBarLottie';
+import WordCountSlider from '../components/quiz/WordCountSlider';
 import { COLORS, SHADOW_CARD } from '../theme';
 import { useT } from '../i18n';
 
@@ -52,8 +53,8 @@ const STRINGS = {
     s2_none: 'Try another spelling, e.g. “nihao”.',
     s2_example: 'Try “nihao” — it becomes 你好 ✨',
     s2_reopen: 'Review {word}',
-    s3_title: 'A collaborative platform',
-    s3_body: 'Spend coins to capture packs made by other learners.',
+    s3_title: 'Our JiaStore',
+    s3_body: 'Share and receive word packs with the community.',
     s3_packs: 'Most popular packs',
     s3_cta: 'Got it',
     s3_starter_title: 'Your starter pack',
@@ -96,8 +97,8 @@ const STRINGS = {
     s2_none: 'Essaie une autre orthographe, ex. « nihao ».',
     s2_example: 'Essaie « nihao » — ça devient 你好 ✨',
     s2_reopen: 'Revoir {word}',
-    s3_title: 'Une plateforme collaborative',
-    s3_body: 'Dépense des pièces pour capturer des packs créés par d’autres élèves.',
+    s3_title: 'Notre JiaStore',
+    s3_body: 'Partage et reçois des packs de mots avec la communauté.',
     s3_packs: 'Les packs les plus populaires',
     s3_cta: 'Compris',
     s3_starter_title: 'Ton pack de démarrage',
@@ -140,8 +141,8 @@ const STRINGS = {
     s2_none: '换个拼写试试，例如 “nihao”。',
     s2_example: '试试 “nihao” — 会变成 你好 ✨',
     s2_reopen: '查看 {word}',
-    s3_title: '一个协作平台',
-    s3_body: '用金币收集其他学习者创建的词包。',
+    s3_title: '我们的 JiaStore',
+    s3_body: '与社区分享和接收词包。',
     s3_packs: '最受欢迎的词包',
     s3_cta: '明白了',
     s3_starter_title: '你的入门词包',
@@ -290,8 +291,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   }
 
   async function finish() {
+    // Dernier clic « Enter Jiayou » : pas de haptic ni de son (le succès a déjà été
+    // joué à l'arrivée sur l'étape celebrate) → entrée dans l'app en douceur.
     setFinishing(true);
-    fxSuccess();
     try { await completeTutorial(); } catch { /* non bloquant */ }
     onDone?.();
   }
@@ -559,11 +561,11 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   })}
                 </View>
 
-                {/* Nombre de mots : figé à 10. */}
+                {/* Nombre de mots : même slider que la vraie popup, mais verrouillé à
+                    10 (pointerEvents none → non draggable). */}
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#555', letterSpacing: 0.5, marginBottom: 10 }}>{t('qz_num_words')}</Text>
-                <View style={{ alignItems: 'center', backgroundColor: '#f6f8fc', borderRadius: 14, paddingVertical: 14, marginBottom: 20 }}>
-                  <Text style={{ fontSize: 28, fontWeight: '900', color: COLORS.jiayou }}>10</Text>
-                  <Text style={{ fontSize: 12, color: COLORS.muted, fontWeight: '600' }}>{tr('words')}</Text>
+                <View pointerEvents="none" style={{ marginBottom: 20 }}>
+                  <WordCountSlider value={10} onChange={() => {}} />
                 </View>
 
                 <Button
