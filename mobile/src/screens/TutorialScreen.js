@@ -60,6 +60,8 @@ const STRINGS = {
     s5_title: 'You got your first pay! 🎉',
     s5_body: 'Amazing! Keep capturing words, quizzing yourself, and challenging your friends in duels to learn Chinese and earn more coins.',
     s5_cta: 'Enter Jiayou',
+    s5_score_label: 'correct answers',
+    s5_earned: 'earned',
     words: 'words',
     friend: 'friend',
   },
@@ -98,6 +100,8 @@ const STRINGS = {
     s5_title: 'Tu as reçu ta première paie ! 🎉',
     s5_body: 'Génial ! Continue de capturer des mots, de faire des quiz et de défier tes amis en duel pour apprendre le chinois et gagner plus de pièces.',
     s5_cta: 'Entrer sur Jiayou',
+    s5_score_label: 'bonnes réponses',
+    s5_earned: 'gagnés',
     words: 'mots',
     friend: 'toi',
   },
@@ -136,6 +140,8 @@ const STRINGS = {
     s5_title: '你拿到第一笔报酬啦！🎉',
     s5_body: '太棒了！继续收集词语、做测验、在对战中挑战好友，学中文、赚更多金币。',
     s5_cta: '进入 Jiayou',
+    s5_score_label: '答对',
+    s5_earned: '已赚取',
     words: '词',
     friend: '朋友',
   },
@@ -201,6 +207,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   // Étape quiz.
   const [seeding, setSeeding] = useState(false);
   const [quizCfg, setQuizCfg] = useState(null);
+  const [quizResult, setQuizResult] = useState(null); // { coins, correct, total }
 
   // Animation d'apparition à chaque étape.
   const fade = useRef(new Animated.Value(0)).current;
@@ -337,12 +344,13 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
       <Animated.View style={[{ flex: 1 }, anim]}>
         {quizCfg ? (
-          // Quiz embarqué sous le Header + la tab bar (comme les autres pages).
-          <View style={{ flex: 1, backgroundColor: '#f8f9fa', paddingBottom: barVisible ? tabBarH : 0 }}>
+          // Quiz embarqué sous le Header, pleine hauteur (sinon le clavier pousse
+          // le mot à traduire hors écran). La tab bar est masquée pendant le quiz.
+          <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
             <QuizPlayScreen
               config={quizCfg}
               hideTopBar
-              onComplete={() => { setQuizCfg(null); getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {}); goNext(); }}
+              onComplete={(r) => { setQuizResult(r || null); setQuizCfg(null); getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {}); goNext(); }}
               onExit={() => setQuizCfg(null)}
             />
           </View>
@@ -359,7 +367,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             </View>
 
             <View style={{ flex: 1, marginTop: 18, overflow: 'hidden' }}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+              {/* ScrollView (scroll désactivé) = contexte d'auto-hauteur pour que les
+                  PackCard (flex:1) se rendent ; le fondu + overflow clippent le bas. */}
+              <ScrollView scrollEnabled={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
                 <View style={{ width: '48%' }}>
                   <PackCard pack={starterPack} onPress={() => {}} />
                 </View>
@@ -368,7 +378,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                     <PackCard pack={p} onPress={() => {}} />
                   </View>
                 ))}
-              </View>
+              </ScrollView>
               {/* Fondu au blanc : la liste continue mais la page ne scrolle pas. */}
               <LinearGradient
                 pointerEvents="none"
@@ -519,6 +529,22 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
               </View>
               <Text style={titleStyle}>{tr('s5_title')}</Text>
               <Text style={bodyStyle}>{tr('s5_body')}</Text>
+
+              {/* Résultat du quiz + prime gagnée. */}
+              {quizResult ? (
+                <View style={{ marginTop: 22, alignItems: 'center', backgroundColor: '#fff8e8', borderRadius: 20, paddingVertical: 18, paddingHorizontal: 34, borderWidth: 1, borderColor: '#f3e2b8' }}>
+                  <Text style={{ fontSize: 38, fontWeight: '900', color: '#1a1a2e' }}>{quizResult.correct}/{quizResult.total}</Text>
+                  <Text style={{ fontSize: 12, color: '#b8860b', fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 2 }}>{tr('s5_score_label')}</Text>
+                  {quizResult.coins > 0 ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
+                      <Text style={{ color: '#b8860b', fontWeight: '900', fontSize: 26 }}>+{quizResult.coins}</Text>
+                      <Feet size={26} />
+                      <Text style={{ fontSize: 13, color: COLORS.muted, fontWeight: '600' }}>{tr('s5_earned')}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+
               <Button title={tr('s5_cta')} icon="rocket" size="lg" loading={finishing} onPress={finish} style={{ marginTop: 30, alignSelf: 'center' }} />
             </View>
           )}
@@ -526,8 +552,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         )}
       </Animated.View>
 
-      {/* Barre d'onglets qui se dévoile étape par étape (aperçu de l'app). */}
-      {barVisible ? <PreviewTabBar cur={cur} insets={insets} t={t} /> : null}
+      {/* Barre d'onglets qui se dévoile étape par étape (masquée pendant le quiz
+          actif : le clavier la couvrirait et elle réduirait la place du quiz). */}
+      {barVisible && !quizCfg ? <PreviewTabBar cur={cur} insets={insets} t={t} /> : null}
 
       {/* Confettis de célébration sur la dernière étape (au-dessus du contenu). */}
       {cur === 'celebrate' ? <Confetti /> : null}
