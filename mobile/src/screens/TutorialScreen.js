@@ -485,16 +485,27 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         ) : (
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28 + insets.bottom, justifyContent: 'center' }}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: cur === 'profile' ? 0 : 24, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28 + insets.bottom, justifyContent: cur === 'profile' ? 'flex-start' : 'center' }}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
           {cur === 'profile' && (
-            <View style={{ alignItems: 'center' }}>
-              <Text style={[titleStyle, fontsLoaded ? { fontFamily: 'LaBelleAurore_400Regular', fontWeight: '400', fontSize: 42, lineHeight: 52 } : null]}>{tr('profile_title')}</Text>
-              <Text style={bodyStyle}>{tr('profile_body')}</Text>
-              <View style={{ width: '100%', maxWidth: 420, marginTop: 28 }}>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{tr('profile_name_label')}</Text>
+            <View>
+              {/* Hero doux : pastille marque + titre cursif bleu + sous-titre. */}
+              <LinearGradient
+                colors={['#eef4ff', '#ffffff']}
+                style={{ marginHorizontal: -26, paddingTop: 24, paddingBottom: 22, paddingHorizontal: 24, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, alignItems: 'center' }}
+              >
+                <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 14, shadowColor: COLORS.jiayou, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.18, shadowRadius: 20, elevation: 6 }}>
+                  <Text style={{ fontSize: 38, fontWeight: '800', color: COLORS.jiayou }}>加油</Text>
+                </View>
+                <Text style={[titleStyle, { color: COLORS.jiayou, marginBottom: 12 }, fontsLoaded ? { fontFamily: 'LaBelleAurore_400Regular', fontWeight: '400', fontSize: 44, lineHeight: 50 } : null]}>{tr('profile_title')}</Text>
+                <Text style={bodyStyle}>{tr('profile_body')}</Text>
+              </LinearGradient>
+
+              {/* Champs regroupés dans une carte douce. */}
+              <View style={{ backgroundColor: '#f7f9ff', borderWidth: 1, borderColor: '#e7ecfb', borderRadius: 20, padding: 16, marginTop: 22, shadowColor: '#141e3c', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.05, shadowRadius: 20, elevation: 2 }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.mutedLight, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>{tr('profile_name_label')}</Text>
                 <TextInput
                   value={name}
                   onChangeText={setName}
@@ -503,15 +514,15 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   placeholder={tr('profile_name_ph')}
                   placeholderTextColor={COLORS.mutedLight}
                   returnKeyType="done"
-                  style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 17, color: '#1a1a2e' }}
+                  style={{ borderWidth: 1.5, borderColor: '#e4e8f2', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 17, color: '#1a1a2e', backgroundColor: '#fff' }}
                 />
                 {profileErr ? <Text style={{ color: COLORS.danger, fontSize: 13, fontWeight: '600', marginTop: 8 }}>{profileErr}</Text> : null}
 
                 {/* Pays (optionnel) → ouvre le sélecteur. */}
-                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 20, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{t('ob_your_country')}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.mutedLight, marginTop: 18, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('ob_your_country')}</Text>
                 <Pressable
                   onPress={() => setPicking(true)}
-                  style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                  style={{ borderWidth: 1.5, borderColor: '#e4e8f2', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff' }}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <Text style={{ fontSize: 20 }}>{flagEmoji(country)}</Text>
@@ -523,7 +534,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 </Pressable>
 
                 {/* Accroche (optionnelle). */}
-                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 20, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.mutedLight, marginTop: 18, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>
                   {t('ob_tagline')} · {t('ob_optional')}
                 </Text>
                 <TextInput
@@ -533,7 +544,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   maxLength={100}
                   placeholder={t('ob_tagline_ph')}
                   placeholderTextColor={COLORS.mutedLight}
-                  style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: '#1a1a2e' }}
+                  style={{ borderWidth: 1.5, borderColor: '#e4e8f2', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: '#1a1a2e', backgroundColor: '#fff' }}
                 />
               </View>
               <Button title={tr('profile_cta')} icon="arrow-forward" size="lg" loading={savingProfile} onPress={submitProfile} style={{ marginTop: 28, alignSelf: 'center' }} />
@@ -658,6 +669,11 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
       {/* Étape profile : le chat endormi de la nav-bar (navbar-char), posé sur le
           bord bas de l'écran — même perso que la home. pointerEvents none. */}
+      {/* Sol dégradé doux qui « pose » le chat (étape profile). */}
+      {cur === 'profile' ? (
+        <LinearGradient pointerEvents="none" colors={['rgba(227,242,253,0)', '#eef4ff']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 170 }} />
+      ) : null}
+
       {cur === 'profile' ? (
         // Mesuré au rendu : dans la lottie 500×500, le chat (ombre comprise) va de
         // y=209 à 348. À size=320 (échelle 0.64) les pattes sont à 223px du haut →
