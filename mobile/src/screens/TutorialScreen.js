@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { completeTutorial, getMe, searchWords, getMarketPacks, addStarterWords } from '../api';
 import { Button } from '../ui';
 import Feet from '../components/Feet';
@@ -104,7 +104,8 @@ const STRINGS = {
 const TOTAL = 5;
 
 export default function TutorialScreen({ onDone, onClose }) {
-  const { lang } = useT();
+  const { lang, t } = useT();
+  const insets = useSafeAreaInsets();
   const S = STRINGS[lang] || STRINGS.en;
   const tr = (k, vars) => {
     let s = S[k] || STRINGS.en[k] || k;
@@ -200,12 +201,16 @@ export default function TutorialScreen({ onDone, onClose }) {
   }
 
   // ── Quiz plein écran : vrai moteur, retour → étape finale ──
+  // QuizPlayScreen n'a pas de SafeAreaView (normalement rendu sous le Header de
+  // l'app) → ici on l'enveloppe pour que sa TopBar ne passe pas sous l'encoche.
   if (quizCfg) {
     return (
-      <QuizPlayScreen
-        config={quizCfg}
-        onExit={() => { setQuizCfg(null); setStep(5); }}
-      />
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#f8f9fa' }} edges={['top']}>
+        <QuizPlayScreen
+          config={quizCfg}
+          onExit={() => { setQuizCfg(null); setStep(5); }}
+        />
+      </SafeAreaView>
     );
   }
 
@@ -229,7 +234,7 @@ export default function TutorialScreen({ onDone, onClose }) {
       </View>
 
       <Animated.View style={[{ flex: 1 }, anim]}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 26, paddingBottom: 28, justifyContent: 'center' }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 26, paddingBottom: step >= 2 ? 110 : 28, justifyContent: 'center' }}>
           {step === 1 && (
             <View style={{ alignItems: 'center' }}>
               <Text style={titleStyle}>{tr('s1_title', { name })}</Text>
@@ -363,9 +368,61 @@ export default function TutorialScreen({ onDone, onClose }) {
         </ScrollView>
       </Animated.View>
 
+      {/* Barre d'onglets qui se dévoile étape par étape (aperçu de l'app). */}
+      {step >= 2 ? <PreviewTabBar step={step} insets={insets} t={t} /> : null}
+
       {/* Confettis de célébration sur la dernière étape (au-dessus du contenu). */}
       {step === 5 ? <Confetti /> : null}
     </SafeAreaView>
+  );
+}
+
+// ── Aperçu de la barre d'onglets, révélée progressivement ────────────────────
+// Miroir de src/components/TabBar.js (ordre + icônes). Chaque onglet apparaît à
+// son étape (revealAt) ; l'onglet introduit à l'étape courante est mis en avant.
+const PREVIEW_TABS = [
+  { key: 'store', tkey: 'nav_store', lib: Ionicons, icon: 'storefront', revealAt: 3 },
+  { key: 'collection', tkey: 'nav_collection', lib: MaterialCommunityIcons, icon: 'notebook', revealAt: 5 },
+  { key: 'add', char: '加', label: 'Jiayou', revealAt: 2 },
+  { key: 'quiz', tkey: 'nav_quiz', lib: MaterialCommunityIcons, icon: 'pencil-box', revealAt: 4 },
+  { key: 'duels', tkey: 'nav_duels', lib: Ionicons, icon: 'game-controller', revealAt: 5 },
+];
+const ACTIVE_BY_STEP = { 2: 'add', 3: 'store', 4: 'quiz', 5: 'duels' };
+
+function RevealTab({ revealed, children }) {
+  const v = useRef(new Animated.Value(revealed ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(v, { toValue: revealed ? 1 : 0, friction: 7, tension: 80, useNativeDriver: true }).start();
+  }, [revealed]);
+  return (
+    <Animated.View style={{ flex: 1, height: 52, alignItems: 'center', justifyContent: 'center', gap: 3, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
+      {children}
+    </Animated.View>
+  );
+}
+
+function PreviewTabBar({ step, insets, t }) {
+  const activeKey = ACTIVE_BY_STEP[step] || null;
+  const bottomPad = insets.bottom > 0 ? insets.bottom + 6 : 12;
+  return (
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#ececf0', paddingTop: 8, paddingBottom: bottomPad }}>
+      <View style={{ flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 560, paddingHorizontal: 6 }}>
+        {PREVIEW_TABS.map((tab) => {
+          const revealed = step >= tab.revealAt;
+          const active = activeKey === tab.key;
+          const color = active ? COLORS.jiayou : COLORS.muted;
+          const Icon = tab.lib;
+          return (
+            <RevealTab key={tab.key} revealed={revealed}>
+              {tab.char
+                ? <Text style={{ fontSize: 23, fontWeight: '800', lineHeight: 25, color }}>{tab.char}</Text>
+                : <Icon name={tab.icon} size={22} color={color} />}
+              <Text style={{ fontSize: 10.5, fontWeight: active ? '700' : '500', color }}>{tab.label || t(tab.tkey)}</Text>
+            </RevealTab>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
