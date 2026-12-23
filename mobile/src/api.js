@@ -425,6 +425,13 @@ export function createWord(fields) {
   return request('/api/m/words', { method: 'POST', body: fields });
 }
 
+// Onboarding : ajoute ~10 mots simples à la collection (GRATUIT, idempotent).
+// Renvoie { ids, words } pour lancer un premier quiz.
+export function addStarterWords() {
+  invalidateCollection();
+  return request('/api/m/onboarding/starter-words', { method: 'POST', body: {} });
+}
+
 export function updateWord(id, fields) {
   invalidateCollection();
   return request(`/api/m/words/${id}`, { method: 'PUT', body: fields });

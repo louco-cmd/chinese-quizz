@@ -1,37 +1,161 @@
-import { useState } from 'react';
-import { View, Text, Pressable, Image } from 'react-native';
+import { useState, useEffect, useRef } from 'react';
+import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useFonts, LaBelleAurore_400Regular } from '@expo-google-fonts/la-belle-aurore';
-import { completeTutorial } from '../api';
+import { completeTutorial, getMe, searchWords, captureWord, getMarketPacks, addStarterWords } from '../api';
 import { Button } from '../ui';
+import Feet from '../components/Feet';
+import { Confetti } from '../components/quizJuice';
+import QuizPlayScreen from './QuizPlayScreen';
 import { COLORS } from '../theme';
 import { useT } from '../i18n';
 
-// Tutoriel élève — carrousel. Chaque slide a `icon`, `title`, `body` et une
-// `image` (300×400, ratio 3:4) qui contient déjà le titre manuscrit. Quand une
-// image est présente on masque le titre texte (évite le doublon) ; `icon` sert
-// de repli si l'image manque.
-const SLIDES = [
-  { icon: 'bookmarks', titleKey: 'tut_s1_title', bodyKey: 'tut_s1_body', image: require('../../assets/tutorial/01-capture.png') },
-  { icon: 'trophy', titleKey: 'tut_s2_title', bodyKey: 'tut_s2_body', image: require('../../assets/tutorial/02-challenge.png') },
-  { icon: 'storefront', titleKey: 'tut_s3_title', bodyKey: 'tut_s3_body', image: require('../../assets/tutorial/03-community.png') },
-  // Slide monnaie : mockup dédié (fallback symbole ₵ / icône si l'image manque).
-  { icon: 'cash', symbol: '₵', titleKey: 'tut_coins_title', bodyKey: 'tut_coins_body', image: require('../../assets/tutorial/coins.png') },
-  { icon: 'school', titleKey: 'tut_s4_title', bodyKey: 'tut_s4_body', image: require('../../assets/tutorial/04-learn.png') },
-];
+// ════════════════════════════════════════════════════════════════════════════
+//  TUTORIEL ÉLÈVE — histoire interactive (remplace l'ancien carrousel d'images).
+//  5 étapes où l'utilisateur AGIT pour de vrai : il découvre son solde, capture
+//  son 1er mot (你好, -3 ₵), voit des packs de la communauté, reçoit 10 mots de
+//  base et joue son 1er quiz (vrai moteur), puis arrive sur l'app.
+//  Copie trilingue locale (EN/FR/ZH) → pas de clés i18n à multiplier.
+// ════════════════════════════════════════════════════════════════════════════
 
-// `onDone` appelé après avoir marqué le tutoriel vu ; `onClose` (optionnel)
-// pour un simple retour sans re-marquer (rejoué depuis les réglages).
+const STRINGS = {
+  en: {
+    s1_title: 'Hello {name} 👋',
+    s1_body: 'Welcome to Jiayou! So happy to see you here. Ready to start learning Chinese? Here are some chicken feet coins to start playing.',
+    s1_balance: 'your balance',
+    s1_cta: 'Capture them',
+    s2_title: 'Build your word collection',
+    s2_body: 'Jiayou helps you build your own word database. Search a word, capture it, and start collecting.',
+    s2_hint: 'Tap to search',
+    s2_search: 'Search',
+    s2_capture: 'Capture',
+    s2_searching: 'Searching…',
+    s2_none: 'Try another spelling, e.g. “nihao”.',
+    s3_title: 'A collaborative platform',
+    s3_body: 'You just captured your first word for 3 coins — amazing! Jiayou is collaborative: you can also spend coins to capture packs created by other learners.',
+    s3_packs: 'Packs from the community',
+    s3_cta: 'Got it',
+    s4_title: 'Your first words are ready',
+    s4_body: 'We added 10 basic words to your collection. Time to learn! Quiz yourself to memorize them and earn coins.',
+    s4_cta: 'Start my first quiz',
+    s4_loading: 'Preparing your words…',
+    s5_title: 'You got your first pay! 🎉',
+    s5_body: 'Amazing! Keep capturing words, quizzing yourself, and challenging your friends in duels to learn Chinese and earn more coins.',
+    s5_cta: 'Enter Jiayou',
+    words: 'words',
+    friend: 'friend',
+  },
+  fr: {
+    s1_title: 'Bonjour {name} 👋',
+    s1_body: 'Bienvenue sur Jiayou ! Ravi de te voir ici. Prêt·e à apprendre le chinois ? Voici quelques pieds de poule pour commencer à jouer.',
+    s1_balance: 'ton solde',
+    s1_cta: 'Les récupérer',
+    s2_title: 'Construis ta collection de mots',
+    s2_body: 'Jiayou t’aide à bâtir ta propre base de mots. Cherche un mot, capture-le, et commence ta collection.',
+    s2_hint: 'Tape pour chercher',
+    s2_search: 'Chercher',
+    s2_capture: 'Capturer',
+    s2_searching: 'Recherche…',
+    s2_none: 'Essaie une autre orthographe, ex. « nihao ».',
+    s3_title: 'Une plateforme collaborative',
+    s3_body: 'Tu viens de capturer ton premier mot pour 3 pièces — génial ! Jiayou est collaboratif : tu peux aussi dépenser des pièces pour capturer des packs créés par d’autres élèves.',
+    s3_packs: 'Des packs de la communauté',
+    s3_cta: 'Compris',
+    s4_title: 'Tes premiers mots sont prêts',
+    s4_body: 'On a ajouté 10 mots de base à ta collection. Place à l’apprentissage ! Fais un quiz pour les mémoriser et gagner des pièces.',
+    s4_cta: 'Lancer mon premier quiz',
+    s4_loading: 'Préparation de tes mots…',
+    s5_title: 'Tu as reçu ta première paie ! 🎉',
+    s5_body: 'Génial ! Continue de capturer des mots, de faire des quiz et de défier tes amis en duel pour apprendre le chinois et gagner plus de pièces.',
+    s5_cta: 'Entrer sur Jiayou',
+    words: 'mots',
+    friend: 'toi',
+  },
+  zh: {
+    s1_title: '你好 {name} 👋',
+    s1_body: '欢迎来到 Jiayou！很高兴见到你。准备好开始学中文了吗？这里有一些鸡爪币，让你开始畅玩。',
+    s1_balance: '你的余额',
+    s1_cta: '收下它们',
+    s2_title: '建立你的词库',
+    s2_body: 'Jiayou 帮你建立自己的词库。搜索一个词，收集它，开始你的收藏。',
+    s2_hint: '点击搜索',
+    s2_search: '搜索',
+    s2_capture: '收集',
+    s2_searching: '搜索中…',
+    s2_none: '换个拼写试试，例如 “nihao”。',
+    s3_title: '一个协作平台',
+    s3_body: '你刚刚花 3 枚金币收集了第一个词——太棒了！Jiayou 是协作式的：你还可以用金币收集其他学习者创建的词包。',
+    s3_packs: '来自社区的词包',
+    s3_cta: '明白了',
+    s4_title: '你的第一批词已就绪',
+    s4_body: '我们为你的词库添加了 10 个基础词。开始学习吧！做个小测验来记住它们并赚取金币。',
+    s4_cta: '开始我的第一个测验',
+    s4_loading: '正在准备你的词…',
+    s5_title: '你拿到第一笔报酬啦！🎉',
+    s5_body: '太棒了！继续收集词语、做测验、在对战中挑战好友，学中文、赚更多金币。',
+    s5_cta: '进入 Jiayou',
+    words: '词',
+    friend: '朋友',
+  },
+};
+
+const TOTAL = 5;
+
 export default function TutorialScreen({ onDone, onClose }) {
-  const { t } = useT();
-  const [fontsLoaded] = useFonts({ LaBelleAurore_400Regular });
-  const [index, setIndex] = useState(0);
+  const { lang } = useT();
+  const S = STRINGS[lang] || STRINGS.en;
+  const tr = (k, vars) => {
+    let s = S[k] || STRINGS.en[k] || k;
+    if (vars) Object.keys(vars).forEach((v) => { s = s.replace(`{${v}}`, vars[v]); });
+    return s;
+  };
+
+  const [step, setStep] = useState(1);
+  const [me, setMe] = useState(null);         // { name, balance, learning_lang, native_lang }
+  const [balance, setBalance] = useState(null);
   const [finishing, setFinishing] = useState(false);
-  const total = SLIDES.length;
-  const isLast = index === total - 1;
-  const slide = SLIDES[index];
+
+  // Étape 2 (capture).
+  const [query, setQuery] = useState('nihao');
+  const [searching, setSearching] = useState(false);
+  const [result, setResult] = useState(null);  // premier résultat de recherche
+  const [searched, setSearched] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+
+  // Étape 3 (packs).
+  const [packs, setPacks] = useState(null);
+
+  // Étape 4 (quiz).
+  const [seeding, setSeeding] = useState(false);
+  const [quizCfg, setQuizCfg] = useState(null);
+
+  // Animation d'apparition à chaque étape.
+  const fade = useRef(new Animated.Value(0)).current;
+  const slide = useRef(new Animated.Value(14)).current;
+  useEffect(() => {
+    fade.setValue(0); slide.setValue(14);
+    Animated.parallel([
+      Animated.timing(fade, { toValue: 1, duration: 320, useNativeDriver: true }),
+      Animated.spring(slide, { toValue: 0, friction: 8, tension: 60, useNativeDriver: true }),
+    ]).start();
+  }, [step]);
+
+  useEffect(() => {
+    let alive = true;
+    getMe().then((m) => { if (alive) { setMe(m); setBalance(m?.balance ?? null); } }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  // Charge quelques packs bon marché de la communauté à l'arrivée sur l'étape 3.
+  useEffect(() => {
+    if (step !== 3 || packs !== null) return;
+    getMarketPacks({ sort: 'price_asc', learning: me?.learning_lang || '', native: me?.native_lang || '' })
+      .then((d) => setPacks((d.packs || []).filter((p) => !p.owned && !p.is_mine).slice(0, 3)))
+      .catch(() => setPacks([]));
+  }, [step, packs, me]);
+
+  const name = (me?.name || '').trim() || tr('friend');
+  const learningZh = (me?.learning_lang || 'zh') === 'zh';
 
   async function finish() {
     setFinishing(true);
@@ -39,100 +163,209 @@ export default function TutorialScreen({ onDone, onClose }) {
     onDone?.();
   }
 
+  async function doSearch() {
+    const q = query.trim();
+    if (!q || searching) return;
+    setSearching(true); setSearched(true); setResult(null);
+    try {
+      const d = await searchWords(q);
+      setResult((d.results || [])[0] || null);
+    } catch { setResult(null); } finally { setSearching(false); }
+  }
+
+  async function doCapture() {
+    if (!result || capturing) return;
+    setCapturing(true);
+    try {
+      const d = await captureWord(result.id, result.meaning_id);
+      if (d?.newBalance != null) setBalance(d.newBalance);
+      else if (balance != null) setBalance(balance - 3);
+      setStep(3);
+    } catch (e) {
+      // Solde insuffisant (improbable au tuto) → on avance quand même.
+      if (e?.status === 402 || e?.data?.insufficient) setStep(3);
+    } finally { setCapturing(false); }
+  }
+
+  async function startFirstQuiz() {
+    if (seeding) return;
+    setSeeding(true);
+    try {
+      const d = await addStarterWords();
+      const ids = d?.ids || [];
+      if (ids.length) {
+        setQuizCfg({ type: learningZh ? 'pinyin' : 'word', count: ids.length, ids, title: 'Jiayou' });
+      } else {
+        setStep(5); // rien à seed (cas limite) → on passe à la fin
+      }
+    } catch {
+      setStep(5);
+    } finally { setSeeding(false); }
+  }
+
+  // ── Quiz plein écran : vrai moteur, retour → étape finale ──
+  if (quizCfg) {
+    return (
+      <QuizPlayScreen
+        config={quizCfg}
+        onExit={() => { setQuizCfg(null); setStep(5); }}
+      />
+    );
+  }
+
+  const anim = { opacity: fade, transform: [{ translateY: slide }] };
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }}>
-      {/* Logo + fermer éventuel */}
+      {/* En-tête : logo + fermer éventuel + progression */}
       <View style={{ height: 56, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontSize: 30, fontWeight: '700', color: COLORS.jiayou, letterSpacing: 2 }}>加油</Text>
+        <Text style={{ fontSize: 28, fontWeight: '700', color: COLORS.jiayou, letterSpacing: 2 }}>加油</Text>
         {onClose ? (
           <Pressable onPress={onClose} hitSlop={10} style={{ position: 'absolute', right: 18, top: 16 }}>
             <Ionicons name="close" size={24} color={COLORS.muted} />
           </Pressable>
         ) : null}
       </View>
+      <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', paddingBottom: 8 }}>
+        {Array.from({ length: TOTAL }).map((_, i) => (
+          <View key={i} style={{ height: 6, borderRadius: 20, width: i + 1 === step ? 22 : 6, backgroundColor: i + 1 <= step ? COLORS.jiayou : '#dbe2f0' }} />
+        ))}
+      </View>
 
-      {/* Slide */}
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
-        <View style={{
-          width: '100%', maxWidth: 560, backgroundColor: '#fff', borderRadius: 28, padding: 24,
-          shadowColor: '#000', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.08, shadowRadius: 32, elevation: 4,
-        }}>
-          {/* Titre manuscrit (La Belle Aurore) écrit en code, au-dessus de l'image. */}
-          <Text
-            style={{
-              fontFamily: fontsLoaded ? 'LaBelleAurore_400Regular' : undefined,
-              fontStyle: fontsLoaded ? 'normal' : 'italic',
-              fontSize: 34, lineHeight: 52, color: COLORS.jiayou, textAlign: 'center', marginBottom: 12,
-            }}
-          >
-            {t(slide.titleKey)}
-          </Text>
-
-          {/* Zone visuelle : mockups (carré, fond transparent) ou icône en repli. */}
-          {slide.image ? (
-            <View style={{ width: '100%', maxWidth: 460, alignSelf: 'center', aspectRatio: 1346 / 1444, borderRadius: 20, overflow: 'hidden' }}>
-              <Image source={slide.image} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
+      <Animated.View style={[{ flex: 1 }, anim]}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 26, paddingBottom: 28, justifyContent: 'center' }}>
+          {step === 1 && (
+            <View style={{ alignItems: 'center' }}>
+              <Text style={titleStyle}>{tr('s1_title', { name })}</Text>
+              <Text style={bodyStyle}>{tr('s1_body')}</Text>
+              <View style={{ marginTop: 26, alignItems: 'center', backgroundColor: '#fff8e8', borderRadius: 24, paddingVertical: 22, paddingHorizontal: 40, borderWidth: 1, borderColor: '#f3e2b8' }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#b8860b', textTransform: 'uppercase', letterSpacing: 1 }}>{tr('s1_balance')}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                  <Text style={{ fontSize: 52, fontWeight: '900', color: '#1a1a2e' }}>{balance ?? '…'}</Text>
+                  <Feet size={40} />
+                </View>
+              </View>
+              <Button title={tr('s1_cta')} icon="sparkles" size="lg" onPress={() => setStep(2)} style={{ marginTop: 30 }} />
             </View>
-          ) : (
-            <LinearGradient
-              colors={['#1772F5', '#1EBCEE']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-              style={{ width: '100%', aspectRatio: 1, maxHeight: 450, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
-            >
-              {slide.symbol ? (
-                <Text style={{ fontSize: 150, fontWeight: '800', color: 'rgba(255,255,255,0.97)' }}>{slide.symbol}</Text>
-              ) : (
-                <Ionicons name={slide.icon} size={96} color="rgba(255,255,255,0.95)" />
-              )}
-            </LinearGradient>
           )}
 
-          <Text style={{ fontSize: 16.5, color: '#4b5565', lineHeight: 25, marginTop: 14, textAlign: 'center' }}>{t(slide.bodyKey)}</Text>
-        </View>
-      </View>
+          {step === 2 && (
+            <View>
+              <Text style={titleStyle}>{tr('s2_title')}</Text>
+              <Text style={bodyStyle}>{tr('s2_body')}</Text>
 
-      {/* Bottom bar */}
-      <View style={{
-        height: 84, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        paddingHorizontal: 20, borderTopWidth: 1, borderColor: '#f0f2f5',
-      }}>
-        {/* Prev */}
-        <Pressable
-          onPress={() => setIndex((i) => Math.max(0, i - 1))}
-          disabled={index === 0}
-          style={{
-            width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
-            borderWidth: 1.5, borderColor: '#dee2e6', opacity: index === 0 ? 0 : 1,
-          }}
-        >
-          <Ionicons name="arrow-back" size={22} color={COLORS.jiayou} />
-        </Pressable>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 24, marginBottom: 6 }}>{tr('s2_hint')}</Text>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TextInput
+                  value={query}
+                  onChangeText={setQuery}
+                  onSubmitEditing={doSearch}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  placeholder="nihao"
+                  placeholderTextColor={COLORS.mutedLight}
+                  style={{ flex: 1, borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: '#1a1a2e' }}
+                />
+                <Button title={tr('s2_search')} icon="search" onPress={doSearch} loading={searching} />
+              </View>
 
-        {/* Dots + step */}
-        <View style={{ alignItems: 'center', gap: 6 }}>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            {SLIDES.map((_, i) => (
-              <View key={i} style={{
-                height: 7, borderRadius: 20,
-                width: i === index ? 22 : 7,
-                backgroundColor: i === index ? COLORS.jiayou : '#cbd5e1',
-              }} />
-            ))}
-          </View>
-          <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8', letterSpacing: 0.5 }}>{index + 1} / {total}</Text>
-        </View>
+              {/* Résultat de recherche → carte de capture (réelle, -3 ₵). */}
+              <View style={{ marginTop: 20, minHeight: 150 }}>
+                {searching ? (
+                  <View style={{ alignItems: 'center', paddingVertical: 24 }}>
+                    <ActivityIndicator color={COLORS.jiayou} />
+                    <Text style={{ color: COLORS.muted, marginTop: 10 }}>{tr('s2_searching')}</Text>
+                  </View>
+                ) : result ? (
+                  <View style={{ backgroundColor: '#f4f7ff', borderRadius: 20, padding: 22, alignItems: 'center', borderWidth: 1, borderColor: '#e3e8f7' }}>
+                    <Text style={{ fontSize: 44, fontWeight: '800', color: COLORS.jiayou }}>{result.chinese}</Text>
+                    {result.pinyin ? <Text style={{ color: '#6c757d', fontSize: 16, marginTop: 6 }}>{result.pinyin}</Text> : null}
+                    {result.english ? <Text style={{ color: '#1a1a2e', fontWeight: '700', fontSize: 16, marginTop: 6, textAlign: 'center' }}>{result.english}</Text> : null}
+                    <Button
+                      onPress={doCapture}
+                      loading={capturing}
+                      icon="add-circle"
+                      fullWidth
+                      style={{ marginTop: 16 }}
+                    >
+                      <>{tr('s2_capture')} (3 <Feet size={13} color="#fff" />)</>
+                    </Button>
+                  </View>
+                ) : searched ? (
+                  <Text style={{ color: COLORS.muted, textAlign: 'center', paddingVertical: 24 }}>{tr('s2_none')}</Text>
+                ) : null}
+              </View>
+            </View>
+          )}
 
-        {/* Next / Start */}
-        {isLast ? (
-          <Button onPress={finish} loading={finishing} icon="play-circle" title={t('tut_start')} style={{ paddingVertical: 12, paddingHorizontal: 22 }} />
-        ) : (
-          <Pressable
-            onPress={() => setIndex((i) => Math.min(total - 1, i + 1))}
-            style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.jiayou }}
-          >
-            <Ionicons name="arrow-forward" size={22} color="#fff" />
-          </Pressable>
-        )}
-      </View>
+          {step === 3 && (
+            <View>
+              <Text style={titleStyle}>{tr('s3_title')}</Text>
+              <Text style={bodyStyle}>{tr('s3_body')}</Text>
+
+              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 24, marginBottom: 10 }}>{tr('s3_packs')}</Text>
+              {packs === null ? (
+                <ActivityIndicator color={COLORS.jiayou} style={{ marginVertical: 20 }} />
+              ) : packs.length ? (
+                <View style={{ gap: 10 }}>
+                  {packs.map((p) => (
+                    <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#f8f9fa', borderRadius: 16, padding: 14 }}>
+                      <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center' }}>
+                        <Ionicons name="albums" size={22} color={COLORS.jiayou} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '700', color: '#1a1a2e' }}>{p.title}</Text>
+                        <Text style={{ fontSize: 12.5, color: COLORS.muted, marginTop: 2 }}>{p.word_count || 0} {tr('words')}</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Text style={{ fontSize: 16, fontWeight: '800', color: COLORS.jiayou }}>{p.effective_price ?? p.price}</Text>
+                        <Feet size={14} />
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              <Button title={tr('s3_cta')} icon="arrow-forward" size="lg" fullWidth onPress={() => setStep(4)} style={{ marginTop: 26 }} />
+            </View>
+          )}
+
+          {step === 4 && (
+            <View style={{ alignItems: 'center' }}>
+              <View style={{ width: 92, height: 92, borderRadius: 46, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+                <Ionicons name="school" size={46} color={COLORS.jiayou} />
+              </View>
+              <Text style={titleStyle}>{tr('s4_title')}</Text>
+              <Text style={bodyStyle}>{tr('s4_body')}</Text>
+              <Button
+                title={seeding ? tr('s4_loading') : tr('s4_cta')}
+                icon="play-circle"
+                size="lg"
+                loading={seeding}
+                onPress={startFirstQuiz}
+                style={{ marginTop: 30 }}
+              />
+            </View>
+          )}
+
+          {step === 5 && (
+            <View style={{ alignItems: 'center' }}>
+              <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: '#fff3cd', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+                <Ionicons name="trophy" size={48} color="#f5b301" />
+              </View>
+              <Text style={titleStyle}>{tr('s5_title')}</Text>
+              <Text style={bodyStyle}>{tr('s5_body')}</Text>
+              <Button title={tr('s5_cta')} icon="rocket" size="lg" loading={finishing} onPress={finish} style={{ marginTop: 30 }} />
+            </View>
+          )}
+        </ScrollView>
+      </Animated.View>
+
+      {/* Confettis de célébration sur la dernière étape (au-dessus du contenu). */}
+      {step === 5 ? <Confetti /> : null}
     </SafeAreaView>
   );
 }
+
+const titleStyle = { fontSize: 26, fontWeight: '800', color: '#1a1a2e', textAlign: 'center', marginBottom: 12 };
+const bodyStyle = { fontSize: 16, color: '#4b5565', lineHeight: 24, textAlign: 'center' };
