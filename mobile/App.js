@@ -341,11 +341,12 @@ function App() {
   }
 
   async function onTutorialDone() {
-    const replay = flowFromSettings;
     await loadProfile({ route: false });
-    if (replay) { backToSettings(); return; }
-    // Fin du vrai onboarding (pas une relecture depuis les réglages) → retour à
-    // l'accueil + coachmarks directionnels (stats compte / amis duels).
+    // Fin du tuto (onboarding OU relecture depuis les réglages) → accueil Jiayou +
+    // coachmarks directionnels (stats compte / amis duels). On termine toujours sur
+    // la home (et pas sur les réglages) pour que l'expérience de fin soit complète
+    // et que les deux bulles s'affichent aussi quand on rejoue le tuto.
+    setFlowFromSettings(false);
     setFlow(null);
     setTab('add');
     setShowCoachmarks(true);
