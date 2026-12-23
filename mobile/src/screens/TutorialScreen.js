@@ -132,6 +132,14 @@ const STRINGS = {
 const FLOW_ORDER = ['profile', 'welcome', 'search', 'packs', 'quiz', 'celebrate'];
 const orank = (k) => FLOW_ORDER.indexOf(k);
 
+// L'onboarding est vu par tous → on écarte les packs non « grand public »
+// (titres/descriptions explicites) même s'ils sont populaires.
+const PACK_BLOCKLIST = /(\bsex\b|nsfw|porn|xxx|\bdrugs?\b|🌶)/i;
+function isOnboardingPack(p) {
+  if (p.owned || p.is_mine) return false;
+  return !PACK_BLOCKLIST.test(`${p.title || ''} ${p.description || ''}`);
+}
+
 export default function TutorialScreen({ onDone, onClose, collectProfile = false, refCode = null, initialName = '', onOnboarded }) {
   const { lang, t } = useT();
   const insets = useSafeAreaInsets();
@@ -206,7 +214,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   useEffect(() => {
     if (cur !== 'packs' || packs !== null) return;
     getMarketPacks({ sort: 'popular', learning: me?.learning_lang || '', native: me?.native_lang || '' })
-      .then((d) => setPacks((d.packs || []).filter((p) => !p.owned && !p.is_mine).slice(0, 4)))
+      .then((d) => setPacks((d.packs || []).filter(isOnboardingPack).slice(0, 2)))
       .catch(() => setPacks([]));
   }, [cur, packs, me]);
 
@@ -303,7 +311,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       />
 
       <Animated.View style={[{ flex: 1 }, anim]}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28 + insets.bottom, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28 + insets.bottom, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
           {cur === 'profile' && (
             <View style={{ alignItems: 'center' }}>
               <Text style={titleStyle}>{tr('profile_title')}</Text>
@@ -427,14 +435,14 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
           {cur === 'packs' && (
             <View>
               <View style={{ alignItems: 'center' }}>
-                <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
-                  <Ionicons name="people" size={40} color={COLORS.jiayou} />
+                <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}>
+                  <Ionicons name="people" size={34} color={COLORS.jiayou} />
                 </View>
                 <Text style={titleStyle}>{tr('s3_title')}</Text>
                 <Text style={bodyStyle}>{tr('s3_body')}</Text>
               </View>
 
-              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 26, marginBottom: 12, textAlign: 'center' }}>{tr('s3_packs')}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 20, marginBottom: 12, textAlign: 'center' }}>{tr('s3_packs')}</Text>
               {packs === null ? (
                 <ActivityIndicator color={COLORS.jiayou} style={{ marginVertical: 24 }} />
               ) : packs.length ? (
