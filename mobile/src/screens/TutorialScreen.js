@@ -13,7 +13,7 @@ import { PackCard } from '../components/PackMarket';
 import WordCapturePopup from '../components/WordCapturePopup';
 import Header from '../components/Header';
 import QuizPlayScreen from './QuizPlayScreen';
-import { COLORS } from '../theme';
+import { COLORS, SHADOW_CARD } from '../theme';
 import { useT } from '../i18n';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -370,11 +370,23 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
               {/* ScrollView (scroll désactivé) = contexte d'auto-hauteur pour que les
                   PackCard (flex:1) se rendent ; le fondu + overflow clippent le bas. */}
               <ScrollView scrollEnabled={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                {/* Pack de démarrage : même carte que les autres, mais SON propre
-                    bouton « capture to continue » (seul moyen d'avancer). */}
+                {/* Pack de démarrage : même design que les autres cartes, mais le
+                    bouton « capturer » est INTÉGRÉ dans la carte (seul moyen d'avancer). */}
                 <View style={{ width: '48%' }}>
-                  <PackCard pack={starterPack} onPress={captureStarterPack} />
-                  <Button title={tr('s3_starter_cta')} icon="add-circle" size="sm" fullWidth loading={capturingStarter} onPress={captureStarterPack} style={{ marginTop: -8, marginBottom: 14 }} />
+                  <View style={{ backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', marginBottom: 18, ...SHADOW_CARD }}>
+                    <View style={{ height: 72, backgroundColor: COLORS.jiayouContainer, alignItems: 'flex-start', justifyContent: 'center', paddingLeft: 14 }}>
+                      <Text style={{ fontSize: 32, fontWeight: '700', color: COLORS.jiayou }}>汉</Text>
+                      <View style={{ position: 'absolute', top: 8, right: 8, backgroundColor: '#ff6b35', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+                        <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{t('st_new')}</Text>
+                      </View>
+                    </View>
+                    <View style={{ padding: 11 }}>
+                      <Text numberOfLines={1} style={{ fontSize: 14.5, fontWeight: '800', color: '#1a1a2e' }}>{tr('s3_starter_title')}</Text>
+                      <Text numberOfLines={1} style={{ fontSize: 11.5, color: COLORS.mutedLight, marginTop: 2 }}>10 {t('st_words')} · {tr('s3_starter_free')}</Text>
+                      <Text numberOfLines={2} style={{ fontSize: 12, color: COLORS.muted, lineHeight: 16, marginTop: 7, minHeight: 32 }}>{tr('s3_starter_sub')}</Text>
+                      <Button title={tr('s3_starter_cta')} icon="add-circle" size="sm" fullWidth loading={capturingStarter} onPress={captureStarterPack} style={{ marginTop: 10 }} />
+                    </View>
+                  </View>
                 </View>
                 {(packs || []).map((p) => (
                   <View key={p.id} style={{ width: '48%' }}>
@@ -573,7 +585,6 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
                       <Text style={{ color: '#b8860b', fontWeight: '900', fontSize: 26 }}>+{quizResult.coins}</Text>
                       <Feet size={26} />
-                      <Text style={{ fontSize: 13, color: COLORS.muted, fontWeight: '600' }}>{tr('s5_earned')}</Text>
                     </View>
                   ) : null}
                 </View>

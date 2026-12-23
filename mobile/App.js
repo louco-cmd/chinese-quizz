@@ -54,6 +54,7 @@ import ReviewPromptSheet from './src/components/ReviewPromptSheet';
 import { setReviewPromptHandler } from './src/reviewPrompt';
 import { checkStoreUpdate } from './src/appUpdate';
 import CatLoader from './src/components/CatLoader';
+import Coachmarks from './src/components/Coachmarks';
 import VideoCallScreen from './src/screens/VideoCallScreen';
 
 function App() {
@@ -86,6 +87,7 @@ function App() {
   const [flow, setFlow] = useState(null); // null | 'onboarding' | 'tutorial'
   const [flowFromSettings, setFlowFromSettings] = useState(false);
   const [duelDefeat, setDuelDefeat] = useState(false); // duel perdu → header + fond rouge
+  const [showCoachmarks, setShowCoachmarks] = useState(false); // coachmarks post-onboarding (stats + duels)
 
   // Flux d'auth hors connexion + entrées par URL (web) : reset password, retour Stripe.
   const [authView, setAuthView] = useState('login'); // 'login' | 'forgot' | 'reset'
@@ -339,9 +341,14 @@ function App() {
   }
 
   async function onTutorialDone() {
+    const replay = flowFromSettings;
     await loadProfile({ route: false });
-    if (flowFromSettings) backToSettings();
-    else setFlow(null);
+    if (replay) { backToSettings(); return; }
+    // Fin du vrai onboarding (pas une relecture depuis les réglages) → retour à
+    // l'accueil + coachmarks directionnels (stats compte / amis duels).
+    setFlow(null);
+    setTab('add');
+    setShowCoachmarks(true);
   }
 
   // Le tuto prof n'appelle pas completeTutorial lui-même : on marque "vu" ici pour
@@ -373,6 +380,7 @@ function App() {
     if (Platform.OS === 'web') return undefined;
     const onBack = () => {
       // 1) Overlays d'abord.
+      if (showCoachmarks) { setShowCoachmarks(false); return true; }
       if (showIg) { dismissIg(); return true; }
       if (trophyQueue.length > 0) { setTrophyQueue([]); return true; }
       if (envelopes.length > 0) { markEnvelopesSeen().catch(() => {}); setEnvelopes([]); return true; }
@@ -396,7 +404,7 @@ function App() {
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBack);
     return () => sub.remove();
-  }, [tab, flow, flowFromSettings, authed, profile, showWelcome, envelopes, bankReturn, trophyQueue, showIg]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tab, flow, flowFromSettings, authed, profile, showWelcome, envelopes, bankReturn, trophyQueue, showIg, showCoachmarks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tap sur une notif du centre 🔔 → route vers l'écran ciblé (réutilise le même
   // routage que les push). Pour « message » : ouvre le fil ciblé si fourni.
@@ -559,6 +567,9 @@ function App() {
           // champ de recherche (surtout en web mobile) et gêne la saisie.
           <TabBar active={tab} onChange={setTab} showChar={tab === 'add' && !kbOpen} />
         )}
+        {/* Coachmarks post-onboarding : bulles directionnelles pointant l'icône
+            compte (stats) puis l'onglet Duels (amis). Home uniquement. */}
+        <Coachmarks visible={showCoachmarks && tab === 'add'} onDone={() => setShowCoachmarks(false)} />
         {/* Visio plein-écran — overlay au-dessus de tout, TabBar masquée. */}
         {videoCallLesson != null && (
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
