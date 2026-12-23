@@ -42,24 +42,29 @@ export default function Coachmarks({ visible, onDone }) {
   if (!visible) return null;
 
   const tabBarH = 60 + (insets.bottom > 0 ? insets.bottom + 6 : 12);
+  // Cibles réelles sur la home : avatar compte (Header, padding 16 + avatar 30 →
+  // centre ~31 px du bord droit) ; onglet Duels (TabBar, 5e sur 5 → centre ~width/10
+  // du bord droit). On centre l'anneau sur l'icône et la flèche sous/au-dessus.
   const steps = [
     {
       icon: 'stats-chart', title: s.stats_t, body: s.stats_b, dir: 'up',
-      spot: { top: insets.top + 2, right: 10, width: 46, height: 46 },
-      box: { position: 'absolute', top: insets.top + 56, right: 10, left: 48 },
+      spot: { top: insets.top + 9, right: 9, width: 44, height: 44 },
+      box: { position: 'absolute', top: insets.top + 58, right: 10, left: 48 },
+      arrowRight: 11,
     },
     {
       icon: 'flash', title: s.duels_t, body: s.duels_b, dir: 'down',
-      spot: { bottom: insets.bottom + 2, right: Math.max(6, width / 10 - 24), width: 52, height: 52 },
+      spot: { bottom: insets.bottom + 18, right: Math.max(6, width / 10 - 21), width: 52, height: 52 },
       box: { position: 'absolute', bottom: tabBarH + 14, right: 10, left: 48 },
+      arrowRight: 24,
     },
   ];
   const cur = steps[step];
   const last = step === steps.length - 1;
   const next = () => { if (last) onDone(); else setStep(step + 1); };
 
-  const arrow = (dir) => {
-    const base = { width: 0, height: 0, borderLeftWidth: 10, borderRightWidth: 10, borderLeftColor: 'transparent', borderRightColor: 'transparent', alignSelf: 'flex-end', marginRight: 20 };
+  const arrow = (dir, mr) => {
+    const base = { width: 0, height: 0, borderLeftWidth: 10, borderRightWidth: 10, borderLeftColor: 'transparent', borderRightColor: 'transparent', alignSelf: 'flex-end', marginRight: mr };
     return dir === 'up'
       ? <View style={{ ...base, borderBottomWidth: 11, borderBottomColor: '#fff' }} />
       : <View style={{ ...base, borderTopWidth: 11, borderTopColor: '#fff' }} />;
