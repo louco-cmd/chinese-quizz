@@ -772,7 +772,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             }}
           >
             {/* anneau blanc final (dessous) ; s'efface quand le fond se dissout vers la page */}
-            <Animated.View style={{ position: 'absolute', left: 1, top: 1, width: 156, height: 156, borderRadius: 78, borderWidth: 4, borderColor: '#fff', opacity: introAnim.interpolate({ inputRange: [0.55, 0.82], outputRange: [1, 0] }) }} />
+            <Animated.View style={{ position: 'absolute', left: 1, top: 1, width: 156, height: 156, borderRadius: 78, borderWidth: 5, borderColor: '#fff', opacity: introAnim.interpolate({ inputRange: [0.55, 0.82], outputRange: [1, 0] }) }} />
             {/* caches = demi-plans bleus de la taille du cercle → ils tournent autour de
                 LEUR PROPRE centre (= centre du cercle), donc pas de transformOrigin fragile.
                 Ensemble ils masquent l'anneau au départ, puis le révèlent en tournant. */}
@@ -784,12 +784,22 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             </Animated.View>
             {/* logo PAR-DESSUS les caches → les caractères restent visibles pendant le tracé */}
             <Image source={require('../../assets/logo-jiayou.png')} resizeMode="contain" style={{ width: 150, height: 150 }} />
-            {/* point lumineux en tête du tracé (tourne de 0 à 360° depuis le haut) */}
+            {/* tête du laser (comète) : tourne de 0 à 360° depuis le haut, suit le bord
+                du tracé — halo + courte traînée qui s'estompe + bout rond (cap) + cœur chaud */}
             <Animated.View
               pointerEvents="none"
               style={{ position: 'absolute', left: 0, top: 0, width: 158, height: 158, opacity: laser.interpolate({ inputRange: [0, 0.04, 0.96, 1], outputRange: [0, 1, 1, 0] }), transform: [{ rotate: laser.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}
             >
-              <View style={{ position: 'absolute', left: 74, top: -5, width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff', shadowColor: '#fff', shadowOpacity: 0.95, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } }} />
+              {/* halo diffus */}
+              <View style={{ position: 'absolute', left: 67, top: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.26)' }} />
+              {/* traînée (du plus loin au plus proche) le long de la coupe fraîche */}
+              <View style={{ position: 'absolute', left: 44, top: 7, width: 4, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.20)' }} />
+              <View style={{ position: 'absolute', left: 53, top: 3, width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.33)' }} />
+              <View style={{ position: 'absolute', left: 63, top: 0, width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.55)' }} />
+              {/* bout rond sur le trait (évite l'extrémité plate) */}
+              <View style={{ position: 'absolute', left: 76, top: 0, width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' }} />
+              {/* cœur chaud lumineux */}
+              <View style={{ position: 'absolute', left: 73, top: -6, width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff', shadowColor: '#fff', shadowOpacity: 0.95, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } }} />
             </Animated.View>
           </Animated.View>
           <Animated.Text style={{ position: 'absolute', top: '62%', color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: 0.3, opacity: Animated.multiply(laser.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1] }), introAnim.interpolate({ inputRange: [0, 0.25], outputRange: [1, 0] })) }}>
