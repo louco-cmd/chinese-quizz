@@ -776,26 +776,12 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             {/* caches = demi-plans bleus de la taille du cercle → ils tournent autour de
                 LEUR PROPRE centre (= centre du cercle), donc pas de transformOrigin fragile.
                 Ensemble ils masquent l'anneau au départ, puis le révèlent en tournant.
-                La tête du laser est ENFANT du cache → elle est collée pile au bord de coupe
-                (le point ne se détache plus du trait). On passe du cache droit (1re moitié)
-                au cache gauche (2e moitié) à mi-parcours. */}
+                Pas de tête lumineuse : juste le trait blanc qui remplit le contour. */}
             <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 158, height: 158, opacity: introAnim.interpolate({ inputRange: [0.3, 0.5], outputRange: [1, 0] }), transform: [{ rotate: laser.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '180deg', '180deg'] }) }] }}>
               <View style={{ position: 'absolute', left: 79, top: 0, width: 79, height: 158, backgroundColor: '#0b6ffd' }} />
-              {/* tête, au point haut du bord (79,0) → suit le tracé pendant la 1re moitié */}
-              <Animated.View pointerEvents="none" style={{ opacity: laser.interpolate({ inputRange: [0, 0.02, 0.48, 0.5], outputRange: [0, 1, 1, 0] }) }}>
-                <View style={{ position: 'absolute', left: 67, top: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.26)' }} />
-                <View style={{ position: 'absolute', left: 76, top: 0, width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' }} />
-                <View style={{ position: 'absolute', left: 73, top: -6, width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff', shadowColor: '#fff', shadowOpacity: 0.95, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } }} />
-              </Animated.View>
             </Animated.View>
             <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 158, height: 158, opacity: introAnim.interpolate({ inputRange: [0.3, 0.5], outputRange: [1, 0] }), transform: [{ rotate: laser.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '0deg', '180deg'] }) }] }}>
               <View style={{ position: 'absolute', left: 0, top: 0, width: 79, height: 158, backgroundColor: '#0b6ffd' }} />
-              {/* tête, au point bas du bord (79,158) → suit le tracé pendant la 2e moitié */}
-              <Animated.View pointerEvents="none" style={{ opacity: laser.interpolate({ inputRange: [0.5, 0.52, 0.98, 1], outputRange: [0, 1, 1, 0] }) }}>
-                <View style={{ position: 'absolute', left: 67, top: 146, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.26)' }} />
-                <View style={{ position: 'absolute', left: 76, top: 152, width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' }} />
-                <View style={{ position: 'absolute', left: 73, top: 152, width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff', shadowColor: '#fff', shadowOpacity: 0.95, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } }} />
-              </Animated.View>
             </Animated.View>
             {/* logo PAR-DESSUS les caches → les caractères restent visibles pendant le tracé */}
             <Image source={require('../../assets/logo-jiayou.png')} resizeMode="contain" style={{ width: 150, height: 150 }} />
