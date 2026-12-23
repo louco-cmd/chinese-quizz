@@ -244,6 +244,11 @@ export default function QuizPlayScreen({ config, onExit, onComplete, hideTopBar 
     // n'embarque pas expo-store-review ; no-op silencieux sinon). Ne compte que si
     // le quiz est réussi ; l'ouverture réelle reste gated (cumul + cooldown + OS).
     try { registerPositiveMoment({ scoreRatio: ws.length ? correctCountRef.current / ws.length : 0 }); } catch { /* noop */ }
+    // Onboarding : notifie la fin APRÈS le calcul des coins (sinon prime = 0).
+    if (onComplete && !completedRef.current) {
+      completedRef.current = true;
+      onComplete({ coins: earned, correct: correctCountRef.current, total: ws.length });
+    }
   }
 
   // On garde une ref du score courant pour finish() (évite les closures périmées)
@@ -251,14 +256,10 @@ export default function QuizPlayScreen({ config, onExit, onComplete, hideTopBar 
   useEffect(() => { correctCountRef.current = correctCount; }, [correctCount]);
 
   // Mode enchaîné (onboarding) : à la fin du quiz, on NE montre PAS l'écran de
-  // résultats natif ; on notifie le parent qui enchaîne sa propre page de fin.
+  // résultats natif ; on notifie le parent (après calcul des coins) qui enchaîne
+  // sa propre page de fin. L'appel se fait dans finish(), pas sur `ended`, car les
+  // coins sont calculés de façon asynchrone APRÈS setEnded(true).
   const completedRef = useRef(false);
-  useEffect(() => {
-    if (ended && onComplete && !completedRef.current) {
-      completedRef.current = true;
-      onComplete({ coins, correct: correctCount, total: words.length });
-    }
-  }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function checkAnswer(w) {
     const senses = answerSenses(w, answerKind);

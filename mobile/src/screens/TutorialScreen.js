@@ -57,8 +57,8 @@ const STRINGS = {
     s4_body: 'We added 10 basic words to your collection. Time to learn! Quiz yourself to memorize them and earn coins.',
     s4_cta: 'Start my first quiz',
     s4_loading: 'Preparing your words…',
-    s5_title: 'You got your first pay! 🎉',
-    s5_body: 'Amazing! Keep capturing words, quizzing yourself, and challenging your friends in duels to learn Chinese and earn more coins.',
+    s5_title: 'You\u2019re all set! 🎉',
+    s5_body: 'You captured your first words, passed your first quiz and earned your first coins. Jiayou is ready — keep learning and watch your coins grow.',
     s5_cta: 'Enter Jiayou',
     s5_score_label: 'correct answers',
     s5_earned: 'earned',
@@ -97,8 +97,8 @@ const STRINGS = {
     s4_body: 'On a ajouté 10 mots de base à ta collection. Place à l’apprentissage ! Fais un quiz pour les mémoriser et gagner des pièces.',
     s4_cta: 'Lancer mon premier quiz',
     s4_loading: 'Préparation de tes mots…',
-    s5_title: 'Tu as reçu ta première paie ! 🎉',
-    s5_body: 'Génial ! Continue de capturer des mots, de faire des quiz et de défier tes amis en duel pour apprendre le chinois et gagner plus de pièces.',
+    s5_title: 'Tu es prêt ! 🎉',
+    s5_body: 'Tu as capturé tes premiers mots, réussi ton premier quiz et gagné tes premières pièces. Jiayou est prêt — continue d\u2019apprendre et regarde tes pièces grimper.',
     s5_cta: 'Entrer sur Jiayou',
     s5_score_label: 'bonnes réponses',
     s5_earned: 'gagnés',
@@ -137,8 +137,8 @@ const STRINGS = {
     s4_body: '我们为你的词库添加了 10 个基础词。开始学习吧！做个小测验来记住它们并赚取金币。',
     s4_cta: '开始我的第一个测验',
     s4_loading: '正在准备你的词…',
-    s5_title: '你拿到第一笔报酬啦！🎉',
-    s5_body: '太棒了！继续收集词语、做测验、在对战中挑战好友，学中文、赚更多金币。',
+    s5_title: '一切就绪！🎉',
+    s5_body: '你收集了第一批词、通过了第一个测验、赚到了第一笔金币。Jiayou 已准备好——继续学习，看着金币越攒越多。',
     s5_cta: '进入 Jiayou',
     s5_score_label: '答对',
     s5_earned: '已赚取',
@@ -507,19 +507,52 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
           {cur === 'quiz' && (
             <View style={{ alignItems: 'center' }}>
-              <View style={{ width: 92, height: 92, borderRadius: 46, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
-                <Ionicons name="school" size={46} color={COLORS.jiayou} />
-              </View>
               <Text style={titleStyle}>{tr('s4_title')}</Text>
               <Text style={bodyStyle}>{tr('s4_body')}</Text>
-              <Button
-                title={seeding ? tr('s4_loading') : tr('s4_cta')}
-                icon="play-circle"
-                size="lg"
-                loading={seeding}
-                onPress={startFirstQuiz}
-                style={{ marginTop: 30, alignSelf: 'center' }}
-              />
+
+              {/* Réglages de quiz pré-remplis et verrouillés (look de la popup réelle). */}
+              <View style={{ width: '100%', maxWidth: 440, marginTop: 22, backgroundColor: '#fff', borderRadius: 20, padding: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.08, shadowRadius: 24, elevation: 4 }}>
+                <Text style={{ fontSize: 20, fontWeight: '700', color: '#1a1a2e', marginBottom: 6 }}>{t('qz_settings')}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 16 }}>
+                  <Ionicons name="barbell" size={14} color={COLORS.jiayou} />
+                  <Text style={{ fontSize: 13.5, color: COLORS.muted }} numberOfLines={1}>
+                    {t('qz_training_on')} <Text style={{ fontWeight: '700', color: '#1a1a2e' }}>{tr('s3_starter_title')}</Text>
+                  </Text>
+                </View>
+
+                {/* Mode : tuiles verrouillées (le mode par défaut est pré-sélectionné). */}
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#555', letterSpacing: 0.5, marginBottom: 10 }}>{t('qz_mode')}</Text>
+                <View pointerEvents="none" style={{ flexDirection: 'row', gap: 10, marginBottom: 20 }}>
+                  {(learningZh
+                    ? [{ v: 'pinyin', title: t('qz_pinyin'), icon: 'text' }, { v: 'character', title: t('qz_characters'), icon: 'language' }, { v: 'reading', title: t('qz_reading'), icon: 'book' }]
+                    : [{ v: 'word', title: t('qz_mode_write'), icon: 'create' }, { v: 'reading', title: t('qz_reading'), icon: 'book' }]
+                  ).map((m) => {
+                    const active = m.v === (learningZh ? 'pinyin' : 'word');
+                    return (
+                      <View key={m.v} style={{ flex: 1, borderRadius: 999, borderWidth: 2, paddingVertical: 12, paddingHorizontal: 4, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 5, borderColor: active ? COLORS.jiayou : '#e0e0e0', backgroundColor: active ? '#e8f0ff' : '#fff', opacity: active ? 1 : 0.45 }}>
+                        <Ionicons name={m.icon} size={15} color={active ? COLORS.jiayou : '#888'} />
+                        <Text numberOfLines={1} style={{ fontWeight: '700', fontSize: 13.5, color: active ? COLORS.jiayou : '#1a1a2e' }}>{m.title}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+
+                {/* Nombre de mots : figé à 10. */}
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#555', letterSpacing: 0.5, marginBottom: 10 }}>{t('qz_num_words')}</Text>
+                <View style={{ alignItems: 'center', backgroundColor: '#f6f8fc', borderRadius: 14, paddingVertical: 14, marginBottom: 20 }}>
+                  <Text style={{ fontSize: 28, fontWeight: '900', color: COLORS.jiayou }}>10</Text>
+                  <Text style={{ fontSize: 12, color: COLORS.muted, fontWeight: '600' }}>{tr('words')}</Text>
+                </View>
+
+                <Button
+                  title={seeding ? tr('s4_loading') : t('qz_start_quiz_btn')}
+                  icon="rocket"
+                  size="lg"
+                  fullWidth
+                  loading={seeding}
+                  onPress={startFirstQuiz}
+                />
+              </View>
             </View>
           )}
 
