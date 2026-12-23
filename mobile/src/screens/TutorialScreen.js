@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { completeTutorial, getMe, searchWords, getMarketPacks, addStarterWords } from '../api';
+import { completeTutorial, completeOnboarding, getMe, searchWords, getMarketPacks, addStarterWords } from '../api';
 import { Button } from '../ui';
 import Feet from '../components/Feet';
 import { Confetti } from '../components/quizJuice';
@@ -13,17 +13,23 @@ import { COLORS } from '../theme';
 import { useT } from '../i18n';
 
 // ════════════════════════════════════════════════════════════════════════════
-//  TUTORIEL ÉLÈVE — histoire interactive (remplace l'ancien carrousel d'images).
-//  5 étapes où l'utilisateur AGIT pour de vrai : il découvre son solde, capture
-//  son 1er mot (你好, -3 ₵), voit des packs de la communauté, reçoit 10 mots de
-//  base et joue son 1er quiz (vrai moteur), puis arrive sur l'app.
-//  Copie trilingue locale (EN/FR/ZH) → pas de clés i18n à multiplier.
+//  ONBOARDING + TUTORIEL ÉLÈVE FUSIONNÉS — une seule histoire interactive.
+//  Étapes (clé) : profile (nom, optionnelle) → welcome (solde) → search (capture
+//  你好, -3 ₵) → packs (communauté) → quiz (vrai moteur sur 10 mots) → celebrate.
+//  Quand `collectProfile`, l'étape 1 saisit le nom et appelle completeOnboarding.
+//  Copie trilingue locale (EN/FR/ZH).
 // ════════════════════════════════════════════════════════════════════════════
 
 const STRINGS = {
   en: {
+    profile_title: 'Welcome to Jiayou! 👋',
+    profile_body: 'Let’s get you set up. What should we call you?',
+    profile_name_label: 'Your name',
+    profile_name_ph: 'Your name…',
+    profile_cta: 'Let’s start',
+    profile_name_required: 'Please enter your name.',
     s1_title: 'Hello {name} 👋',
-    s1_body: 'Welcome to Jiayou! So happy to see you here. Ready to start learning Chinese? Here are some chicken feet coins to start playing.',
+    s1_body: 'So happy to see you here. Ready to start learning Chinese? Here are some chicken feet coins to start playing.',
     s1_balance: 'your balance',
     s1_cta: 'Capture them',
     s2_title: 'Build your word collection',
@@ -48,8 +54,14 @@ const STRINGS = {
     friend: 'friend',
   },
   fr: {
+    profile_title: 'Bienvenue sur Jiayou ! 👋',
+    profile_body: 'Faisons connaissance. Comment doit-on t’appeler ?',
+    profile_name_label: 'Ton nom',
+    profile_name_ph: 'Ton nom…',
+    profile_cta: 'C’est parti',
+    profile_name_required: 'Entre ton nom.',
     s1_title: 'Bonjour {name} 👋',
-    s1_body: 'Bienvenue sur Jiayou ! Ravi de te voir ici. Prêt·e à apprendre le chinois ? Voici quelques pieds de poule pour commencer à jouer.',
+    s1_body: 'Ravi de te voir ici. Prêt·e à apprendre le chinois ? Voici quelques pieds de poule pour commencer à jouer.',
     s1_balance: 'ton solde',
     s1_cta: 'Les récupérer',
     s2_title: 'Construis ta collection de mots',
@@ -74,8 +86,14 @@ const STRINGS = {
     friend: 'toi',
   },
   zh: {
+    profile_title: '欢迎来到 Jiayou！👋',
+    profile_body: '先来认识一下。我们该怎么称呼你？',
+    profile_name_label: '你的名字',
+    profile_name_ph: '你的名字…',
+    profile_cta: '开始吧',
+    profile_name_required: '请输入你的名字。',
     s1_title: '你好 {name} 👋',
-    s1_body: '欢迎来到 Jiayou！很高兴见到你。准备好开始学中文了吗？这里有一些鸡爪币，让你开始畅玩。',
+    s1_body: '很高兴见到你。准备好开始学中文了吗？这里有一些鸡爪币，让你开始畅玩。',
     s1_balance: '你的余额',
     s1_cta: '收下它们',
     s2_title: '建立你的词库',
@@ -101,9 +119,11 @@ const STRINGS = {
   },
 };
 
-const TOTAL = 5;
+// Ordre canonique (pour la révélation de la barre, indépendant de collectProfile).
+const FLOW_ORDER = ['profile', 'welcome', 'search', 'packs', 'quiz', 'celebrate'];
+const orank = (k) => FLOW_ORDER.indexOf(k);
 
-export default function TutorialScreen({ onDone, onClose }) {
+export default function TutorialScreen({ onDone, onClose, collectProfile = false, refCode = null, initialName = '', onOnboarded }) {
   const { lang, t } = useT();
   const insets = useSafeAreaInsets();
   const S = STRINGS[lang] || STRINGS.en;
@@ -113,22 +133,36 @@ export default function TutorialScreen({ onDone, onClose }) {
     return s;
   };
 
-  const [step, setStep] = useState(1);
-  const [me, setMe] = useState(null);         // { name, balance, learning_lang, native_lang }
+  // collectProfile figé au montage (évite tout changement d'étapes en cours de route).
+  const [withProfile] = useState(collectProfile);
+  const STEP_KEYS = withProfile
+    ? ['profile', 'welcome', 'search', 'packs', 'quiz', 'celebrate']
+    : ['welcome', 'search', 'packs', 'quiz', 'celebrate'];
+
+  const [stepIdx, setStepIdx] = useState(0);
+  const cur = STEP_KEYS[stepIdx];
+  const goNext = () => setStepIdx((i) => Math.min(STEP_KEYS.length - 1, i + 1));
+
+  const [me, setMe] = useState(null);
   const [balance, setBalance] = useState(null);
   const [finishing, setFinishing] = useState(false);
 
-  // Étape 2 (capture).
+  // Étape profile (nom).
+  const [name, setName] = useState(initialName || '');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileErr, setProfileErr] = useState('');
+
+  // Étape search (capture).
   const [query, setQuery] = useState('nihao');
   const [searching, setSearching] = useState(false);
-  const [result, setResult] = useState(null);  // premier résultat de recherche
+  const [result, setResult] = useState(null);
   const [searched, setSearched] = useState(false);
-  const [showCapture, setShowCapture] = useState(false); // popup de capture ouverte
+  const [showCapture, setShowCapture] = useState(false);
 
-  // Étape 3 (packs).
+  // Étape packs.
   const [packs, setPacks] = useState(null);
 
-  // Étape 4 (quiz).
+  // Étape quiz.
   const [seeding, setSeeding] = useState(false);
   const [quizCfg, setQuizCfg] = useState(null);
 
@@ -141,24 +175,50 @@ export default function TutorialScreen({ onDone, onClose }) {
       Animated.timing(fade, { toValue: 1, duration: 320, useNativeDriver: true }),
       Animated.spring(slide, { toValue: 0, friction: 8, tension: 60, useNativeDriver: true }),
     ]).start();
-  }, [step]);
+  }, [stepIdx]);
 
   useEffect(() => {
     let alive = true;
-    getMe().then((m) => { if (alive) { setMe(m); setBalance(m?.balance ?? null); } }).catch(() => {});
+    getMe().then((m) => {
+      if (!alive) return;
+      setMe(m); setBalance(m?.balance ?? null);
+      setName((n) => n || (m?.name || ''));
+    }).catch(() => {});
     return () => { alive = false; };
   }, []);
 
-  // Charge quelques packs bon marché de la communauté à l'arrivée sur l'étape 3.
+  // Charge quelques packs bon marché de la communauté à l'arrivée sur l'étape packs.
   useEffect(() => {
-    if (step !== 3 || packs !== null) return;
+    if (cur !== 'packs' || packs !== null) return;
     getMarketPacks({ sort: 'price_asc', learning: me?.learning_lang || '', native: me?.native_lang || '' })
       .then((d) => setPacks((d.packs || []).filter((p) => !p.owned && !p.is_mine).slice(0, 3)))
       .catch(() => setPacks([]));
-  }, [step, packs, me]);
+  }, [cur, packs, me]);
 
-  const name = (me?.name || '').trim() || tr('friend');
+  const displayName = (name || me?.name || '').trim() || tr('friend');
   const learningZh = (me?.learning_lang || 'zh') === 'zh';
+
+  async function submitProfile() {
+    const n = name.trim();
+    if (!n) { setProfileErr(tr('profile_name_required')); return; }
+    setSavingProfile(true); setProfileErr('');
+    try {
+      await completeOnboarding({
+        role: 'student',
+        name: n,
+        tagline: '',
+        country: null,
+        learning_lang: me?.learning_lang || 'zh',
+        native_lang: me?.native_lang || 'en',
+        interface_lang: lang,
+        ref: refCode || undefined,
+      });
+      onOnboarded?.();
+      goNext();
+    } catch (e) {
+      setProfileErr(e?.message || 'Error');
+    } finally { setSavingProfile(false); }
+  }
 
   async function finish() {
     setFinishing(true);
@@ -172,16 +232,17 @@ export default function TutorialScreen({ onDone, onClose }) {
     setSearching(true); setSearched(true); setResult(null);
     try {
       const d = await searchWords(q);
-      setResult((d.results || [])[0] || null);
+      const first = (d.results || [])[0] || null;
+      setResult(first);
+      if (first) setShowCapture(true); // ouvre directement la popup de capture
     } catch { setResult(null); } finally { setSearching(false); }
   }
 
-  // La capture réelle est faite par WordCapturePopup (comme ailleurs dans l'app).
-  // Ici on ne fait que rafraîchir le solde et avancer à l'étape 3.
+  // Capture réelle faite par WordCapturePopup → on rafraîchit le solde et on avance.
   function onWordCaptured() {
     getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {});
     setShowCapture(false);
-    setStep(3);
+    goNext();
   }
 
   async function startFirstQuiz() {
@@ -190,31 +251,23 @@ export default function TutorialScreen({ onDone, onClose }) {
     try {
       const d = await addStarterWords();
       const ids = d?.ids || [];
-      if (ids.length) {
-        setQuizCfg({ type: learningZh ? 'pinyin' : 'word', count: ids.length, ids, title: 'Jiayou' });
-      } else {
-        setStep(5); // rien à seed (cas limite) → on passe à la fin
-      }
-    } catch {
-      setStep(5);
-    } finally { setSeeding(false); }
+      if (ids.length) setQuizCfg({ type: learningZh ? 'pinyin' : 'word', count: ids.length, ids, title: 'Jiayou' });
+      else goNext();
+    } catch { goNext(); } finally { setSeeding(false); }
   }
 
-  // ── Quiz plein écran : vrai moteur, retour → étape finale ──
-  // QuizPlayScreen n'a pas de SafeAreaView (normalement rendu sous le Header de
-  // l'app) → ici on l'enveloppe pour que sa TopBar ne passe pas sous l'encoche.
+  // ── Quiz plein écran : vrai moteur. QuizPlayScreen n'a pas de SafeAreaView
+  // (normalement rendu sous le Header) → on l'enveloppe ici. Retour → étape suivante.
   if (quizCfg) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#f8f9fa' }} edges={['top']}>
-        <QuizPlayScreen
-          config={quizCfg}
-          onExit={() => { setQuizCfg(null); setStep(5); }}
-        />
+        <QuizPlayScreen config={quizCfg} onExit={() => { setQuizCfg(null); goNext(); }} />
       </SafeAreaView>
     );
   }
 
   const anim = { opacity: fade, transform: [{ translateY: slide }] };
+  const barVisible = orank(cur) >= orank('search');
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }}>
@@ -228,16 +281,38 @@ export default function TutorialScreen({ onDone, onClose }) {
         ) : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', paddingBottom: 8 }}>
-        {Array.from({ length: TOTAL }).map((_, i) => (
-          <View key={i} style={{ height: 6, borderRadius: 20, width: i + 1 === step ? 22 : 6, backgroundColor: i + 1 <= step ? COLORS.jiayou : '#dbe2f0' }} />
+        {STEP_KEYS.map((_, i) => (
+          <View key={i} style={{ height: 6, borderRadius: 20, width: i === stepIdx ? 22 : 6, backgroundColor: i <= stepIdx ? COLORS.jiayou : '#dbe2f0' }} />
         ))}
       </View>
 
       <Animated.View style={[{ flex: 1 }, anim]}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 26, paddingBottom: step >= 2 ? 110 : 28, justifyContent: 'center' }}>
-          {step === 1 && (
+        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
+          {cur === 'profile' && (
             <View style={{ alignItems: 'center' }}>
-              <Text style={titleStyle}>{tr('s1_title', { name })}</Text>
+              <Text style={titleStyle}>{tr('profile_title')}</Text>
+              <Text style={bodyStyle}>{tr('profile_body')}</Text>
+              <View style={{ width: '100%', maxWidth: 420, marginTop: 28 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{tr('profile_name_label')}</Text>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  onSubmitEditing={submitProfile}
+                  maxLength={50}
+                  placeholder={tr('profile_name_ph')}
+                  placeholderTextColor={COLORS.mutedLight}
+                  returnKeyType="done"
+                  style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 17, color: '#1a1a2e' }}
+                />
+                {profileErr ? <Text style={{ color: COLORS.danger, fontSize: 13, fontWeight: '600', marginTop: 8 }}>{profileErr}</Text> : null}
+              </View>
+              <Button title={tr('profile_cta')} icon="arrow-forward" size="lg" loading={savingProfile} onPress={submitProfile} style={{ marginTop: 28, alignSelf: 'center' }} />
+            </View>
+          )}
+
+          {cur === 'welcome' && (
+            <View style={{ alignItems: 'center' }}>
+              <Text style={titleStyle}>{tr('s1_title', { name: displayName })}</Text>
               <Text style={bodyStyle}>{tr('s1_body')}</Text>
               <View style={{ marginTop: 26, alignItems: 'center', backgroundColor: '#fff8e8', borderRadius: 24, paddingVertical: 22, paddingHorizontal: 40, borderWidth: 1, borderColor: '#f3e2b8' }}>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#b8860b', textTransform: 'uppercase', letterSpacing: 1 }}>{tr('s1_balance')}</Text>
@@ -246,17 +321,16 @@ export default function TutorialScreen({ onDone, onClose }) {
                   <Feet size={40} />
                 </View>
               </View>
-              <Button title={tr('s1_cta')} icon="sparkles" size="lg" onPress={() => setStep(2)} style={{ marginTop: 30, alignSelf: 'center' }} />
+              <Button title={tr('s1_cta')} icon="sparkles" size="lg" onPress={goNext} style={{ marginTop: 30, alignSelf: 'center' }} />
             </View>
           )}
 
-          {step === 2 && (
+          {cur === 'search' && (
             <View>
               <Text style={titleStyle}>{tr('s2_title')}</Text>
               <Text style={bodyStyle}>{tr('s2_body')}</Text>
 
               <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 24, marginBottom: 10, textAlign: 'center' }}>{tr('s2_hint')}</Text>
-              {/* Barre de recherche : pill blanc centré + bouton Search en Primary. */}
               <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'center', width: '100%', maxWidth: 440 }}>
                 <TextInput
                   value={query}
@@ -276,7 +350,6 @@ export default function TutorialScreen({ onDone, onClose }) {
                 <Button icon="search" title={tr('s2_search')} onPress={doSearch} loading={searching} size="lg" style={{ marginLeft: 10 }} />
               </View>
 
-              {/* Résultat de recherche → la capture se fait dans la popup (comme l'app). */}
               <View style={{ marginTop: 20, minHeight: 150 }}>
                 {searching ? (
                   <View style={{ alignItems: 'center', paddingVertical: 24 }}>
@@ -291,12 +364,7 @@ export default function TutorialScreen({ onDone, onClose }) {
                     <Text style={{ fontSize: 44, fontWeight: '800', color: COLORS.jiayou }}>{result.chinese}</Text>
                     {result.pinyin ? <Text style={{ color: '#6c757d', fontSize: 16, marginTop: 6 }}>{result.pinyin}</Text> : null}
                     {result.english ? <Text style={{ color: '#1a1a2e', fontWeight: '700', fontSize: 16, marginTop: 6, textAlign: 'center' }}>{result.english}</Text> : null}
-                    <Button
-                      onPress={() => setShowCapture(true)}
-                      icon="add-circle"
-                      size="lg"
-                      style={{ marginTop: 18, alignSelf: 'center' }}
-                    >
+                    <Button onPress={() => setShowCapture(true)} icon="add-circle" size="lg" style={{ marginTop: 18, alignSelf: 'center' }}>
                       <>{tr('s2_capture')} (3 <Feet size={14} color="#fff" />)</>
                     </Button>
                   </Pressable>
@@ -315,7 +383,7 @@ export default function TutorialScreen({ onDone, onClose }) {
             </View>
           )}
 
-          {step === 3 && (
+          {cur === 'packs' && (
             <View>
               <Text style={titleStyle}>{tr('s3_title')}</Text>
               <Text style={bodyStyle}>{tr('s3_body')}</Text>
@@ -333,11 +401,11 @@ export default function TutorialScreen({ onDone, onClose }) {
                 </View>
               ) : null}
 
-              <Button title={tr('s3_cta')} icon="arrow-forward" size="lg" onPress={() => setStep(4)} style={{ marginTop: 20, alignSelf: 'center' }} />
+              <Button title={tr('s3_cta')} icon="arrow-forward" size="lg" onPress={goNext} style={{ marginTop: 20, alignSelf: 'center' }} />
             </View>
           )}
 
-          {step === 4 && (
+          {cur === 'quiz' && (
             <View style={{ alignItems: 'center' }}>
               <View style={{ width: 92, height: 92, borderRadius: 46, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
                 <Ionicons name="school" size={46} color={COLORS.jiayou} />
@@ -355,7 +423,7 @@ export default function TutorialScreen({ onDone, onClose }) {
             </View>
           )}
 
-          {step === 5 && (
+          {cur === 'celebrate' && (
             <View style={{ alignItems: 'center' }}>
               <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: '#fff3cd', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
                 <Ionicons name="trophy" size={48} color="#f5b301" />
@@ -369,25 +437,25 @@ export default function TutorialScreen({ onDone, onClose }) {
       </Animated.View>
 
       {/* Barre d'onglets qui se dévoile étape par étape (aperçu de l'app). */}
-      {step >= 2 ? <PreviewTabBar step={step} insets={insets} t={t} /> : null}
+      {barVisible ? <PreviewTabBar cur={cur} insets={insets} t={t} /> : null}
 
       {/* Confettis de célébration sur la dernière étape (au-dessus du contenu). */}
-      {step === 5 ? <Confetti /> : null}
+      {cur === 'celebrate' ? <Confetti /> : null}
     </SafeAreaView>
   );
 }
 
 // ── Aperçu de la barre d'onglets, révélée progressivement ────────────────────
 // Miroir de src/components/TabBar.js (ordre + icônes). Chaque onglet apparaît à
-// son étape (revealAt) ; l'onglet introduit à l'étape courante est mis en avant.
+// son étape (revealKey) ; l'onglet introduit à l'étape courante est mis en avant.
 const PREVIEW_TABS = [
-  { key: 'store', tkey: 'nav_store', lib: Ionicons, icon: 'storefront', revealAt: 3 },
-  { key: 'collection', tkey: 'nav_collection', lib: MaterialCommunityIcons, icon: 'notebook', revealAt: 5 },
-  { key: 'add', char: '加', label: 'Jiayou', revealAt: 2 },
-  { key: 'quiz', tkey: 'nav_quiz', lib: MaterialCommunityIcons, icon: 'pencil-box', revealAt: 4 },
-  { key: 'duels', tkey: 'nav_duels', lib: Ionicons, icon: 'game-controller', revealAt: 5 },
+  { key: 'store', tkey: 'nav_store', lib: Ionicons, icon: 'storefront', revealKey: 'packs' },
+  { key: 'collection', tkey: 'nav_collection', lib: MaterialCommunityIcons, icon: 'notebook', revealKey: 'celebrate' },
+  { key: 'add', char: '加', label: 'Jiayou', revealKey: 'search' },
+  { key: 'quiz', tkey: 'nav_quiz', lib: MaterialCommunityIcons, icon: 'pencil-box', revealKey: 'quiz' },
+  { key: 'duels', tkey: 'nav_duels', lib: Ionicons, icon: 'game-controller', revealKey: 'celebrate' },
 ];
-const ACTIVE_BY_STEP = { 2: 'add', 3: 'store', 4: 'quiz', 5: 'duels' };
+const ACTIVE_BY_CUR = { search: 'add', packs: 'store', quiz: 'quiz', celebrate: 'duels' };
 
 function RevealTab({ revealed, children }) {
   const v = useRef(new Animated.Value(revealed ? 1 : 0)).current;
@@ -401,14 +469,14 @@ function RevealTab({ revealed, children }) {
   );
 }
 
-function PreviewTabBar({ step, insets, t }) {
-  const activeKey = ACTIVE_BY_STEP[step] || null;
+function PreviewTabBar({ cur, insets, t }) {
+  const activeKey = ACTIVE_BY_CUR[cur] || null;
   const bottomPad = insets.bottom > 0 ? insets.bottom + 6 : 12;
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#ececf0', paddingTop: 8, paddingBottom: bottomPad }}>
       <View style={{ flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 560, paddingHorizontal: 6 }}>
         {PREVIEW_TABS.map((tab) => {
-          const revealed = step >= tab.revealAt;
+          const revealed = orank(cur) >= orank(tab.revealKey);
           const active = activeKey === tab.key;
           const color = active ? COLORS.jiayou : COLORS.muted;
           const Icon = tab.lib;

@@ -134,7 +134,9 @@ function App() {
       // Enregistre le token de push natif (no-op sur web / build sans le module).
       registerForPush().then((tok) => { if (tok) savePushToken(tok).catch(() => {}); }).catch(() => {});
       if (route) {
-        if (!me.onboarding_done) setFlow('onboarding');
+        // Élève : onboarding + tutoriel FUSIONNÉS → le tutoriel collecte le nom
+        // (completeOnboarding) à sa 1re étape. Le prof garde l'onboarding dédié.
+        if (!me.onboarding_done) setFlow(me.role === 'teacher' ? 'onboarding' : 'tutorial');
         else if (!me.has_seen_tutorial) setFlow(me.role === 'teacher' ? 'teacher-tutorial' : 'tutorial');
         else setFlow(null);
         // Red envelopes reçues à révéler (utilisateur déjà onboardé).
@@ -479,10 +481,18 @@ function App() {
       );
     }
     if (flow === 'tutorial') {
+      // collectProfile : nouvel élève pas encore onboardé → le tutoriel saisit le
+      // nom et appelle completeOnboarding à sa 1re étape (flux fusionné). Rejoué
+      // depuis les réglages ou déjà onboardé → on démarre directement l'histoire.
+      const needsProfile = !profile?.onboarding_done && !flowFromSettings;
       return (
         <TutorialScreen
           onDone={onTutorialDone}
           onClose={flowFromSettings ? backToSettings : undefined}
+          collectProfile={needsProfile}
+          refCode={refCode}
+          initialName={profile?.name || ''}
+          onOnboarded={() => { clearPendingRef(); setRefCode(null); }}
         />
       );
     }
