@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList, Easing, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList, Easing, useWindowDimensions, Keyboard, Platform } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -184,6 +184,25 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   const insets = useSafeAreaInsets();
   const { width: screenW, height: screenH } = useWindowDimensions();
   const scrollRef = useRef(null);
+  // Hauteur du clavier (JS, cross-platform) : sur Android la fenêtre ne se redimensionne
+  // pas forcément → on ajoute cette hauteur en marge basse pour pouvoir scroller le champ
+  // au-dessus du clavier (sinon « Your tagline » reste caché).
+  const [kbHeight, setKbHeight] = useState(0);
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const s = Keyboard.addListener(showEvt, (e) => setKbHeight(e?.endCoordinates?.height || 0));
+    const h = Keyboard.addListener(hideEvt, () => setKbHeight(0));
+    return () => { s.remove(); h.remove(); };
+  }, []);
+  // Quand le clavier s'ouvre sur l'étape profil, on remonte la fin du formulaire
+  // (le champ « tagline » est le dernier) au-dessus du clavier.
+  useEffect(() => {
+    if (kbHeight > 0 && cur === 'profile') {
+      const id = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
+      return () => clearTimeout(id);
+    }
+  }, [kbHeight, cur]);
   const S = STRINGS[lang] || STRINGS.en;
   const tr = (k, vars) => {
     let s = S[k] || STRINGS.en[k] || k;
@@ -509,9 +528,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         ) : (
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28 + insets.bottom, justifyContent: 'center' }}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: (barVisible ? 110 : 28 + insets.bottom) + (cur === 'profile' && kbHeight > 0 ? kbHeight + 24 : 0), justifyContent: cur === 'profile' && kbHeight > 0 ? 'flex-start' : 'center' }}
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
         >
           {cur === 'profile' && (
             <View style={{ alignItems: 'center' }}>
