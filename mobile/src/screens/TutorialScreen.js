@@ -226,6 +226,19 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     anim.start(({ finished }) => { if (finished) setIntroPlaying(false); });
     return () => anim.stop();
   }, []);
+  // Position réelle du logo de la page (mesurée dans la fenêtre) → cible exacte où le
+  // logo d'intro doit atterrir, pour qu'il se pose pile dessus (sinon il se base sur une
+  // estimation fausse car le logo est sous le Header).
+  const formLogoRef = useRef(null);
+  const [logoBox, setLogoBox] = useState(null);
+  const measureFormLogo = () => {
+    requestAnimationFrame(() => {
+      formLogoRef.current?.measureInWindow?.((x, y, w, h) => { if (w && h) setLogoBox({ x, y, w, h }); });
+    });
+  };
+  const introTX = logoBox ? (logoBox.x + logoBox.w / 2) - screenW / 2 : 0;
+  const introTY = logoBox ? (logoBox.y + logoBox.h / 2) - screenH / 2 : -screenH * 0.26;
+  const introS = logoBox ? logoBox.w / 150 : 0.48;
   const S = STRINGS[lang] || STRINGS.en;
   const tr = (k, vars) => {
     let s = S[k] || STRINGS.en[k] || k;
@@ -557,7 +570,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
           {cur === 'profile' && (
             <Animated.View style={{ alignItems: 'center', opacity: introAnim.interpolate({ inputRange: [0.5, 1], outputRange: [0, 1] }) }}>
               {/* Logo à la place des titres (reçoit le logo du splash qui rétrécit). */}
-              <Image source={require('../../assets/logo-jiayou.png')} style={{ width: 72, height: 72, marginTop: 4, marginBottom: 6 }} resizeMode="contain" />
+              <Image ref={formLogoRef} onLayout={measureFormLogo} source={require('../../assets/logo-jiayou.png')} style={{ width: 72, height: 72, marginTop: 4, marginBottom: 6 }} resizeMode="contain" />
               <View style={{ width: '100%', maxWidth: 420, marginTop: 10 }}>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{tr('profile_name_label')}</Text>
                 <TextInput
@@ -747,33 +760,34 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
               se dissout seulement en toute fin (après que le logo a rejoint sa place) */}
           <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#0b6ffd', opacity: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1, 0] }) }} />
           {/* bloc logo + liseret : se déplace et rétrécit vers le haut sur le fond bleu,
-              puis reste pile sur le logo de la page (même taille, même position) */}
+              puis se pose pile sur le logo de la page (position/taille mesurées) */}
           <Animated.View
             style={{
               width: 158, height: 158, alignItems: 'center', justifyContent: 'center',
               transform: [
-                { translateY: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, insets.top + 64 - screenH / 2, insets.top + 64 - screenH / 2] }) },
-                { scale: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 0.48, 0.48] }) },
+                { translateX: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, introTX, introTX] }) },
+                { translateY: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, introTY, introTY] }) },
+                { scale: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, introS, introS] }) },
               ],
             }}
           >
-            {/* logo (cercle bleu) */}
+            {/* anneau blanc final (dessous) ; s'efface quand le fond se dissout vers la page */}
+            <Animated.View style={{ position: 'absolute', left: 1, top: 1, width: 156, height: 156, borderRadius: 78, borderWidth: 4, borderColor: '#fff', opacity: introAnim.interpolate({ inputRange: [0.55, 0.82], outputRange: [1, 0] }) }} />
+            {/* caches = demi-plans bleus de la taille du cercle → ils tournent autour de
+                LEUR PROPRE centre (= centre du cercle), donc pas de transformOrigin fragile.
+                Ensemble ils masquent l'anneau au départ, puis le révèlent en tournant. */}
+            <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 158, height: 158, opacity: introAnim.interpolate({ inputRange: [0.3, 0.5], outputRange: [1, 0] }), transform: [{ rotate: laser.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '180deg', '180deg'] }) }] }}>
+              <View style={{ position: 'absolute', left: 79, top: 0, width: 79, height: 158, backgroundColor: '#0b6ffd' }} />
+            </Animated.View>
+            <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 158, height: 158, opacity: introAnim.interpolate({ inputRange: [0.3, 0.5], outputRange: [1, 0] }), transform: [{ rotate: laser.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '0deg', '180deg'] }) }] }}>
+              <View style={{ position: 'absolute', left: 0, top: 0, width: 79, height: 158, backgroundColor: '#0b6ffd' }} />
+            </Animated.View>
+            {/* logo PAR-DESSUS les caches → les caractères restent visibles pendant le tracé */}
             <Image source={require('../../assets/logo-jiayou.png')} resizeMode="contain" style={{ width: 150, height: 150 }} />
-            {/* anneau blanc final, légèrement plus petit que les caches → bien masqué tant
-                qu'il n'est pas tracé ; s'efface quand le fond se dissout */}
-            <Animated.View style={{ position: 'absolute', width: 154, height: 154, borderRadius: 77, borderWidth: 4, borderColor: '#fff', opacity: introAnim.interpolate({ inputRange: [0.55, 0.8], outputRange: [1, 0] }) }} />
-            {/* cache droit : moitié-anneau bleu qui tourne pour révéler l'anneau (0→180°) */}
-            <View style={{ position: 'absolute', left: 79, top: 0, width: 79, height: 158, overflow: 'hidden' }}>
-              <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 79, height: 158, borderTopRightRadius: 79, borderBottomRightRadius: 79, borderWidth: 8, borderLeftWidth: 0, borderColor: '#0b6ffd', transformOrigin: '0% 50%', transform: [{ rotate: laser.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '180deg', '180deg'] }) }] }} />
-            </View>
-            {/* cache gauche : révèle la 2e moitié (0→-180°) */}
-            <View style={{ position: 'absolute', left: 0, top: 0, width: 79, height: 158, overflow: 'hidden' }}>
-              <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 79, height: 158, borderTopLeftRadius: 79, borderBottomLeftRadius: 79, borderWidth: 8, borderRightWidth: 0, borderColor: '#0b6ffd', transformOrigin: '100% 50%', transform: [{ rotate: laser.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '0deg', '-180deg'] }) }] }} />
-            </View>
-            {/* point lumineux du laser, en tête du tracé (tourne de 0 à 360° depuis le haut) */}
+            {/* point lumineux en tête du tracé (tourne de 0 à 360° depuis le haut) */}
             <Animated.View
               pointerEvents="none"
-              style={{ position: 'absolute', width: 158, height: 158, opacity: laser.interpolate({ inputRange: [0, 0.04, 0.96, 1], outputRange: [0, 1, 1, 0] }), transform: [{ rotate: laser.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}
+              style={{ position: 'absolute', left: 0, top: 0, width: 158, height: 158, opacity: laser.interpolate({ inputRange: [0, 0.04, 0.96, 1], outputRange: [0, 1, 1, 0] }), transform: [{ rotate: laser.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}
             >
               <View style={{ position: 'absolute', left: 74, top: -5, width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff', shadowColor: '#fff', shadowOpacity: 0.95, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } }} />
             </Animated.View>
