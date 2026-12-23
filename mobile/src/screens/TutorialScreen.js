@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList, Image } from 'react-native';
+import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -14,17 +14,9 @@ import { PackCard } from '../components/PackMarket';
 import WordCapturePopup from '../components/WordCapturePopup';
 import Header from '../components/Header';
 import QuizPlayScreen from './QuizPlayScreen';
+import AddWordScreen from './AddWordScreen';
 import { COLORS, SHADOW_CARD } from '../theme';
 import { useT } from '../i18n';
-
-// Illustrations d'onboarding (jusqu'ici inutilisées) → héros de chaque étape.
-const ART = {
-  capture: require('../../assets/tutorial/01-capture.png'),
-  challenge: require('../../assets/tutorial/02-challenge.png'),
-  community: require('../../assets/tutorial/03-community.png'),
-  learn: require('../../assets/tutorial/04-learn.png'),
-  coins: require('../../assets/tutorial/coins.png'),
-};
 
 // ════════════════════════════════════════════════════════════════════════════
 //  ONBOARDING + TUTORIEL ÉLÈVE FUSIONNÉS — une seule histoire interactive.
@@ -43,7 +35,7 @@ const STRINGS = {
     profile_cta: 'Let’s start',
     profile_name_required: 'Please enter your name.',
     s1_title: 'Hello {name} 👋',
-    s1_body: 'So happy to see you here. Ready to start learning Chinese? Here are some chicken feet coins to start playing.',
+    s1_body: 'Here are some coins to start playing.',
     s1_balance: 'your balance',
     s1_cta: 'Capture them',
     s2_title: 'Build your word collection',
@@ -56,7 +48,7 @@ const STRINGS = {
     s2_example: 'Try “nihao” — it becomes 你好 ✨',
     s2_reopen: 'Review {word}',
     s3_title: 'A collaborative platform',
-    s3_body: 'You just captured your first word for 3 coins — amazing! Jiayou is collaborative: you can also spend coins to capture packs created by other learners.',
+    s3_body: 'Spend coins to capture packs made by other learners.',
     s3_packs: 'Most popular packs',
     s3_cta: 'Got it',
     s3_starter_title: 'Your starter pack',
@@ -64,11 +56,11 @@ const STRINGS = {
     s3_starter_cta: 'Capture it',
     s3_starter_free: 'Free',
     s4_title: 'Your first words are ready',
-    s4_body: 'We added 10 basic words to your collection. Time to learn! Quiz yourself to memorize them and earn coins.',
+    s4_body: '10 words added. Quiz yourself to memorize them.',
     s4_cta: 'Start my first quiz',
     s4_loading: 'Preparing your words…',
     s5_title: 'You\u2019re all set! 🎉',
-    s5_body: 'You captured your first words, passed your first quiz and earned your first coins. Jiayou is ready — keep learning and watch your coins grow.',
+    s5_body: 'Your coins are growing. Keep learning!',
     s5_cta: 'Enter Jiayou',
     s5_score_label: 'correct answers',
     s5_earned: 'earned',
@@ -83,7 +75,7 @@ const STRINGS = {
     profile_cta: 'C’est parti',
     profile_name_required: 'Entre ton nom.',
     s1_title: 'Bonjour {name} 👋',
-    s1_body: 'Ravi de te voir ici. Prêt·e à apprendre le chinois ? Voici quelques pieds de poule pour commencer à jouer.',
+    s1_body: 'Voici des pièces pour commencer à jouer.',
     s1_balance: 'ton solde',
     s1_cta: 'Les récupérer',
     s2_title: 'Construis ta collection de mots',
@@ -96,7 +88,7 @@ const STRINGS = {
     s2_example: 'Essaie « nihao » — ça devient 你好 ✨',
     s2_reopen: 'Revoir {word}',
     s3_title: 'Une plateforme collaborative',
-    s3_body: 'Tu viens de capturer ton premier mot pour 3 pièces — génial ! Jiayou est collaboratif : tu peux aussi dépenser des pièces pour capturer des packs créés par d’autres élèves.',
+    s3_body: 'Dépense des pièces pour capturer des packs créés par d’autres élèves.',
     s3_packs: 'Les packs les plus populaires',
     s3_cta: 'Compris',
     s3_starter_title: 'Ton pack de démarrage',
@@ -104,11 +96,11 @@ const STRINGS = {
     s3_starter_cta: 'Capturer',
     s3_starter_free: 'Offert',
     s4_title: 'Tes premiers mots sont prêts',
-    s4_body: 'On a ajouté 10 mots de base à ta collection. Place à l’apprentissage ! Fais un quiz pour les mémoriser et gagner des pièces.',
+    s4_body: '10 mots ajoutés. Fais un quiz pour les mémoriser.',
     s4_cta: 'Lancer mon premier quiz',
     s4_loading: 'Préparation de tes mots…',
     s5_title: 'Tu es prêt ! 🎉',
-    s5_body: 'Tu as capturé tes premiers mots, réussi ton premier quiz et gagné tes premières pièces. Jiayou est prêt — continue d\u2019apprendre et regarde tes pièces grimper.',
+    s5_body: 'Tes pièces grimpent. Continue d\u2019apprendre !',
     s5_cta: 'Entrer sur Jiayou',
     s5_score_label: 'bonnes réponses',
     s5_earned: 'gagnés',
@@ -123,7 +115,7 @@ const STRINGS = {
     profile_cta: '开始吧',
     profile_name_required: '请输入你的名字。',
     s1_title: '你好 {name} 👋',
-    s1_body: '很高兴见到你。准备好开始学中文了吗？这里有一些鸡爪币，让你开始畅玩。',
+    s1_body: '送你一些金币，开始畅玩吧。',
     s1_balance: '你的余额',
     s1_cta: '收下它们',
     s2_title: '建立你的词库',
@@ -136,7 +128,7 @@ const STRINGS = {
     s2_example: '试试 “nihao” — 会变成 你好 ✨',
     s2_reopen: '查看 {word}',
     s3_title: '一个协作平台',
-    s3_body: '你刚刚花 3 枚金币收集了第一个词——太棒了！Jiayou 是协作式的：你还可以用金币收集其他学习者创建的词包。',
+    s3_body: '用金币收集其他学习者创建的词包。',
     s3_packs: '最受欢迎的词包',
     s3_cta: '明白了',
     s3_starter_title: '你的入门词包',
@@ -144,11 +136,11 @@ const STRINGS = {
     s3_starter_cta: '收集',
     s3_starter_free: '免费',
     s4_title: '你的第一批词已就绪',
-    s4_body: '我们为你的词库添加了 10 个基础词。开始学习吧！做个小测验来记住它们并赚取金币。',
+    s4_body: '已添加 10 个词。做个测验来记住它们。',
     s4_cta: '开始我的第一个测验',
     s4_loading: '正在准备你的词…',
     s5_title: '一切就绪！🎉',
-    s5_body: '你收集了第一批词、通过了第一个测验、赚到了第一笔金币。Jiayou 已准备好——继续学习，看着金币越攒越多。',
+    s5_body: '金币在增长。继续学习吧！',
     s5_cta: '进入 Jiayou',
     s5_score_label: '答对',
     s5_earned: '已赚取',
@@ -303,12 +295,16 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     } catch { setResult(null); } finally { setSearching(false); }
   }
 
-  // Capture réelle faite par WordCapturePopup → on rafraîchit le solde et on avance.
-  function onWordCaptured() {
-    fxSuccess();
+  // Étape capture = la VRAIE home (AddWordScreen) embarquée → mêmes interactions.
+  // AddWordScreen appelle onBalanceChanged après une capture réussie : on avance
+  // alors (une seule fois), après avoir laissé jouer son animation « Captured! ».
+  const capturedOnceRef = useRef(false);
+  function onHomeCapture() {
     getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {});
-    setShowCapture(false);
-    goNext();
+    if (capturedOnceRef.current) return;
+    capturedOnceRef.current = true;
+    fxSuccess();
+    setTimeout(() => goNext(), 1100);
   }
 
   // Étape packs : capturer le pack de démarrage (= seed des 10 mots) pour continuer.
@@ -370,13 +366,19 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
               onExit={() => setQuizCfg(null)}
             />
           </View>
+        ) : cur === 'search' ? (
+          // Étape capture = la VRAIE home (AddWordScreen) embarquée sous le Header :
+          // même barre de recherche, même carrousel, même capture. On avance dès la
+          // première capture (onHomeCapture).
+          <View style={{ flex: 1 }}>
+            <AddWordScreen onBalanceChanged={onHomeCapture} />
+          </View>
         ) : cur === 'packs' ? (
           // Grille 2 colonnes (comme avant) avec fondu au blanc, sans scroll.
           // Seul le pack de démarrage a un bouton « capture to continue ».
           <View style={{ flex: 1, paddingTop: 16, paddingHorizontal: 22, paddingBottom: tabBarH + 8 }}>
             <View style={{ alignItems: 'center' }}>
-              <Image source={ART.community} style={{ width: 80, height: 76, resizeMode: 'contain', marginBottom: 4 }} />
-              <Text style={[titleStyle, { fontSize: 22, marginBottom: 6 }]}>{tr('s3_title')}</Text>
+              <Text style={[titleStyle, { fontSize: 24, marginBottom: 6 }]}>{tr('s3_title')}</Text>
               <Text style={[bodyStyle, { fontSize: 14, lineHeight: 20 }]}>{tr('s3_body')}</Text>
             </View>
 
@@ -479,9 +481,6 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
           {cur === 'welcome' && (
             <View style={{ alignItems: 'center' }}>
-              <EntranceView style={{ marginBottom: 6 }}>
-                <Image source={ART.coins} style={{ width: 168, height: 162, resizeMode: 'contain' }} />
-              </EntranceView>
               <Text style={titleStyle}>{tr('s1_title', { name: displayName })}</Text>
               <Text style={bodyStyle}>{tr('s1_body')}</Text>
               <View style={{ marginTop: 22, alignItems: 'center', backgroundColor: '#fff8e8', borderRadius: 24, paddingVertical: 22, paddingHorizontal: 40, borderWidth: 1, borderColor: '#f3e2b8' }}>
@@ -497,59 +496,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             </View>
           )}
 
-          {cur === 'search' && (
-            <View style={{ alignItems: 'center' }}>
-              <EntranceView style={{ marginBottom: 10 }}>
-                <Image source={ART.capture} style={{ width: 150, height: 150, resizeMode: 'contain' }} />
-              </EntranceView>
-              <Text style={titleStyle}>{tr('s2_title')}</Text>
-              <Text style={bodyStyle}>{tr('s2_body')}</Text>
-
-              {/* Champ + bouton empilés. Le bouton Search gère seul le chargement,
-                  et ouvre directement la popup de capture quand un mot est trouvé. */}
-              <View style={{ width: '100%', maxWidth: 440, marginTop: 26 }}>
-                <TextInput
-                  value={query}
-                  onChangeText={setQuery}
-                  onSubmitEditing={doSearch}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="search"
-                  placeholder="nihao"
-                  placeholderTextColor="#adb5bd"
-                  style={{
-                    height: 56, backgroundColor: '#fff', borderRadius: 28, paddingHorizontal: 24,
-                    fontSize: 19, textAlign: 'center', color: COLORS.jiayou, fontWeight: '600',
-                    shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 4,
-                  }}
-                />
-                <Button icon="search" title={tr('s2_search')} onPress={doSearch} loading={searching} size="lg" fullWidth style={{ marginTop: 12 }} />
-              </View>
-
-              {/* Une seule ligne d'aide : exemple au départ, sinon message « aucun mot ». */}
-              <View style={{ marginTop: 16, minHeight: 22, justifyContent: 'center' }}>
-                {!searching && searched && !result ? (
-                  <Text style={{ color: COLORS.muted, textAlign: 'center', fontSize: 14 }}>{tr('s2_none')}</Text>
-                ) : !searched ? (
-                  <Text style={{ color: COLORS.mutedLight, textAlign: 'center', fontSize: 14 }}>{tr('s2_example')}</Text>
-                ) : null}
-              </View>
-
-              {/* Popup de capture réelle (-3 ₵), identique au reste de l'app. */}
-              <WordCapturePopup
-                word={showCapture && result ? { ...result, owned: false } : null}
-                isZh={learningZh}
-                onClose={() => setShowCapture(false)}
-                onCaptured={onWordCaptured}
-              />
-            </View>
-          )}
-
           {cur === 'quiz' && (
             <View style={{ alignItems: 'center' }}>
-              <EntranceView style={{ marginBottom: 6 }}>
-                <Image source={ART.learn} style={{ width: 132, height: 128, resizeMode: 'contain' }} />
-              </EntranceView>
               <Text style={titleStyle}>{tr('s4_title')}</Text>
               <Text style={bodyStyle}>{tr('s4_body')}</Text>
 
@@ -765,5 +713,5 @@ function HeaderStepper({ stepIdx, total }) {
   );
 }
 
-const titleStyle = { fontSize: 26, fontWeight: '800', color: '#1a1a2e', textAlign: 'center', marginBottom: 12 };
-const bodyStyle = { fontSize: 16, color: '#4b5565', lineHeight: 24, textAlign: 'center' };
+const titleStyle = { fontSize: 30, fontWeight: '900', color: '#1a1a2e', textAlign: 'center', marginBottom: 10, letterSpacing: -0.5 };
+const bodyStyle = { fontSize: 16.5, color: '#4b5565', lineHeight: 23, textAlign: 'center', fontWeight: '500' };

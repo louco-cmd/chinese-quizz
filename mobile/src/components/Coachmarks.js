@@ -1,72 +1,90 @@
-import { useState } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { useState, useRef, useEffect } from 'react';
+import { View, Text, Pressable, Animated, Easing, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useT } from '../i18n';
 import { COLORS } from '../theme';
 
-// Libellés trilingues locaux (pas la peine de polluer le gros dict i18n pour 4 clés).
+// Libellés trilingues locaux (inutile de polluer le gros dict i18n pour 6 clés).
 const L = {
-  en: {
-    stats: 'Here you follow your learning statistics.',
-    duels: 'Here you find your friends and challenge them in duels.',
-    next: 'Next',
-    got: 'Got it',
-  },
-  fr: {
-    stats: 'Ici tu suis tes statistiques d\u2019apprentissage.',
-    duels: 'Ici tu retrouves tes amis et les défies en duel.',
-    next: 'Suivant',
-    got: 'Compris',
-  },
-  zh: {
-    stats: '在这里查看你的学习统计。',
-    duels: '在这里找到好友并发起对战。',
-    next: '下一步',
-    got: '知道了',
-  },
+  en: { stats_t: 'Your progress', stats_b: 'Track your learning stats here.', duels_t: 'Duels', duels_b: 'Find friends and challenge them.', next: 'Next', got: 'Got it' },
+  fr: { stats_t: 'Ta progression', stats_b: 'Suis tes stats d\u2019apprentissage ici.', duels_t: 'Duels', duels_b: 'Retrouve tes amis et défie-les.', next: 'Suivant', got: 'Compris' },
+  zh: { stats_t: '你的进度', stats_b: '在这里查看学习统计。', duels_t: '对战', duels_b: '找到好友并发起挑战。', next: '下一步', got: '知道了' },
 };
 
-// Petit triangle (flèche) pointant vers la cible, posé sur la bulle.
-function Arrow({ dir }) {
-  const base = { width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderLeftColor: 'transparent', borderRightColor: 'transparent' };
-  if (dir === 'up') {
-    return <View style={{ ...base, borderBottomWidth: 10, borderBottomColor: '#1a1a2e', alignSelf: 'flex-end', marginRight: 22 }} />;
-  }
-  return <View style={{ ...base, borderTopWidth: 10, borderTopColor: '#1a1a2e', alignSelf: 'flex-end', marginRight: 22 }} />;
+// Anneau « spotlight » pulsé posé sur la cible pour attirer le regard.
+function Spotlight({ style }) {
+  const p = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(p, { toValue: 1, duration: 900, easing: Easing.out(Easing.ease), useNativeDriver: true }),
+      Animated.timing(p, { toValue: 0, duration: 900, easing: Easing.in(Easing.ease), useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [p]);
+  const scale = p.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] });
+  const opacity = p.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0.35] });
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', borderRadius: 999, borderWidth: 3, borderColor: '#fff', opacity, transform: [{ scale }] }, style]} />
+  );
 }
 
-// Coachmarks post-onboarding : deux bulles séquentielles avec flèche, pointant
-// vers l'icône compte (stats, en haut à droite) puis l'onglet Duels (en bas à droite).
-// Tap n'importe où = étape suivante / fermeture.
+// Coachmarks post-onboarding : bulles séquentielles (carte blanche + flèche) qui
+// pointent l'icône compte (stats, en haut à droite) puis l'onglet Duels (en bas à
+// droite). Tap n'importe où = étape suivante / fermeture.
 export default function Coachmarks({ visible, onDone }) {
   const { lang } = useT();
   const s = L[lang] || L.en;
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const [step, setStep] = useState(0);
   if (!visible) return null;
 
   const tabBarH = 60 + (insets.bottom > 0 ? insets.bottom + 6 : 12);
   const steps = [
-    { text: s.stats, dir: 'up', box: { position: 'absolute', top: insets.top + 54, right: 12, left: 60 } },
-    { text: s.duels, dir: 'down', box: { position: 'absolute', bottom: tabBarH + 10, right: 12, left: 60 } },
+    {
+      icon: 'stats-chart', title: s.stats_t, body: s.stats_b, dir: 'up',
+      spot: { top: insets.top + 2, right: 10, width: 46, height: 46 },
+      box: { position: 'absolute', top: insets.top + 56, right: 10, left: 48 },
+    },
+    {
+      icon: 'flash', title: s.duels_t, body: s.duels_b, dir: 'down',
+      spot: { bottom: insets.bottom + 2, right: Math.max(6, width / 10 - 24), width: 52, height: 52 },
+      box: { position: 'absolute', bottom: tabBarH + 14, right: 10, left: 48 },
+    },
   ];
   const cur = steps[step];
   const last = step === steps.length - 1;
   const next = () => { if (last) onDone(); else setStep(step + 1); };
 
-  const bubble = (
-    <View style={{ backgroundColor: '#1a1a2e', borderRadius: 16, padding: 16 }}>
-      <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600', lineHeight: 21 }}>{cur.text}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
-        <View style={{ flexDirection: 'row', gap: 5 }}>
+  const arrow = (dir) => {
+    const base = { width: 0, height: 0, borderLeftWidth: 10, borderRightWidth: 10, borderLeftColor: 'transparent', borderRightColor: 'transparent', alignSelf: 'flex-end', marginRight: 20 };
+    return dir === 'up'
+      ? <View style={{ ...base, borderBottomWidth: 11, borderBottomColor: '#fff' }} />
+      : <View style={{ ...base, borderTopWidth: 11, borderTopColor: '#fff' }} />;
+  };
+
+  const card = (
+    <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.3, shadowRadius: 28, elevation: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name={cur.icon} size={22} color={COLORS.jiayou} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 17, fontWeight: '900', color: '#1a1a2e' }}>{cur.title}</Text>
+          <Text style={{ fontSize: 14, color: COLORS.muted, fontWeight: '500', marginTop: 2 }}>{cur.body}</Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
           {steps.map((_, i) => (
-            <View key={i} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: i === step ? '#fff' : 'rgba(255,255,255,0.35)' }} />
+            <View key={i} style={{ width: i === step ? 18 : 7, height: 7, borderRadius: 4, backgroundColor: i === step ? COLORS.jiayou : '#d7def0' }} />
           ))}
         </View>
-        <Pressable onPress={next} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: COLORS.jiayou, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 16 }}>
-          <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13.5 }}>{last ? s.got : s.next}</Text>
-          <Ionicons name={last ? 'checkmark' : 'arrow-forward'} size={14} color="#fff" />
+        <Pressable onPress={next} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: COLORS.jiayou, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 18 }}>
+          <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{last ? s.got : s.next}</Text>
+          <Ionicons name={last ? 'checkmark' : 'arrow-forward'} size={15} color="#fff" />
         </Pressable>
       </View>
     </View>
@@ -75,9 +93,10 @@ export default function Coachmarks({ visible, onDone }) {
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
       {/* Voile sombre : tap = étape suivante. */}
-      <Pressable onPress={next} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)' }} />
+      <Pressable onPress={next} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(10,14,34,0.62)' }} />
+      <Spotlight style={cur.spot} />
       <View style={cur.box} pointerEvents="box-none">
-        {cur.dir === 'up' ? <><Arrow dir="up" />{bubble}</> : <>{bubble}<Arrow dir="down" /></>}
+        {cur.dir === 'up' ? <>{arrow('up')}{card}</> : <>{card}{arrow('down')}</>}
       </View>
     </View>
   );
