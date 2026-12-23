@@ -35,9 +35,10 @@ const STRINGS = {
     profile_name_ph: 'Your name…',
     profile_cta: 'Let’s start',
     profile_name_required: 'Please enter your name.',
-    s1_title: 'Hello {name} 👋',
+    s1_title: 'Hello {name}',
     s1_body: 'Here are some coins to start playing.',
     s1_balance: 'your balance',
+    s1_gift: 'Welcome gift 🎁',
     s1_cta: 'Capture them',
     s2_title: 'Build your word collection',
     s2_body: 'Jiayou helps you build your own word database. Search a word, capture it, and start collecting.',
@@ -77,9 +78,10 @@ const STRINGS = {
     profile_name_ph: 'Ton nom…',
     profile_cta: 'C’est parti',
     profile_name_required: 'Entre ton nom.',
-    s1_title: 'Bonjour {name} 👋',
+    s1_title: 'Bonjour {name}',
     s1_body: 'Voici des pièces pour commencer à jouer.',
     s1_balance: 'ton solde',
+    s1_gift: 'Cadeau de bienvenue 🎁',
     s1_cta: 'Les récupérer',
     s2_title: 'Construis ta collection de mots',
     s2_body: 'Jiayou t’aide à bâtir ta propre base de mots. Cherche un mot, capture-le, et commence ta collection.',
@@ -119,9 +121,10 @@ const STRINGS = {
     profile_name_ph: '你的名字…',
     profile_cta: '开始吧',
     profile_name_required: '请输入你的名字。',
-    s1_title: '你好 {name} 👋',
+    s1_title: '你好 {name}',
     s1_body: '送你一些金币，开始畅玩吧。',
     s1_balance: '你的余额',
+    s1_gift: '欢迎礼物 🎁',
     s1_cta: '收下它们',
     s2_title: '建立你的词库',
     s2_body: 'Jiayou 帮你建立自己的词库。搜索一个词，收集它，开始你的收藏。',
@@ -496,15 +499,30 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             <View style={{ alignItems: 'center' }}>
               <Text style={titleStyle}>{tr('s1_title', { name: displayName })}</Text>
               <Text style={bodyStyle}>{tr('s1_body')}</Text>
-              <View style={{ marginTop: 22, alignItems: 'center', backgroundColor: '#fff8e8', borderRadius: 24, paddingVertical: 22, paddingHorizontal: 40, borderWidth: 1, borderColor: '#f3e2b8' }}>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#b8860b', textTransform: 'uppercase', letterSpacing: 1 }}>{tr('s1_balance')}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
-                  {balance != null
-                    ? <CountUp to={balance} duration={1100} style={{ fontSize: 52, fontWeight: '900', color: '#1a1a2e' }} />
-                    : <Text style={{ fontSize: 52, fontWeight: '900', color: '#1a1a2e' }}>…</Text>}
-                  <Feet size={40} />
+
+              {/* Encart solde facon hero Bank : carte en dégradé bleu, grosse pièce +
+                  nombre blanc qui compte, badge « cadeau de bienvenue » → entraînant. */}
+              <EntranceView style={{ width: '100%', maxWidth: 340, marginTop: 26 }}>
+                <View style={{ borderRadius: 28, overflow: 'hidden', shadowColor: COLORS.jiayou, shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.3, shadowRadius: 26, elevation: 10 }}>
+                  <LinearGradient
+                    colors={['#5b8bff', COLORS.jiayou, '#2f52d6']}
+                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                    style={{ paddingTop: 22, paddingBottom: 24, paddingHorizontal: 24, alignItems: 'center' }}
+                  >
+                    <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase' }}>{tr('s1_balance')}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 }}>
+                      <Feet size={52} />
+                      {balance != null
+                        ? <CountUp to={balance} duration={1200} style={{ fontSize: 60, fontWeight: '900', color: '#fff', letterSpacing: -1 }} />
+                        : <Text style={{ fontSize: 60, fontWeight: '900', color: '#fff' }}>…</Text>}
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginTop: 16 }}>
+                      <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>{tr('s1_gift')}</Text>
+                    </View>
+                  </LinearGradient>
                 </View>
-              </View>
+              </EntranceView>
+
               <Button title={tr('s1_cta')} icon="sparkles" size="lg" onPress={goNext} style={{ marginTop: 28, alignSelf: 'center' }} />
             </View>
           )}
@@ -597,9 +615,11 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       {/* Étape profile : le chat endormi de la nav-bar (navbar-char), posé sur le
           bord bas de l'écran — même perso que la home. pointerEvents none. */}
       {cur === 'profile' ? (
-        // La lottie a beaucoup de vide sous le chat → on descend la boîte pour que
-        // le chat vienne se poser pile sur le bord bas (le vide passe hors écran).
-        <View pointerEvents="none" style={{ position: 'absolute', left: -24, right: -24, bottom: insets.bottom - 175, alignItems: 'center' }}>
+        // Mesuré au rendu : dans la lottie 500×500, le chat (ombre comprise) va de
+        // y=209 à 348. À size=320 (échelle 0.64) les pattes sont à 223px du haut →
+        // 97px de vide sous la boîte. bottom = insets.bottom + 6 − 97 pose les pattes
+        // juste au-dessus de la barre gestuelle.
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom - 91, alignItems: 'center' }}>
           <NavBarLottie size={320} />
         </View>
       ) : null}
