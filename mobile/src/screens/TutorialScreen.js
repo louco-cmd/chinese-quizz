@@ -15,7 +15,7 @@ import WordCapturePopup from '../components/WordCapturePopup';
 import Header from '../components/Header';
 import QuizPlayScreen from './QuizPlayScreen';
 import AddWordScreen from './AddWordScreen';
-import CatLoader from '../components/CatLoader';
+import NavBarLottie from '../components/NavBarLottie';
 import { COLORS, SHADOW_CARD } from '../theme';
 import { useT } from '../i18n';
 
@@ -594,11 +594,11 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         )}
       </Animated.View>
 
-      {/* Étape profile : gros chat lottie endormi, posé sur le bord bas de l'écran
-          (décoratif + animation de load pour égayer la page). pointerEvents none. */}
+      {/* Étape profile : le chat endormi de la nav-bar (navbar-char), posé sur le
+          bord bas de l'écran — même perso que la home. pointerEvents none. */}
       {cur === 'profile' ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -26, alignItems: 'center' }}>
-          <CatLoader size={230} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom - 2, alignItems: 'center' }}>
+          <NavBarLottie size={230} />
         </View>
       ) : null}
 
