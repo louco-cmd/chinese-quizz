@@ -85,7 +85,7 @@ const infoLabel = (hsk, levels) => {
   return n ? `${h} • ${n} level${n > 1 ? 's' : ''}` : `${h} • all levels`;
 };
 
-export default function QuizPlayScreen({ config, onExit, onComplete }) {
+export default function QuizPlayScreen({ config, onExit, onComplete, hideTopBar = false }) {
   const { t: tr } = useT();
   // Retour Android → quitter le quiz (revenir à la liste), pas fermer l'app.
   useAndroidBack(() => { onExit(); return true; }, true, [onExit]);
@@ -330,7 +330,7 @@ export default function QuizPlayScreen({ config, onExit, onComplete }) {
   if (notEnough) {
     return (
       <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
-        <TopBar onExit={onExit} />
+        {!hideTopBar && <TopBar onExit={onExit} />}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 }}>
           <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: '#e8f0ff', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
             <Ionicons name="book-outline" size={38} color={COLORS.jiayou} />
@@ -345,7 +345,7 @@ export default function QuizPlayScreen({ config, onExit, onComplete }) {
   if (error) {
     return (
       <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
-        <TopBar onExit={onExit} />
+        {!hideTopBar && <TopBar onExit={onExit} />}
         <ErrorRetry error={error} onRetry={load} />
       </View>
     );
@@ -369,7 +369,7 @@ export default function QuizPlayScreen({ config, onExit, onComplete }) {
     const great = pct >= 80;
     return (
       <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
-        <TopBar onExit={onExit} />
+        {!hideTopBar && <TopBar onExit={onExit} />}
         {/* Contenu centré verticalement, sans carte */}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 }}>
           <EntranceView style={{ width: '100%', maxWidth: 420, alignItems: 'center' }}>
@@ -435,7 +435,7 @@ export default function QuizPlayScreen({ config, onExit, onComplete }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
-      <TopBar onExit={onExit} progress={`${idx + 1}/${words.length}`} />
+      {!hideTopBar && <TopBar onExit={onExit} progress={`${idx + 1}/${words.length}`} />}
       <QuizProgressBar progressW={progressW} />
       <ScrollView
         ref={scrollRef}

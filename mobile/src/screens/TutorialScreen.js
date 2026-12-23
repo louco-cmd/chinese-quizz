@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { COUNTRIES } from '../data/countries';
 import { flagEmoji } from '../components/account/EditProfilePopup';
@@ -305,24 +306,16 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     } catch { goNext(); } finally { setSeeding(false); }
   }
 
-  // ── Quiz plein écran : vrai moteur. QuizPlayScreen n'a pas de SafeAreaView
-  // (normalement rendu sous le Header) → on l'enveloppe ici. onComplete saute
-  // l'écran de résultats natif du quiz → on passe direct à la page celebrate
-  // (une seule page de fin). Retour (onExit) → revient à l'intro du quiz.
-  if (quizCfg) {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#f8f9fa' }} edges={['top']}>
-        <QuizPlayScreen
-          config={quizCfg}
-          onComplete={() => { setQuizCfg(null); goNext(); }}
-          onExit={() => setQuizCfg(null)}
-        />
-      </SafeAreaView>
-    );
-  }
-
   const anim = { opacity: fade, transform: [{ translateY: slide }] };
   const barVisible = orank(cur) >= orank('search');
+  const tabBarH = 60 + (insets.bottom > 0 ? insets.bottom + 6 : 12);
+
+  // Pack de démarrage présenté comme un pack normal (même PackCard que les autres).
+  const starterPack = {
+    id: 'starter', title: tr('s3_starter_title'), description: tr('s3_starter_sub'),
+    word_count: 10, owned_words: 0, owned: false, is_new: true,
+    sales_count: 0, price: 0, effective_price: 0, creator: 'Jiayou', cover_key: null,
+  };
   // Progressive disclosure : l'utilisateur « récupère » ses pièces via le CTA de
   // l'étape welcome (« Capture them ») → le chip solde apparaît dès l'étape search.
   const coinsRevealed = orank(cur) >= orank('search');
@@ -343,6 +336,50 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       />
 
       <Animated.View style={[{ flex: 1 }, anim]}>
+        {quizCfg ? (
+          // Quiz embarqué sous le Header + la tab bar (comme les autres pages).
+          <View style={{ flex: 1, backgroundColor: '#f8f9fa', paddingBottom: barVisible ? tabBarH : 0 }}>
+            <QuizPlayScreen
+              config={quizCfg}
+              hideTopBar
+              onComplete={() => { setQuizCfg(null); getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {}); goNext(); }}
+              onExit={() => setQuizCfg(null)}
+            />
+          </View>
+        ) : cur === 'packs' ? (
+          // Grille 2 colonnes (comme avant) avec fondu au blanc, sans scroll.
+          // Seul le pack de démarrage a un bouton « capture to continue ».
+          <View style={{ flex: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: tabBarH + 8 }}>
+            <View style={{ alignItems: 'center' }}>
+              <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+                <Ionicons name="people" size={30} color={COLORS.jiayou} />
+              </View>
+              <Text style={titleStyle}>{tr('s3_title')}</Text>
+              <Text style={bodyStyle}>{tr('s3_body')}</Text>
+            </View>
+
+            <View style={{ flex: 1, marginTop: 18, overflow: 'hidden' }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                <View style={{ width: '48%' }}>
+                  <PackCard pack={starterPack} onPress={() => {}} />
+                </View>
+                {(packs || []).map((p) => (
+                  <View key={p.id} style={{ width: '48%' }}>
+                    <PackCard pack={p} onPress={() => {}} />
+                  </View>
+                ))}
+              </View>
+              {/* Fondu au blanc : la liste continue mais la page ne scrolle pas. */}
+              <LinearGradient
+                pointerEvents="none"
+                colors={['rgba(255,255,255,0)', '#fff']}
+                style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 96 }}
+              />
+            </View>
+
+            <Button title={tr('s3_starter_cta')} icon="add-circle" size="lg" fullWidth loading={capturingStarter} onPress={captureStarterPack} style={{ marginTop: 6 }} />
+          </View>
+        ) : (
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28 + insets.bottom, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
           {cur === 'profile' && (
             <View style={{ alignItems: 'center' }}>
@@ -457,56 +494,6 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             </View>
           )}
 
-          {cur === 'packs' && (
-            <View>
-              <View style={{ alignItems: 'center' }}>
-                <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}>
-                  <Ionicons name="people" size={34} color={COLORS.jiayou} />
-                </View>
-                <Text style={titleStyle}>{tr('s3_title')}</Text>
-                <Text style={bodyStyle}>{tr('s3_body')}</Text>
-              </View>
-
-              {/* Pack de démarrage (les 10 mots du test) — à capturer pour continuer. */}
-              <View style={{ marginTop: 22, borderRadius: 20, borderWidth: 2, borderColor: COLORS.jiayou, backgroundColor: COLORS.jiayouContainer, padding: 16 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                  <View style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontSize: 26, fontWeight: '800', color: COLORS.jiayou }}>加</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <Text style={{ fontSize: 16, fontWeight: '800', color: '#1a1a2e' }}>{tr('s3_starter_title')}</Text>
-                      <View style={{ backgroundColor: COLORS.success, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
-                        <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{tr('s3_starter_free')}</Text>
-                      </View>
-                    </View>
-                    <Text style={{ fontSize: 13, color: COLORS.muted, marginTop: 3 }}>{tr('s3_starter_sub')}</Text>
-                  </View>
-                </View>
-                <Button title={tr('s3_starter_cta')} icon="add-circle" size="lg" fullWidth loading={capturingStarter} onPress={captureStarterPack} style={{ marginTop: 14 }} />
-              </View>
-
-              {/* Découverte : packs populaires de la communauté (aperçu, scroll latéral). */}
-              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 24, marginBottom: 12, textAlign: 'center' }}>{tr('s3_packs')}</Text>
-              {packs === null ? (
-                <ActivityIndicator color={COLORS.jiayou} style={{ marginVertical: 24 }} />
-              ) : packs.length ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={{ marginHorizontal: -26 }}
-                  contentContainerStyle={{ paddingHorizontal: 26, gap: 12 }}
-                >
-                  {packs.map((p) => (
-                    <View key={p.id} style={{ width: 165 }}>
-                      <PackCard pack={p} onPress={() => {}} />
-                    </View>
-                  ))}
-                </ScrollView>
-              ) : null}
-            </View>
-          )}
-
           {cur === 'quiz' && (
             <View style={{ alignItems: 'center' }}>
               <View style={{ width: 92, height: 92, borderRadius: 46, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
@@ -536,6 +523,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             </View>
           )}
         </ScrollView>
+        )}
       </Animated.View>
 
       {/* Barre d'onglets qui se dévoile étape par étape (aperçu de l'app). */}
