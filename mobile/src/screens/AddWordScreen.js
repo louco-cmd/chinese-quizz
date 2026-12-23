@@ -39,11 +39,11 @@ function isChinese(s) {
   return /[一-鿿]/.test(s || '');
 }
 
-export default function AddWordScreen({ onBalanceChanged }) {
+export default function AddWordScreen({ onBalanceChanged, initialQuery = '', subtitle, hint, onboarding = false }) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [fontsLoaded] = useFonts({ LaBelleAurore_400Regular });
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialQuery);
   const [results, setResults] = useState([]);
   const [showResults, setShowResults] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -69,10 +69,13 @@ export default function AddWordScreen({ onBalanceChanged }) {
 
   // Bouton loupe qui "se détache" du corps de la barre au focus (ressort organique).
   const detach = useRef(new Animated.Value(0)).current;
+  // En onboarding, le bouton loupe reste « détaché » tant qu'il y a un mot pré-rempli
+  // (nihao), pour garder le bouton actif sans que l'utilisateur ait à focus le champ.
+  const detachOn = searchFocused || (onboarding && !!q.trim());
   useEffect(() => {
     // useNativeDriver:false : on anime aussi la largeur de la barre (layout).
-    Animated.spring(detach, { toValue: searchFocused ? 1 : 0, friction: 7, tension: 80, useNativeDriver: false }).start();
-  }, [searchFocused, detach]);
+    Animated.spring(detach, { toValue: detachOn ? 1 : 0, friction: 7, tension: 80, useNativeDriver: false }).start();
+  }, [detachOn, detach]);
 
   // Popup "New word" (création / édition avant capture)
   const [editor, setEditor] = useState(null); // { chinese, pinyin, englishList, description }
@@ -180,7 +183,13 @@ export default function AddWordScreen({ onBalanceChanged }) {
     setLoading(true);
     try {
       const d = await searchWords(term);
-      setResults(d.results || []);
+      let rows = d.results || [];
+      if (onboarding) {
+        // Curé : on ne garde que « 你好 » (nihao), carte unique toujours capturable.
+        const only = rows.filter((w) => w.chinese === '你好' || isExact(w, '你好') || isExact(w, 'nihao'));
+        rows = (only.length ? only : rows).slice(0, 1);
+      }
+      setResults(rows);
       setShowResults(true);
       scrollX.setValue(0);
     } catch (e) {
@@ -200,6 +209,14 @@ export default function AddWordScreen({ onBalanceChanged }) {
       onBalanceChanged?.(); // capturer coûte 3 coins → rafraîchir le solde du header
       runCaptureSuccess();
     } catch (e) {
+      // En onboarding, capturer est la PORTE DE SORTIE : on avance même si le mot est
+      // déjà possédé (le backend renvoie une erreur) → on simule le succès + solde.
+      if (onboarding) {
+        setCaptured((c) => ({ ...c, [key]: true }));
+        onBalanceChanged?.();
+        runCaptureSuccess();
+        return;
+      }
       setCaptured((c) => ({ ...c, [key]: false }));
       // Solde insuffisant : la popup « gagner des pièces » est déjà déclenchée par
       // api.js → on ferme la popup résultats pour qu'elle s'affiche proprement
@@ -336,7 +353,7 @@ export default function AddWordScreen({ onBalanceChanged }) {
               fontSize: 26, lineHeight: 38, marginBottom: 16, textAlign: 'center', paddingHorizontal: 20,
             }}
           >
-            Start capturing
+            {subtitle || 'Start capturing'}
           </Text>
 
           {Platform.OS === 'web' ? (
@@ -389,7 +406,7 @@ export default function AddWordScreen({ onBalanceChanged }) {
                 }}
               />
               <Animated.View
-                pointerEvents={searchFocused ? 'auto' : 'none'}
+                pointerEvents={detachOn ? 'auto' : 'none'}
                 style={{
                   position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center',
                   opacity: detach,
@@ -412,6 +429,19 @@ export default function AddWordScreen({ onBalanceChanged }) {
           )}
 
           {error ? <Text style={{ color: '#fff', marginTop: 14, fontWeight: '600' }}>{error}</Text> : null}
+
+          {/* Onboarding : petite bulle de guidance fléchée vers le bouton loupe. */}
+          {hint && !showResults ? (
+            <View style={{ marginTop: 20, alignItems: 'flex-end', width: '86%', maxWidth: 440 }}>
+              <View style={{ alignItems: 'center', marginRight: BAR_H / 2 - 11 }}>
+                <Ionicons name="arrow-up" size={22} color="rgba(255,255,255,0.95)" />
+                <View style={{ marginTop: 2, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.18, shadowRadius: 14, elevation: 5 }}>
+                  <Ionicons name="search" size={15} color={COLORS.jiayou} />
+                  <Text style={{ color: COLORS.jiayou, fontWeight: '800', fontSize: 14 }}>{hint}</Text>
+                </View>
+              </View>
+            </View>
+          ) : null}
         </DismissArea>
       </KeyboardAvoidingView>
 
@@ -517,7 +547,9 @@ export default function AddWordScreen({ onBalanceChanged }) {
                   {results.map((w, i) => {
                     // Une carte = un SENS (w.id × w.meaning_id) → clé par sens.
                     const key = `${w.id}:${w.meaning_id}`;
-                    const owned = w.owned || captured[key] === true;
+                    // Onboarding : toujours capturable (on ignore w.owned) — capturer
+                    // est la porte de sortie, même si le mot est déjà possédé.
+                    const owned = onboarding ? captured[key] === true : (w.owned || captured[key] === true);
                     const st = captured[key];
                     // Ancrage : la carte centrée est nette et grande, les voisines rétrécies
                     const inputRange = [(i - 1) * ITEM_W, i * ITEM_W, (i + 1) * ITEM_W];
@@ -541,7 +573,8 @@ export default function AddWordScreen({ onBalanceChanged }) {
                     );
                   })}
 
-                  {/* Toujours proposer la création d'un nouveau mot, même en cas de match exact. */}
+                  {/* Création d'un nouveau mot — masquée en onboarding (résultat curé). */}
+                  {!onboarding ? (
                   <Pressable
                     onPress={openCreate}
                     style={{
@@ -557,6 +590,7 @@ export default function AddWordScreen({ onBalanceChanged }) {
                       {results.length === 0 ? 'Jiayou never heard about it' : 'and share it with Jiaworld'}
                     </Text>
                   </Pressable>
+                  ) : null}
 
                   {/* Spacer de queue : symétrique, ferme aussi l'overlay (flou à droite). */}
                   <Pressable
@@ -565,8 +599,9 @@ export default function AddWordScreen({ onBalanceChanged }) {
                   />
                 </Animated.ScrollView>
 
-              {/* Navigation : flèches cliquables (desktop) + indication swipe (mobile). */}
-              {results.length > 0 ? (
+              {/* Navigation : flèches cliquables (desktop) + indication swipe (mobile).
+                  Masquée en onboarding (une seule carte curée). */}
+              {results.length > 0 && !onboarding ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, marginTop: 14 }}>
                   <Pressable
                     onPress={() => scrollToIndex(activeIndex - 1)}

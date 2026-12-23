@@ -42,6 +42,8 @@ const STRINGS = {
     s2_body: 'Jiayou helps you build your own word database. Search a word, capture it, and start collecting.',
     s2_hint: 'Tap to search',
     s2_search: 'Search',
+    s2_capture_title: 'Capture your first word!',
+    s2_hint: 'Search to continue',
     s2_capture: 'Capture',
     s2_searching: 'Searching…',
     s2_none: 'Try another spelling, e.g. “nihao”.',
@@ -82,6 +84,8 @@ const STRINGS = {
     s2_body: 'Jiayou t’aide à bâtir ta propre base de mots. Cherche un mot, capture-le, et commence ta collection.',
     s2_hint: 'Tape pour chercher',
     s2_search: 'Chercher',
+    s2_capture_title: 'Capture ton premier mot !',
+    s2_hint: 'Cherche pour continuer',
     s2_capture: 'Capturer',
     s2_searching: 'Recherche…',
     s2_none: 'Essaie une autre orthographe, ex. « nihao ».',
@@ -122,6 +126,8 @@ const STRINGS = {
     s2_body: 'Jiayou 帮你建立自己的词库。搜索一个词，收集它，开始你的收藏。',
     s2_hint: '点击搜索',
     s2_search: '搜索',
+    s2_capture_title: '收集你的第一个词！',
+    s2_hint: '搜索以继续',
     s2_capture: '收集',
     s2_searching: '搜索中…',
     s2_none: '换个拼写试试，例如 “nihao”。',
@@ -371,7 +377,13 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
           // même barre de recherche, même carrousel, même capture. On avance dès la
           // première capture (onHomeCapture).
           <View style={{ flex: 1 }}>
-            <AddWordScreen onBalanceChanged={onHomeCapture} />
+            <AddWordScreen
+              onBalanceChanged={onHomeCapture}
+              onboarding
+              initialQuery="nihao"
+              subtitle={tr('s2_capture_title')}
+              hint={tr('s2_hint')}
+            />
           </View>
         ) : cur === 'packs' ? (
           // Grille 2 colonnes (comme avant) avec fondu au blanc, sans scroll.
