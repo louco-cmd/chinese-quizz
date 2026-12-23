@@ -32,7 +32,7 @@ const STRINGS = {
   en: {
     profile_title: 'Welcome to Jiayou!',
     profile_body: 'Let’s get you set up. What should we call you?',
-    profile_bubble: 'How should I call you?',
+    profile_welcome: 'Welcome to Jiayou',
     profile_name_label: 'Your name',
     profile_name_ph: 'Your name…',
     profile_cta: 'Let’s start',
@@ -76,7 +76,7 @@ const STRINGS = {
   },
   fr: {
     profile_title: 'Bienvenue sur Jiayou !',
-    profile_bubble: 'Comment je t’appelle ?',
+    profile_welcome: 'Bienvenue sur Jiayou',
     profile_body: 'Faisons connaissance. Comment doit-on t’appeler ?',
     profile_name_label: 'Ton nom',
     profile_name_ph: 'Ton nom…',
@@ -121,7 +121,7 @@ const STRINGS = {
   },
   zh: {
     profile_title: '欢迎来到 Jiayou！',
-    profile_bubble: '我该怎么称呼你？',
+    profile_welcome: '欢迎来到加油',
     profile_body: '先来认识一下。我们该怎么称呼你？',
     profile_name_label: '你的名字',
     profile_name_ph: '你的名字…',
@@ -206,6 +206,18 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       return () => clearTimeout(id);
     }
   }, [kbHeight, cur]);
+  // Intro « Welcome to Jiayou » : splash bleu plein écran, logo en grand, puis le logo
+  // rétrécit en remontant vers sa place et les champs du profil apparaissent.
+  const introAnim = useRef(new Animated.Value(0)).current; // 0 = splash, 1 = formulaire
+  const [introPlaying, setIntroPlaying] = useState(true);
+  useEffect(() => {
+    if (cur !== 'profile') { setIntroPlaying(false); return; }
+    const id = setTimeout(() => {
+      Animated.timing(introAnim, { toValue: 1, duration: 680, easing: Easing.inOut(Easing.cubic), useNativeDriver: true })
+        .start(({ finished }) => { if (finished) setIntroPlaying(false); });
+    }, 1150);
+    return () => clearTimeout(id);
+  }, []);
   const S = STRINGS[lang] || STRINGS.en;
   const tr = (k, vars) => {
     let s = S[k] || STRINGS.en[k] || k;
@@ -535,9 +547,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
           keyboardShouldPersistTaps="handled"
         >
           {cur === 'profile' && (
-            <View style={{ alignItems: 'center' }}>
-              {/* Petit logo à la place des titres. */}
-              <Image source={require('../../assets/icon.png')} style={{ width: 64, height: 64, borderRadius: 16, marginTop: 4, marginBottom: 6 }} resizeMode="contain" />
+            <Animated.View style={{ alignItems: 'center', opacity: introAnim.interpolate({ inputRange: [0.5, 1], outputRange: [0, 1] }) }}>
+              {/* Logo à la place des titres (reçoit le logo du splash qui rétrécit). */}
+              <Image source={require('../../assets/logo-jiayou.png')} style={{ width: 72, height: 72, marginTop: 4, marginBottom: 6 }} resizeMode="contain" />
               <View style={{ width: '100%', maxWidth: 420, marginTop: 10 }}>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{tr('profile_name_label')}</Text>
                 <TextInput
@@ -582,7 +594,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 />
               </View>
               <Button title={tr('profile_cta')} icon="arrow-forward" size="lg" loading={savingProfile} onPress={submitProfile} style={{ marginTop: 28, alignSelf: 'center' }} />
-            </View>
+            </Animated.View>
           )}
 
           {cur === 'welcome' && (
@@ -711,17 +723,34 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom - 91, alignItems: 'center' }}>
           <View style={{ width: 320, height: 320 }}>
             <NavBarLottie size={320} />
-            {/* Bulle BD : ovale (cercle en scaleX) + une queue triangulaire pleine
-                (astuce border-triangle RN, pas de SVG) qui pointe vers la tête du chat.
-                Dessinée AVANT l'ovale pour que la base du triangle passe sous l'ovale. */}
-            <View style={{ position: 'absolute', left: 184, top: 90, width: 0, height: 0, borderLeftWidth: 15, borderRightWidth: 15, borderTopWidth: 26, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#fff', transform: [{ rotate: '18deg' }] }} />
-            {/* l'ovale, par-dessus la base de la queue */}
-            <View style={{ position: 'absolute', left: 96, top: 10, width: 92, height: 92, borderRadius: 46, backgroundColor: '#fff', transform: [{ scaleX: 196 / 92 }], shadowColor: '#1a2540', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.13, shadowRadius: 13, elevation: 3 }} />
-            <View style={{ position: 'absolute', left: 44, top: 10, width: 196, height: 92, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: '#4a5878', textAlign: 'center', lineHeight: 18, paddingHorizontal: 24 }}>{tr('profile_bubble')}</Text>
-            </View>
           </View>
         </View>
+      ) : null}
+
+      {/* Intro « Welcome to Jiayou » : splash plein écran, logo en grand qui rétrécit
+          vers sa place en haut du formulaire pendant que les champs apparaissent. */}
+      {cur === 'profile' && introPlaying ? (
+        <Animated.View
+          pointerEvents={introPlaying ? 'auto' : 'none'}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 100, alignItems: 'center', justifyContent: 'center', opacity: introAnim.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 0, 0] }) }}
+        >
+          <LinearGradient colors={['#2e8bff', '#0a4fcf']} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+          <Animated.Image
+            source={require('../../assets/logo-jiayou.png')}
+            resizeMode="contain"
+            style={{
+              width: 150, height: 150,
+              shadowColor: '#fff', shadowOpacity: 0.5, shadowRadius: 26, shadowOffset: { width: 0, height: 0 },
+              transform: [
+                { translateY: introAnim.interpolate({ inputRange: [0, 1], outputRange: [0, insets.top + 64 - screenH / 2] }) },
+                { scale: introAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0.48] }) },
+              ],
+            }}
+          />
+          <Animated.Text style={{ marginTop: 26, color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: 0.3, opacity: introAnim.interpolate({ inputRange: [0, 0.35], outputRange: [1, 0] }) }}>
+            {tr('profile_welcome')}
+          </Animated.Text>
+        </Animated.View>
       ) : null}
 
       {/* Étape coins : disclaimer légal en bas de l'écran. */}
