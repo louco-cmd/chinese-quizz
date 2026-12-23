@@ -11,6 +11,7 @@ import Feet from '../components/Feet';
 import { Confetti, CountUp, EntranceView } from '../components/quizJuice';
 import { fxTap, fxImpact, fxSuccess } from '../onboardingFx';
 import { PackCard } from '../components/PackMarket';
+import LogoIntro from '../components/LogoIntro';
 import WordCapturePopup from '../components/WordCapturePopup';
 import Header from '../components/Header';
 import QuizPlayScreen from './QuizPlayScreen';
@@ -206,39 +207,11 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       return () => clearTimeout(id);
     }
   }, [kbHeight, cur]);
-  // Intro : fond tout bleu = couleur du logo → cercle camouflé. Un laser détoure le logo
-  // (liseret blanc tracé progressivement le long du contour, mené par un point lumineux).
-  // Puis le logo rejoint sa place en haut sur le fond bleu, et enfin le fond se dissout
-  // proprement vers la page blanche (le logo d'intro et celui de la page coïncident).
-  const laser = useRef(new Animated.Value(0)).current;     // tracé du liseret (laser)
-  const introAnim = useRef(new Animated.Value(0)).current; // 0 = splash, 1 = formulaire
-  const [introPlaying, setIntroPlaying] = useState(true);
-  useEffect(() => {
-    if (cur !== 'profile') { setIntroPlaying(false); return; }
-    const anim = Animated.sequence([
-      Animated.delay(480),
-      // le laser détoure le logo (tracé circulaire progressif)
-      Animated.timing(laser, { toValue: 1, duration: 1000, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      Animated.delay(260),
-      // le logo rejoint sa place (sur fond bleu), puis le fond se dissout vers la page
-      Animated.timing(introAnim, { toValue: 1, duration: 760, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
-    ]);
-    anim.start(({ finished }) => { if (finished) setIntroPlaying(false); });
-    return () => anim.stop();
-  }, []);
-  // Position réelle du logo de la page (mesurée dans la fenêtre) → cible exacte où le
-  // logo d'intro doit atterrir, pour qu'il se pose pile dessus (sinon il se base sur une
-  // estimation fausse car le logo est sous le Header).
+  // Intro (LogoIntro) : le logo se pose sur celui de la page, qui reste masqué jusque-là
+  // pour ne jamais voir deux logos ; introAnim fait apparaître les champs.
+  const introAnim = useRef(new Animated.Value(0)).current;
   const formLogoRef = useRef(null);
-  const [logoBox, setLogoBox] = useState(null);
-  const measureFormLogo = () => {
-    requestAnimationFrame(() => {
-      formLogoRef.current?.measureInWindow?.((x, y, w, h) => { if (w && h) setLogoBox({ x, y, w, h }); });
-    });
-  };
-  const introTX = logoBox ? (logoBox.x + logoBox.w / 2) - screenW / 2 : 0;
-  const introTY = logoBox ? (logoBox.y + logoBox.h / 2) - screenH / 2 : -screenH * 0.26;
-  const introS = logoBox ? logoBox.w / 150 : 0.48;
+  const [introPlaying, setIntroPlaying] = useState(true);
   const S = STRINGS[lang] || STRINGS.en;
   const tr = (k, vars) => {
     let s = S[k] || STRINGS.en[k] || k;
@@ -568,9 +541,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
           keyboardShouldPersistTaps="handled"
         >
           {cur === 'profile' && (
-            <Animated.View style={{ alignItems: 'center', opacity: introAnim.interpolate({ inputRange: [0.5, 1], outputRange: [0, 1] }) }}>
-              {/* Logo à la place des titres (reçoit le logo du splash qui rétrécit). */}
-              <Image ref={formLogoRef} onLayout={measureFormLogo} source={require('../../assets/logo-jiayou.png')} style={{ width: 72, height: 72, marginTop: 4, marginBottom: 6 }} resizeMode="contain" />
+            <View style={{ alignItems: 'center' }}>
+              <Image ref={formLogoRef} source={require('../../assets/logo-jiayou.png')} style={{ width: 72, height: 72, marginTop: 4, marginBottom: 6, opacity: introPlaying ? 0 : 1 }} resizeMode="contain" />
+              <Animated.View style={{ width: '100%', alignItems: 'center', opacity: introAnim, transform: [{ translateY: introAnim.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>
               <View style={{ width: '100%', maxWidth: 420, marginTop: 10 }}>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{tr('profile_name_label')}</Text>
                 <TextInput
@@ -615,7 +588,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 />
               </View>
               <Button title={tr('profile_cta')} icon="arrow-forward" size="lg" loading={savingProfile} onPress={submitProfile} style={{ marginTop: 28, alignSelf: 'center' }} />
-            </Animated.View>
+              </Animated.View>
+            </View>
           )}
 
           {cur === 'welcome' && (
@@ -748,48 +722,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         </View>
       ) : null}
 
-      {/* Intro : fond bleu = couleur du logo (camouflage) → un laser détoure le logo
-          (liseret tracé progressivement) → le logo rejoint sa place, puis le fond bleu
-          se dissout proprement vers la page blanche. */}
       {cur === 'profile' && introPlaying ? (
-        <Animated.View
-          pointerEvents={introPlaying ? 'auto' : 'none'}
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 100, alignItems: 'center', justifyContent: 'center' }}
-        >
-          {/* fond bleu plein, teinte exacte du logo → cercle invisible au départ ;
-              se dissout seulement en toute fin (après que le logo a rejoint sa place) */}
-          <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#0b6ffd', opacity: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1, 0] }) }} />
-          {/* bloc logo + liseret : se déplace et rétrécit vers le haut sur le fond bleu,
-              puis se pose pile sur le logo de la page (position/taille mesurées) */}
-          <Animated.View
-            style={{
-              width: 158, height: 158, alignItems: 'center', justifyContent: 'center',
-              transform: [
-                { translateX: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, introTX, introTX] }) },
-                { translateY: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, introTY, introTY] }) },
-                { scale: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, introS, introS] }) },
-              ],
-            }}
-          >
-            {/* anneau blanc final (dessous) ; s'efface quand le fond se dissout vers la page */}
-            <Animated.View style={{ position: 'absolute', left: 1, top: 1, width: 156, height: 156, borderRadius: 78, borderWidth: 5, borderColor: '#fff', opacity: introAnim.interpolate({ inputRange: [0.55, 0.82], outputRange: [1, 0] }) }} />
-            {/* caches = demi-plans bleus de la taille du cercle → ils tournent autour de
-                LEUR PROPRE centre (= centre du cercle), donc pas de transformOrigin fragile.
-                Ensemble ils masquent l'anneau au départ, puis le révèlent en tournant.
-                Pas de tête lumineuse : juste le trait blanc qui remplit le contour. */}
-            <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 158, height: 158, opacity: introAnim.interpolate({ inputRange: [0.3, 0.5], outputRange: [1, 0] }), transform: [{ rotate: laser.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '180deg', '180deg'] }) }] }}>
-              <View style={{ position: 'absolute', left: 79, top: 0, width: 79, height: 158, backgroundColor: '#0b6ffd' }} />
-            </Animated.View>
-            <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 158, height: 158, opacity: introAnim.interpolate({ inputRange: [0.3, 0.5], outputRange: [1, 0] }), transform: [{ rotate: laser.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '0deg', '180deg'] }) }] }}>
-              <View style={{ position: 'absolute', left: 0, top: 0, width: 79, height: 158, backgroundColor: '#0b6ffd' }} />
-            </Animated.View>
-            {/* logo PAR-DESSUS les caches → les caractères restent visibles pendant le tracé */}
-            <Image source={require('../../assets/logo-jiayou.png')} resizeMode="contain" style={{ width: 150, height: 150 }} />
-          </Animated.View>
-          <Animated.Text style={{ position: 'absolute', top: '62%', color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: 0.3, opacity: Animated.multiply(laser.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1] }), introAnim.interpolate({ inputRange: [0, 0.25], outputRange: [1, 0] })) }}>
-            {tr('profile_welcome')}
-          </Animated.Text>
-        </Animated.View>
+        <LogoIntro targetRef={formLogoRef} progress={introAnim} label={tr('profile_welcome')} onDone={() => setIntroPlaying(false)} />
       ) : null}
 
       {/* Étape coins : disclaimer légal en bas de l'écran. */}
