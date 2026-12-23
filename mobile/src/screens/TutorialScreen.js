@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList } from 'react-native';
+import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList, Image } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -8,13 +8,23 @@ import { flagEmoji } from '../components/account/EditProfilePopup';
 import { completeTutorial, completeOnboarding, getMe, searchWords, getMarketPacks, addStarterWords } from '../api';
 import { Button } from '../ui';
 import Feet from '../components/Feet';
-import { Confetti } from '../components/quizJuice';
+import { Confetti, CountUp, EntranceView } from '../components/quizJuice';
+import { fxTap, fxImpact, fxSuccess } from '../onboardingFx';
 import { PackCard } from '../components/PackMarket';
 import WordCapturePopup from '../components/WordCapturePopup';
 import Header from '../components/Header';
 import QuizPlayScreen from './QuizPlayScreen';
 import { COLORS, SHADOW_CARD } from '../theme';
 import { useT } from '../i18n';
+
+// Illustrations d'onboarding (jusqu'ici inutilisées) → héros de chaque étape.
+const ART = {
+  capture: require('../../assets/tutorial/01-capture.png'),
+  challenge: require('../../assets/tutorial/02-challenge.png'),
+  community: require('../../assets/tutorial/03-community.png'),
+  learn: require('../../assets/tutorial/04-learn.png'),
+  coins: require('../../assets/tutorial/coins.png'),
+};
 
 // ════════════════════════════════════════════════════════════════════════════
 //  ONBOARDING + TUTORIEL ÉLÈVE FUSIONNÉS — une seule histoire interactive.
@@ -181,7 +191,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
   const [stepIdx, setStepIdx] = useState(0);
   const cur = STEP_KEYS[stepIdx];
-  const goNext = () => setStepIdx((i) => Math.min(STEP_KEYS.length - 1, i + 1));
+  const goNext = () => { fxTap(); setStepIdx((i) => Math.min(STEP_KEYS.length - 1, i + 1)); };
 
   const [me, setMe] = useState(null);
   const [balance, setBalance] = useState(null);
@@ -276,6 +286,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
   async function finish() {
     setFinishing(true);
+    fxSuccess();
     try { await completeTutorial(); } catch { /* non bloquant */ }
     onDone?.();
   }
@@ -294,6 +305,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
   // Capture réelle faite par WordCapturePopup → on rafraîchit le solde et on avance.
   function onWordCaptured() {
+    fxSuccess();
     getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {});
     setShowCapture(false);
     goNext();
@@ -306,6 +318,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     try {
       const d = await addStarterWords();
       setStarterIds(d?.ids || []);
+      fxSuccess();
       getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {});
       goNext();
     } catch { goNext(); } finally { setCapturingStarter(false); }
@@ -326,12 +339,6 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   const barVisible = orank(cur) >= orank('search');
   const tabBarH = 60 + (insets.bottom > 0 ? insets.bottom + 6 : 12);
 
-  // Pack de démarrage présenté comme un pack normal (même PackCard que les autres).
-  const starterPack = {
-    id: 'starter', title: tr('s3_starter_title'), description: tr('s3_starter_sub'),
-    word_count: 10, owned_words: 0, owned: false, is_new: true,
-    sales_count: 0, price: 0, effective_price: 0, creator: 'Jiayou', cover_key: null,
-  };
   // Progressive disclosure : l'utilisateur « récupère » ses pièces via le CTA de
   // l'étape welcome (« Capture them ») → le chip solde apparaît dès l'étape search.
   const coinsRevealed = orank(cur) >= orank('search');
@@ -359,7 +366,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             <QuizPlayScreen
               config={quizCfg}
               hideTopBar
-              onComplete={(r) => { setQuizResult(r || null); setQuizCfg(null); getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {}); goNext(); }}
+              onComplete={(r) => { setQuizResult(r || null); setQuizCfg(null); fxSuccess(); getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {}); goNext(); }}
               onExit={() => setQuizCfg(null)}
             />
           </View>
@@ -368,9 +375,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
           // Seul le pack de démarrage a un bouton « capture to continue ».
           <View style={{ flex: 1, paddingTop: 16, paddingHorizontal: 22, paddingBottom: tabBarH + 8 }}>
             <View style={{ alignItems: 'center' }}>
-              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-                <Ionicons name="people" size={24} color={COLORS.jiayou} />
-              </View>
+              <Image source={ART.community} style={{ width: 80, height: 76, resizeMode: 'contain', marginBottom: 4 }} />
               <Text style={[titleStyle, { fontSize: 22, marginBottom: 6 }]}>{tr('s3_title')}</Text>
               <Text style={[bodyStyle, { fontSize: 14, lineHeight: 20 }]}>{tr('s3_body')}</Text>
             </View>
@@ -474,24 +479,29 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
           {cur === 'welcome' && (
             <View style={{ alignItems: 'center' }}>
+              <EntranceView style={{ marginBottom: 6 }}>
+                <Image source={ART.coins} style={{ width: 168, height: 162, resizeMode: 'contain' }} />
+              </EntranceView>
               <Text style={titleStyle}>{tr('s1_title', { name: displayName })}</Text>
               <Text style={bodyStyle}>{tr('s1_body')}</Text>
-              <View style={{ marginTop: 26, alignItems: 'center', backgroundColor: '#fff8e8', borderRadius: 24, paddingVertical: 22, paddingHorizontal: 40, borderWidth: 1, borderColor: '#f3e2b8' }}>
+              <View style={{ marginTop: 22, alignItems: 'center', backgroundColor: '#fff8e8', borderRadius: 24, paddingVertical: 22, paddingHorizontal: 40, borderWidth: 1, borderColor: '#f3e2b8' }}>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#b8860b', textTransform: 'uppercase', letterSpacing: 1 }}>{tr('s1_balance')}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
-                  <Text style={{ fontSize: 52, fontWeight: '900', color: '#1a1a2e' }}>{balance ?? '…'}</Text>
+                  {balance != null
+                    ? <CountUp to={balance} duration={1100} style={{ fontSize: 52, fontWeight: '900', color: '#1a1a2e' }} />
+                    : <Text style={{ fontSize: 52, fontWeight: '900', color: '#1a1a2e' }}>…</Text>}
                   <Feet size={40} />
                 </View>
               </View>
-              <Button title={tr('s1_cta')} icon="sparkles" size="lg" onPress={goNext} style={{ marginTop: 30, alignSelf: 'center' }} />
+              <Button title={tr('s1_cta')} icon="sparkles" size="lg" onPress={goNext} style={{ marginTop: 28, alignSelf: 'center' }} />
             </View>
           )}
 
           {cur === 'search' && (
             <View style={{ alignItems: 'center' }}>
-              <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
-                <Ionicons name="search" size={40} color={COLORS.jiayou} />
-              </View>
+              <EntranceView style={{ marginBottom: 10 }}>
+                <Image source={ART.capture} style={{ width: 150, height: 150, resizeMode: 'contain' }} />
+              </EntranceView>
               <Text style={titleStyle}>{tr('s2_title')}</Text>
               <Text style={bodyStyle}>{tr('s2_body')}</Text>
 
@@ -537,6 +547,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
           {cur === 'quiz' && (
             <View style={{ alignItems: 'center' }}>
+              <EntranceView style={{ marginBottom: 6 }}>
+                <Image source={ART.learn} style={{ width: 132, height: 128, resizeMode: 'contain' }} />
+              </EntranceView>
               <Text style={titleStyle}>{tr('s4_title')}</Text>
               <Text style={bodyStyle}>{tr('s4_body')}</Text>
 
@@ -588,24 +601,29 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
           {cur === 'celebrate' && (
             <View style={{ alignItems: 'center' }}>
-              <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: '#fff3cd', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
-                <Ionicons name="trophy" size={48} color="#f5b301" />
-              </View>
+              <EntranceView style={{ marginBottom: 20 }}>
+                <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: '#fff3cd', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="trophy" size={48} color="#f5b301" />
+                </View>
+              </EntranceView>
               <Text style={titleStyle}>{tr('s5_title')}</Text>
               <Text style={bodyStyle}>{tr('s5_body')}</Text>
 
-              {/* Résultat du quiz + prime gagnée. */}
+              {/* Résultat du quiz + prime gagnée (compteurs animés). */}
               {quizResult ? (
-                <View style={{ marginTop: 22, alignItems: 'center', backgroundColor: '#fff8e8', borderRadius: 20, paddingVertical: 18, paddingHorizontal: 34, borderWidth: 1, borderColor: '#f3e2b8' }}>
-                  <Text style={{ fontSize: 38, fontWeight: '900', color: '#1a1a2e' }}>{quizResult.correct}/{quizResult.total}</Text>
+                <EntranceView delay={240} style={{ marginTop: 22, alignItems: 'center', backgroundColor: '#fff8e8', borderRadius: 20, paddingVertical: 18, paddingHorizontal: 34, borderWidth: 1, borderColor: '#f3e2b8' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+                    <CountUp to={quizResult.correct} duration={900} style={{ fontSize: 38, fontWeight: '900', color: '#1a1a2e' }} />
+                    <Text style={{ fontSize: 38, fontWeight: '900', color: '#1a1a2e' }}>/{quizResult.total}</Text>
+                  </View>
                   <Text style={{ fontSize: 12, color: '#b8860b', fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 2 }}>{tr('s5_score_label')}</Text>
                   {quizResult.coins > 0 ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
-                      <Text style={{ color: '#b8860b', fontWeight: '900', fontSize: 26 }}>+{quizResult.coins}</Text>
+                      <CountUp to={quizResult.coins} duration={900} format={(n) => `+${n}`} style={{ color: '#b8860b', fontWeight: '900', fontSize: 26 }} />
                       <Feet size={26} />
                     </View>
                   ) : null}
-                </View>
+                </EntranceView>
               ) : null}
 
               <Button title={tr('s5_cta')} icon="rocket" size="lg" loading={finishing} onPress={finish} style={{ marginTop: 30, alignSelf: 'center' }} />
