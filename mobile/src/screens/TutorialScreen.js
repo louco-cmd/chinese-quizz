@@ -6,6 +6,7 @@ import { completeTutorial, getMe, searchWords, captureWord, getMarketPacks, addS
 import { Button } from '../ui';
 import Feet from '../components/Feet';
 import { Confetti } from '../components/quizJuice';
+import { PackCard } from '../components/PackMarket';
 import QuizPlayScreen from './QuizPlayScreen';
 import { COLORS } from '../theme';
 import { useT } from '../i18n';
@@ -245,7 +246,7 @@ export default function TutorialScreen({ onDone, onClose }) {
                   <Feet size={40} />
                 </View>
               </View>
-              <Button title={tr('s1_cta')} icon="sparkles" size="lg" onPress={() => setStep(2)} style={{ marginTop: 30 }} />
+              <Button title={tr('s1_cta')} icon="sparkles" size="lg" onPress={() => setStep(2)} style={{ marginTop: 30, alignSelf: 'center' }} />
             </View>
           )}
 
@@ -254,19 +255,32 @@ export default function TutorialScreen({ onDone, onClose }) {
               <Text style={titleStyle}>{tr('s2_title')}</Text>
               <Text style={bodyStyle}>{tr('s2_body')}</Text>
 
-              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 24, marginBottom: 6 }}>{tr('s2_hint')}</Text>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 24, marginBottom: 10, textAlign: 'center' }}>{tr('s2_hint')}</Text>
+              {/* Barre de recherche façon JiaStore/AddWord : pill blanc centré + loupe ronde. */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'center', width: '100%', maxWidth: 440 }}>
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
                   onSubmitEditing={doSearch}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  returnKeyType="search"
                   placeholder="nihao"
-                  placeholderTextColor={COLORS.mutedLight}
-                  style={{ flex: 1, borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: '#1a1a2e' }}
+                  placeholderTextColor="#adb5bd"
+                  style={{
+                    flex: 1, minWidth: 0, height: 54, backgroundColor: '#fff', borderRadius: 27, paddingHorizontal: 24,
+                    fontSize: 18, textAlign: 'center', color: COLORS.jiayou, fontWeight: '500',
+                    shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.12, shadowRadius: 24, elevation: 5,
+                  }}
                 />
-                <Button title={tr('s2_search')} icon="search" onPress={doSearch} loading={searching} />
+                <Pressable
+                  onPress={doSearch}
+                  disabled={searching}
+                  style={{ marginLeft: 10, width: 54, height: 54, borderRadius: 27, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
+                    shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.16, shadowRadius: 12, elevation: 5 }}
+                >
+                  {searching ? <ActivityIndicator color={COLORS.jiayou} /> : <Ionicons name="search" size={23} color={COLORS.jiayou} />}
+                </Pressable>
               </View>
 
               {/* Résultat de recherche → carte de capture (réelle, -3 ₵). */}
@@ -285,10 +299,10 @@ export default function TutorialScreen({ onDone, onClose }) {
                       onPress={doCapture}
                       loading={capturing}
                       icon="add-circle"
-                      fullWidth
-                      style={{ marginTop: 16 }}
+                      size="lg"
+                      style={{ marginTop: 18, alignSelf: 'center' }}
                     >
-                      <>{tr('s2_capture')} (3 <Feet size={13} color="#fff" />)</>
+                      <>{tr('s2_capture')} (3 <Feet size={14} color="#fff" />)</>
                     </Button>
                   </View>
                 ) : searched ? (
@@ -307,26 +321,16 @@ export default function TutorialScreen({ onDone, onClose }) {
               {packs === null ? (
                 <ActivityIndicator color={COLORS.jiayou} style={{ marginVertical: 20 }} />
               ) : packs.length ? (
-                <View style={{ gap: 10 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
                   {packs.map((p) => (
-                    <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#f8f9fa', borderRadius: 16, padding: 14 }}>
-                      <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center' }}>
-                        <Ionicons name="albums" size={22} color={COLORS.jiayou} />
-                      </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '700', color: '#1a1a2e' }}>{p.title}</Text>
-                        <Text style={{ fontSize: 12.5, color: COLORS.muted, marginTop: 2 }}>{p.word_count || 0} {tr('words')}</Text>
-                      </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <Text style={{ fontSize: 16, fontWeight: '800', color: COLORS.jiayou }}>{p.effective_price ?? p.price}</Text>
-                        <Feet size={14} />
-                      </View>
+                    <View key={p.id} style={{ width: '48%' }}>
+                      <PackCard pack={p} onPress={() => {}} />
                     </View>
                   ))}
                 </View>
               ) : null}
 
-              <Button title={tr('s3_cta')} icon="arrow-forward" size="lg" fullWidth onPress={() => setStep(4)} style={{ marginTop: 26 }} />
+              <Button title={tr('s3_cta')} icon="arrow-forward" size="lg" onPress={() => setStep(4)} style={{ marginTop: 20, alignSelf: 'center' }} />
             </View>
           )}
 
@@ -343,7 +347,7 @@ export default function TutorialScreen({ onDone, onClose }) {
                 size="lg"
                 loading={seeding}
                 onPress={startFirstQuiz}
-                style={{ marginTop: 30 }}
+                style={{ marginTop: 30, alignSelf: 'center' }}
               />
             </View>
           )}
@@ -355,7 +359,7 @@ export default function TutorialScreen({ onDone, onClose }) {
               </View>
               <Text style={titleStyle}>{tr('s5_title')}</Text>
               <Text style={bodyStyle}>{tr('s5_body')}</Text>
-              <Button title={tr('s5_cta')} icon="rocket" size="lg" loading={finishing} onPress={finish} style={{ marginTop: 30 }} />
+              <Button title={tr('s5_cta')} icon="rocket" size="lg" loading={finishing} onPress={finish} style={{ marginTop: 30, alignSelf: 'center' }} />
             </View>
           )}
         </ScrollView>

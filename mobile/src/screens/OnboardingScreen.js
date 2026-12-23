@@ -389,12 +389,13 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
     finally { setAvailSaving(false); }
     onDone?.('teacher');
   }
-  // Élève → on NE sauvegarde PAS ici : on valide juste le nom et on passe au
-  // dernier chapitre. Tout est enregistré d'un coup à la fin (finishLearner).
-  function submitLearner() {
+  // Élève → l'étape « Prends un bon départ » (grille de packs) est retirée : le
+  // tutoriel interactif couvre déjà capture/packs/mots de base. On valide le nom
+  // et on termine directement l'onboarding → lance le tutoriel.
+  async function submitLearner() {
     if (!name.trim()) { setError(t('ob_name_required')); return; }
     setError('');
-    setStep('words');
+    await finishLearner();
   }
   // Fin de l'onboarding élève : un seul appel base, puis on entre dans le jeu.
   async function finishLearner() { if (await saveProfile('student')) onDone?.('student'); }
@@ -566,10 +567,11 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
   // ferme (si rejoué depuis les réglages), sinon rien (c'est la 1re étape).
   const stepMeta = {
     role: { index: 0, total: 3, back: onClose || null },
-    // EN-CN : 'learner' est la 1re étape (page rôle sautée) → retour = sortie.
+    // EN-CN : 'learner' est la 1re ET DERNIÈRE étape (page rôle sautée, étape
+    // « bon départ » retirée) → retour = sortie, une seule pastille.
     learner: EN_CN_ONLY
-      ? { index: 0, total: 2, back: onClose || null }
-      : { index: 1, total: 3, back: () => { setStep('role'); setError(''); } },
+      ? { index: 0, total: 1, back: onClose || null }
+      : { index: 1, total: 2, back: () => { setStep('role'); setError(''); } },
     teacher: { index: 1, total: 3, back: () => { setStep('role'); setError(''); } },
     teacher_avail: { index: 2, total: 3, back: () => { setStep('teacher'); setError(''); } },
   }[step] || { index: 0, total: 3, back: null };
@@ -850,7 +852,7 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
                 )}
 
                 {error ? <Text className="text-danger text-[13px] font-semibold mt-2">{error}</Text> : null}
-                <PrimaryButton label={t('ob_continue')} onPress={submitLearner} saving={saving} />
+                <PrimaryButton label={t('ob_lets_start')} onPress={submitLearner} saving={saving} />
               </>
             )}
           </View>

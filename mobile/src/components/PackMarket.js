@@ -9,7 +9,7 @@ import Feet from './Feet';
 import CatLoader from './CatLoader';
 import { ErrorRetry } from './ErrorRetry';
 
-function PackCard({ pack, onPress }) {
+export function PackCard({ pack, onPress }) {
   const { t } = useT();
   const soon = (pack.word_count || 0) === 0;
   return (
