@@ -51,7 +51,7 @@ const STRINGS = {
     s3_cta: 'Got it',
     s3_starter_title: 'Your starter pack',
     s3_starter_sub: '10 essential words to begin',
-    s3_starter_cta: 'Capture to continue',
+    s3_starter_cta: 'Capture it',
     s3_starter_free: 'Free',
     s4_title: 'Your first words are ready',
     s4_body: 'We added 10 basic words to your collection. Time to learn! Quiz yourself to memorize them and earn coins.',
@@ -91,7 +91,7 @@ const STRINGS = {
     s3_cta: 'Compris',
     s3_starter_title: 'Ton pack de démarrage',
     s3_starter_sub: '10 mots essentiels pour commencer',
-    s3_starter_cta: 'Capturer pour continuer',
+    s3_starter_cta: 'Capturer',
     s3_starter_free: 'Offert',
     s4_title: 'Tes premiers mots sont prêts',
     s4_body: 'On a ajouté 10 mots de base à ta collection. Place à l’apprentissage ! Fais un quiz pour les mémoriser et gagner des pièces.',
@@ -131,7 +131,7 @@ const STRINGS = {
     s3_cta: '明白了',
     s3_starter_title: '你的入门词包',
     s3_starter_sub: '10 个入门必备词',
-    s3_starter_cta: '收集并继续',
+    s3_starter_cta: '收集',
     s3_starter_free: '免费',
     s4_title: '你的第一批词已就绪',
     s4_body: '我们为你的词库添加了 10 个基础词。开始学习吧！做个小测验来记住它们并赚取金币。',
@@ -155,7 +155,11 @@ const orank = (k) => FLOW_ORDER.indexOf(k);
 // (titres/descriptions explicites) même s'ils sont populaires.
 const PACK_BLOCKLIST = /(\bsex\b|nsfw|porn|xxx|\bdrugs?\b|🌶)/i;
 function isOnboardingPack(p) {
-  if (p.owned || p.is_mine) return false;
+  // On montre la vitrine (packs populaires) le plus large possible. On exclut
+  // seulement ses PROPRES packs et le contenu non grand-public. On NE filtre PAS
+  // les packs possédés : un nouvel élève n'en possède aucun, et sur un compte de
+  // test les filtrer vidait la liste (il ne restait qu'un pack).
+  if (p.is_mine) return false;
   return !PACK_BLOCKLIST.test(`${p.title || ''} ${p.description || ''}`);
 }
 
@@ -357,16 +361,16 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         ) : cur === 'packs' ? (
           // Grille 2 colonnes (comme avant) avec fondu au blanc, sans scroll.
           // Seul le pack de démarrage a un bouton « capture to continue ».
-          <View style={{ flex: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: tabBarH + 8 }}>
+          <View style={{ flex: 1, paddingTop: 16, paddingHorizontal: 22, paddingBottom: tabBarH + 8 }}>
             <View style={{ alignItems: 'center' }}>
-              <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
-                <Ionicons name="people" size={30} color={COLORS.jiayou} />
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+                <Ionicons name="people" size={24} color={COLORS.jiayou} />
               </View>
-              <Text style={titleStyle}>{tr('s3_title')}</Text>
-              <Text style={bodyStyle}>{tr('s3_body')}</Text>
+              <Text style={[titleStyle, { fontSize: 22, marginBottom: 6 }]}>{tr('s3_title')}</Text>
+              <Text style={[bodyStyle, { fontSize: 14, lineHeight: 20 }]}>{tr('s3_body')}</Text>
             </View>
 
-            <View style={{ flex: 1, marginTop: 18, overflow: 'hidden' }}>
+            <View style={{ flex: 1, marginTop: 14, overflow: 'hidden' }}>
               {/* ScrollView (scroll désactivé) = contexte d'auto-hauteur pour que les
                   PackCard (flex:1) se rendent ; le fondu + overflow clippent le bas. */}
               <ScrollView scrollEnabled={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start' }}>
