@@ -2477,6 +2477,18 @@ const DUEL_EXPIRED_COPY = {
   fr: { title: 'Duel expiré ⌛', body: (o, bet) => bet > 0 ? `Ton duel contre ${o} a expiré — vous avez tous les deux perdu votre mise de ${bet} pièces.` : `Ton duel contre ${o} a expiré.` },
   zh: { title: '对战已过期 ⌛', body: (o, bet) => bet > 0 ? `你和 ${o} 的对战已过期——你们都失去了 ${bet} 枚金币的赌注。` : `你和 ${o} 的对战已过期。` },
 };
+// Forfait où UN SEUL joueur a joué : le présent récupère sa mise (pas une victoire),
+// l'absent perd la sienne.
+const DUEL_NOSHOW_PRESENT_COPY = {
+  en: { title: 'Opponent didn’t show ⌛', body: (o, bet) => bet > 0 ? `${o} never played your duel — your ${bet} coin bet was refunded.` : `${o} never played your duel.` },
+  fr: { title: 'Adversaire absent ⌛', body: (o, bet) => bet > 0 ? `${o} n’a jamais joué ton duel — ta mise de ${bet} pièces t’a été remboursée.` : `${o} n’a jamais joué ton duel.` },
+  zh: { title: '对手未应战 ⌛', body: (o, bet) => bet > 0 ? `${o} 一直没有应战——你的 ${bet} 枚金币赌注已退还。` : `${o} 一直没有应战。` },
+};
+const DUEL_NOSHOW_ABSENT_COPY = {
+  en: { title: 'Duel forfeited ⌛', body: (o, bet) => bet > 0 ? `You didn’t play your duel with ${o} — you lost your ${bet} coin bet.` : `You didn’t play your duel with ${o}.` },
+  fr: { title: 'Duel abandonné ⌛', body: (o, bet) => bet > 0 ? `Tu n’as pas joué ton duel contre ${o} — tu as perdu ta mise de ${bet} pièces.` : `Tu n’as pas joué ton duel contre ${o}.` },
+  zh: { title: '对战已弃权 ⌛', body: (o, bet) => bet > 0 ? `你没有和 ${o} 完成对战——你失去了 ${bet} 枚金币的赌注。` : `你没有和 ${o} 完成对战。` },
+};
 const nameOr = (n) => n || 'your opponent';
 
 // ── RAIL B Phase 3 : reversement escrow des cours payants terminés (horaire) ──
@@ -2525,10 +2537,14 @@ cron.schedule('0 17 * * *', async () => {
     }
     if (remind) console.log(`🔔 Duel reminders: ${remind} notif(s) envoyée(s).`);
 
-    // 2) FORFAIT au 8e jour : mises déjà débitées, aucun remboursement → les deux
-    // perdent leur pari. On passe le duel en 'expired' et on prévient les 2 joueurs.
+    // 2) FORFAIT au 8e jour. Mises débitées à la création. Règle :
+    //    • un SEUL joueur a joué → il récupère sa mise (remboursement, PAS une
+    //      victoire) ; l'adversaire absent perd la sienne.
+    //    • personne n'a joué → les deux perdent leur mise (inchangé).
+    //    Dans tous les cas le duel passe en 'expired' (winner_id reste NULL).
     const { rows: exp } = await pool.query(`
       SELECT d.id, d.challenger_id, d.opponent_id, d.bet_amount,
+             d.challenger_score, d.opponent_score,
              uc.name AS challenger_name, uc.interface_lang AS challenger_lang,
              uo.name AS opponent_name,   uo.interface_lang AS opponent_lang
       FROM duels d
@@ -2543,14 +2559,43 @@ cron.schedule('0 17 * * *', async () => {
     `);
     let expired = 0;
     for (const d of exp) {
-      await pool.query(`UPDATE duels SET status = 'expired' WHERE id = $1`, [d.id]);
+      const bet = d.bet_amount || 0;
+      const playedC = d.challenger_score !== null;
+      const playedO = d.opponent_score !== null;
+      // Remboursement uniquement quand exactement UN joueur a joué, et qu'il y a une mise.
+      const refundId = (bet > 0 && playedC !== playedO)
+        ? (playedC ? d.challenger_id : d.opponent_id)
+        : null;
+
+      // Transaction par duel : passage en 'expired' + remboursement éventuel, atomiques.
+      const client = await pool.connect();
+      let dbOk = true;
+      try {
+        await client.query('BEGIN');
+        await client.query(`UPDATE duels SET status = 'expired' WHERE id = $1`, [d.id]);
+        if (refundId) {
+          await addTransaction(client, refundId, bet, 'bet_refund', 'Duel forfeit refund (opponent no-show)');
+        }
+        await client.query('COMMIT');
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        console.error('[DuelForfeit] échec duel', d.id, e.message);
+        dbOk = false;
+      } finally {
+        client.release();
+      }
+      if (!dbOk) continue;
+
       const recips = [
-        { id: d.challenger_id, lang: d.challenger_lang, opp: d.opponent_name },
-        { id: d.opponent_id, lang: d.opponent_lang, opp: d.challenger_name },
+        { id: d.challenger_id, lang: d.challenger_lang, opp: d.opponent_name, played: playedC },
+        { id: d.opponent_id, lang: d.opponent_lang, opp: d.challenger_name, played: playedO },
       ];
       for (const r of recips) {
-        const c = DUEL_EXPIRED_COPY[r.lang] || DUEL_EXPIRED_COPY.en;
-        try { await sendExpoPush(r.id, { title: c.title, body: c.body(nameOr(r.opp), d.bet_amount || 0), data: { type: 'duel_expired', duelId: d.id } }); } catch { /* noop */ }
+        let copy;
+        if (refundId) copy = r.played ? DUEL_NOSHOW_PRESENT_COPY : DUEL_NOSHOW_ABSENT_COPY;
+        else copy = DUEL_EXPIRED_COPY; // personne n'a joué : les deux perdent
+        const c = copy[r.lang] || copy.en;
+        try { await sendExpoPush(r.id, { title: c.title, body: c.body(nameOr(r.opp), bet), data: { type: 'duel_expired', duelId: d.id } }); } catch { /* noop */ }
       }
       expired += 1;
     }
