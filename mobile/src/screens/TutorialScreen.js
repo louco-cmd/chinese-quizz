@@ -2,11 +2,12 @@ import { useState, useEffect, useRef } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { completeTutorial, getMe, searchWords, captureWord, getMarketPacks, addStarterWords } from '../api';
+import { completeTutorial, getMe, searchWords, getMarketPacks, addStarterWords } from '../api';
 import { Button } from '../ui';
 import Feet from '../components/Feet';
 import { Confetti } from '../components/quizJuice';
 import { PackCard } from '../components/PackMarket';
+import WordCapturePopup from '../components/WordCapturePopup';
 import QuizPlayScreen from './QuizPlayScreen';
 import { COLORS } from '../theme';
 import { useT } from '../i18n';
@@ -121,7 +122,7 @@ export default function TutorialScreen({ onDone, onClose }) {
   const [searching, setSearching] = useState(false);
   const [result, setResult] = useState(null);  // premier résultat de recherche
   const [searched, setSearched] = useState(false);
-  const [capturing, setCapturing] = useState(false);
+  const [showCapture, setShowCapture] = useState(false); // popup de capture ouverte
 
   // Étape 3 (packs).
   const [packs, setPacks] = useState(null);
@@ -174,18 +175,12 @@ export default function TutorialScreen({ onDone, onClose }) {
     } catch { setResult(null); } finally { setSearching(false); }
   }
 
-  async function doCapture() {
-    if (!result || capturing) return;
-    setCapturing(true);
-    try {
-      const d = await captureWord(result.id, result.meaning_id);
-      if (d?.newBalance != null) setBalance(d.newBalance);
-      else if (balance != null) setBalance(balance - 3);
-      setStep(3);
-    } catch (e) {
-      // Solde insuffisant (improbable au tuto) → on avance quand même.
-      if (e?.status === 402 || e?.data?.insufficient) setStep(3);
-    } finally { setCapturing(false); }
+  // La capture réelle est faite par WordCapturePopup (comme ailleurs dans l'app).
+  // Ici on ne fait que rafraîchir le solde et avancer à l'étape 3.
+  function onWordCaptured() {
+    getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {});
+    setShowCapture(false);
+    setStep(3);
   }
 
   async function startFirstQuiz() {
@@ -256,7 +251,7 @@ export default function TutorialScreen({ onDone, onClose }) {
               <Text style={bodyStyle}>{tr('s2_body')}</Text>
 
               <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 24, marginBottom: 10, textAlign: 'center' }}>{tr('s2_hint')}</Text>
-              {/* Barre de recherche façon JiaStore/AddWord : pill blanc centré + loupe ronde. */}
+              {/* Barre de recherche : pill blanc centré + bouton Search en Primary. */}
               <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'center', width: '100%', maxWidth: 440 }}>
                 <TextInput
                   value={query}
@@ -273,17 +268,10 @@ export default function TutorialScreen({ onDone, onClose }) {
                     shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.12, shadowRadius: 24, elevation: 5,
                   }}
                 />
-                <Pressable
-                  onPress={doSearch}
-                  disabled={searching}
-                  style={{ marginLeft: 10, width: 54, height: 54, borderRadius: 27, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
-                    shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.16, shadowRadius: 12, elevation: 5 }}
-                >
-                  {searching ? <ActivityIndicator color={COLORS.jiayou} /> : <Ionicons name="search" size={23} color={COLORS.jiayou} />}
-                </Pressable>
+                <Button icon="search" title={tr('s2_search')} onPress={doSearch} loading={searching} size="lg" style={{ marginLeft: 10 }} />
               </View>
 
-              {/* Résultat de recherche → carte de capture (réelle, -3 ₵). */}
+              {/* Résultat de recherche → la capture se fait dans la popup (comme l'app). */}
               <View style={{ marginTop: 20, minHeight: 150 }}>
                 {searching ? (
                   <View style={{ alignItems: 'center', paddingVertical: 24 }}>
@@ -291,24 +279,34 @@ export default function TutorialScreen({ onDone, onClose }) {
                     <Text style={{ color: COLORS.muted, marginTop: 10 }}>{tr('s2_searching')}</Text>
                   </View>
                 ) : result ? (
-                  <View style={{ backgroundColor: '#f4f7ff', borderRadius: 20, padding: 22, alignItems: 'center', borderWidth: 1, borderColor: '#e3e8f7' }}>
+                  <Pressable
+                    onPress={() => setShowCapture(true)}
+                    style={{ backgroundColor: '#f4f7ff', borderRadius: 20, padding: 22, alignItems: 'center', borderWidth: 1, borderColor: '#e3e8f7' }}
+                  >
                     <Text style={{ fontSize: 44, fontWeight: '800', color: COLORS.jiayou }}>{result.chinese}</Text>
                     {result.pinyin ? <Text style={{ color: '#6c757d', fontSize: 16, marginTop: 6 }}>{result.pinyin}</Text> : null}
                     {result.english ? <Text style={{ color: '#1a1a2e', fontWeight: '700', fontSize: 16, marginTop: 6, textAlign: 'center' }}>{result.english}</Text> : null}
                     <Button
-                      onPress={doCapture}
-                      loading={capturing}
+                      onPress={() => setShowCapture(true)}
                       icon="add-circle"
                       size="lg"
                       style={{ marginTop: 18, alignSelf: 'center' }}
                     >
                       <>{tr('s2_capture')} (3 <Feet size={14} color="#fff" />)</>
                     </Button>
-                  </View>
+                  </Pressable>
                 ) : searched ? (
                   <Text style={{ color: COLORS.muted, textAlign: 'center', paddingVertical: 24 }}>{tr('s2_none')}</Text>
                 ) : null}
               </View>
+
+              {/* Popup de capture réelle (-3 ₵), identique au reste de l'app. */}
+              <WordCapturePopup
+                word={showCapture && result ? { ...result, owned: false } : null}
+                isZh={learningZh}
+                onClose={() => setShowCapture(false)}
+                onCaptured={onWordCaptured}
+              />
             </View>
           )}
 
