@@ -85,7 +85,7 @@ const infoLabel = (hsk, levels) => {
   return n ? `${h} • ${n} level${n > 1 ? 's' : ''}` : `${h} • all levels`;
 };
 
-export default function QuizPlayScreen({ config, onExit }) {
+export default function QuizPlayScreen({ config, onExit, onComplete }) {
   const { t: tr } = useT();
   // Retour Android → quitter le quiz (revenir à la liste), pas fermer l'app.
   useAndroidBack(() => { onExit(); return true; }, true, [onExit]);
@@ -250,6 +250,16 @@ export default function QuizPlayScreen({ config, onExit }) {
   const correctCountRef = useRef(0);
   useEffect(() => { correctCountRef.current = correctCount; }, [correctCount]);
 
+  // Mode enchaîné (onboarding) : à la fin du quiz, on NE montre PAS l'écran de
+  // résultats natif ; on notifie le parent qui enchaîne sa propre page de fin.
+  const completedRef = useRef(false);
+  useEffect(() => {
+    if (ended && onComplete && !completedRef.current) {
+      completedRef.current = true;
+      onComplete({ coins, correct: correctCount, total: words.length });
+    }
+  }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function checkAnswer(w) {
     const senses = answerSenses(w, answerKind);
     if (isPinyin) {
@@ -342,6 +352,14 @@ export default function QuizPlayScreen({ config, onExit }) {
   }
 
   if (ended) {
+    // En mode enchaîné, l'écran de résultats est remplacé par la page du parent.
+    if (onComplete) {
+      return (
+        <View style={{ flex: 1, backgroundColor: '#f8f9fa', alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={COLORS.jiayou} />
+        </View>
+      );
+    }
     const total = words.length;
     const pct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
     const motivation = pct >= 80 ? tr('qp_motiv_80')

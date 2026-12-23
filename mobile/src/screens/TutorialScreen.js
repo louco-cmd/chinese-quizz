@@ -214,7 +214,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   useEffect(() => {
     if (cur !== 'packs' || packs !== null) return;
     getMarketPacks({ sort: 'popular', learning: me?.learning_lang || '', native: me?.native_lang || '' })
-      .then((d) => setPacks((d.packs || []).filter(isOnboardingPack).slice(0, 2)))
+      .then((d) => setPacks((d.packs || []).filter(isOnboardingPack).slice(0, 8)))
       .catch(() => setPacks([]));
   }, [cur, packs, me]);
 
@@ -280,11 +280,17 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   }
 
   // ── Quiz plein écran : vrai moteur. QuizPlayScreen n'a pas de SafeAreaView
-  // (normalement rendu sous le Header) → on l'enveloppe ici. Retour → étape suivante.
+  // (normalement rendu sous le Header) → on l'enveloppe ici. onComplete saute
+  // l'écran de résultats natif du quiz → on passe direct à la page celebrate
+  // (une seule page de fin). Retour (onExit) → revient à l'intro du quiz.
   if (quizCfg) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#f8f9fa' }} edges={['top']}>
-        <QuizPlayScreen config={quizCfg} onExit={() => { setQuizCfg(null); goNext(); }} />
+        <QuizPlayScreen
+          config={quizCfg}
+          onComplete={() => { setQuizCfg(null); goNext(); }}
+          onExit={() => setQuizCfg(null)}
+        />
       </SafeAreaView>
     );
   }
@@ -446,13 +452,19 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
               {packs === null ? (
                 <ActivityIndicator color={COLORS.jiayou} style={{ marginVertical: 24 }} />
               ) : packs.length ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 4 }}>
+                // Carrousel horizontal : plus de packs sans déborder verticalement.
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{ marginHorizontal: -26 }}
+                  contentContainerStyle={{ paddingHorizontal: 26, gap: 12 }}
+                >
                   {packs.map((p) => (
-                    <View key={p.id} style={{ width: '48%' }}>
+                    <View key={p.id} style={{ width: 165 }}>
                       <PackCard pack={p} onPress={() => {}} />
                     </View>
                   ))}
-                </View>
+                </ScrollView>
               ) : null}
 
               <Button title={tr('s3_cta')} icon="arrow-forward" size="lg" onPress={goNext} style={{ marginTop: 24, alignSelf: 'center' }} />
