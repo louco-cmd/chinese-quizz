@@ -46,7 +46,7 @@ const STRINGS = {
     s2_reopen: 'Review {word}',
     s3_title: 'A collaborative platform',
     s3_body: 'You just captured your first word for 3 coins — amazing! Jiayou is collaborative: you can also spend coins to capture packs created by other learners.',
-    s3_packs: 'Packs from the community',
+    s3_packs: 'Most popular packs',
     s3_cta: 'Got it',
     s4_title: 'Your first words are ready',
     s4_body: 'We added 10 basic words to your collection. Time to learn! Quiz yourself to memorize them and earn coins.',
@@ -80,7 +80,7 @@ const STRINGS = {
     s2_reopen: 'Revoir {word}',
     s3_title: 'Une plateforme collaborative',
     s3_body: 'Tu viens de capturer ton premier mot pour 3 pièces — génial ! Jiayou est collaboratif : tu peux aussi dépenser des pièces pour capturer des packs créés par d’autres élèves.',
-    s3_packs: 'Des packs de la communauté',
+    s3_packs: 'Les packs les plus populaires',
     s3_cta: 'Compris',
     s4_title: 'Tes premiers mots sont prêts',
     s4_body: 'On a ajouté 10 mots de base à ta collection. Place à l’apprentissage ! Fais un quiz pour les mémoriser et gagner des pièces.',
@@ -114,7 +114,7 @@ const STRINGS = {
     s2_reopen: '查看 {word}',
     s3_title: '一个协作平台',
     s3_body: '你刚刚花 3 枚金币收集了第一个词——太棒了！Jiayou 是协作式的：你还可以用金币收集其他学习者创建的词包。',
-    s3_packs: '来自社区的词包',
+    s3_packs: '最受欢迎的词包',
     s3_cta: '明白了',
     s4_title: '你的第一批词已就绪',
     s4_body: '我们为你的词库添加了 10 个基础词。开始学习吧！做个小测验来记住它们并赚取金币。',
@@ -205,8 +205,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   // Charge quelques packs bon marché de la communauté à l'arrivée sur l'étape packs.
   useEffect(() => {
     if (cur !== 'packs' || packs !== null) return;
-    getMarketPacks({ sort: 'price_asc', learning: me?.learning_lang || '', native: me?.native_lang || '' })
-      .then((d) => setPacks((d.packs || []).filter((p) => !p.owned && !p.is_mine).slice(0, 3)))
+    getMarketPacks({ sort: 'popular', learning: me?.learning_lang || '', native: me?.native_lang || '' })
+      .then((d) => setPacks((d.packs || []).filter((p) => !p.owned && !p.is_mine).slice(0, 4)))
       .catch(() => setPacks([]));
   }, [cur, packs, me]);
 
@@ -426,14 +426,19 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
           {cur === 'packs' && (
             <View>
-              <Text style={titleStyle}>{tr('s3_title')}</Text>
-              <Text style={bodyStyle}>{tr('s3_body')}</Text>
+              <View style={{ alignItems: 'center' }}>
+                <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
+                  <Ionicons name="people" size={40} color={COLORS.jiayou} />
+                </View>
+                <Text style={titleStyle}>{tr('s3_title')}</Text>
+                <Text style={bodyStyle}>{tr('s3_body')}</Text>
+              </View>
 
-              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 24, marginBottom: 10 }}>{tr('s3_packs')}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 26, marginBottom: 12, textAlign: 'center' }}>{tr('s3_packs')}</Text>
               {packs === null ? (
-                <ActivityIndicator color={COLORS.jiayou} style={{ marginVertical: 20 }} />
+                <ActivityIndicator color={COLORS.jiayou} style={{ marginVertical: 24 }} />
               ) : packs.length ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 4 }}>
                   {packs.map((p) => (
                     <View key={p.id} style={{ width: '48%' }}>
                       <PackCard pack={p} onPress={() => {}} />
@@ -442,7 +447,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 </View>
               ) : null}
 
-              <Button title={tr('s3_cta')} icon="arrow-forward" size="lg" onPress={goNext} style={{ marginTop: 20, alignSelf: 'center' }} />
+              <Button title={tr('s3_cta')} icon="arrow-forward" size="lg" onPress={goNext} style={{ marginTop: 24, alignSelf: 'center' }} />
             </View>
           )}
 
