@@ -822,7 +822,9 @@ function BoosterCard({ w, exact, owned, capturing, onCapture, onEdit, shine, isZ
             <Text style={{ color: '#198754', fontWeight: '700', fontSize: 13 }}>✓ Captured</Text>
           </View>
         ) : (
-          <Button onPress={onCapture} loading={capturing} title="Capture" size="sm" fullWidth style={{ paddingVertical: 10 }} />
+          <Button onPress={onCapture} loading={capturing} size="sm" fullWidth style={{ paddingVertical: 10 }}>
+            <>Capture (3 <Feet size={13} color="#fff" />)</>
+          </Button>
         )}
         {!owned ? (
           <Pressable onPress={onEdit} hitSlop={6} style={{ alignItems: 'center', paddingTop: 10 }}>
