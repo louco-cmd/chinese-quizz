@@ -307,15 +307,6 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
               <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{t('st_start_quiz')}</Text>
             </Pressable>
           ) : null}
-          {p.isMine && onEditPack ? (
-            <Pressable
-              onPress={() => onEditPack({ id: p.id, title: p.title, description: p.description, price: p.price, words: words || [], cover_color: p.cover_color, cover_icon: p.cover_icon, lang: p.lang })}
-              style={{ borderWidth: 1.5, borderColor: COLORS.jiayou, borderRadius: 999, paddingVertical: 13, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8 }}
-            >
-              <Ionicons name="create-outline" size={16} color={COLORS.jiayou} />
-              <Text style={{ color: COLORS.jiayou, fontWeight: '700', fontSize: 15 }}>{t('st_edit_pack')}</Text>
-            </Pressable>
-          ) : null}
           {isMine ? promoteBtn : null}
           {!p.isMine ? (
             <Pressable onPress={onForgetPress} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 2 }}>
@@ -339,16 +330,7 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
       ) : (
         <View style={{ gap: 10 }}>
           {/* Créateur d'un pack non encore possédé (parcours miroir) : il peut
-              toujours l'éditer, et l'acquérir gratuitement. */}
-          {isMine && onEditPack ? (
-            <Pressable
-              onPress={() => onEditPack({ id: p.id, title: p.title, description: p.description, price: p.price, words: words || [], cover_color: p.cover_color, cover_icon: p.cover_icon, lang: p.lang })}
-              style={{ borderWidth: 1.5, borderColor: COLORS.jiayou, borderRadius: 999, paddingVertical: 13, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8 }}
-            >
-              <Ionicons name="create-outline" size={16} color={COLORS.jiayou} />
-              <Text style={{ color: COLORS.jiayou, fontWeight: '700', fontSize: 15 }}>{t('st_edit_pack')}</Text>
-            </Pressable>
-          ) : null}
+              toujours l'éditer (lien dans l'encart mots) et l'acquérir gratuitement. */}
           {isMine ? promoteBtn : null}
           <Pressable
             onPress={buyPress}
@@ -486,17 +468,36 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
             <Text style={{ fontSize: 13.5, color: '#444', marginTop: 10, lineHeight: 19 }}>{p.description}</Text>
           ) : null}
 
-          {words?.length ? (
-            <View style={{ marginTop: 14, backgroundColor: '#f8f9fa', borderRadius: 12, padding: 10 }}>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.mutedLight, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>{t('st_words_head')} · {words.length}</Text>
-              {words.map((w, i) => <WordRow key={w.id} w={w} last={i === words.length - 1} />)}
-            </View>
-          ) : preview?.length ? (
-            <View style={{ marginTop: 14, backgroundColor: '#f8f9fa', borderRadius: 12, padding: 10 }}>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.mutedLight, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>{t('st_preview')}</Text>
-              {preview.map((w, i) => <WordRow key={w.id} w={w} last={i === preview.length - 1} />)}
-            </View>
-          ) : null}
+          {/* Lien « Edit » discret, aligné à droite de l'en-tête de l'encart mots. */}
+          {(() => {
+            const editLink = (isMine && onEditPack) ? (
+              <Pressable
+                onPress={() => onEditPack({ id: p.id, title: p.title, description: p.description, price: p.price, words: words || [], cover_color: p.cover_color, cover_icon: p.cover_icon, lang: p.lang })}
+                hitSlop={8}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+              >
+                <Ionicons name="create-outline" size={13} color={COLORS.jiayou} />
+                <Text style={{ color: COLORS.jiayou, fontWeight: '700', fontSize: 12 }}>{t('st_edit_pack')}</Text>
+              </Pressable>
+            ) : null;
+            const head = (label) => (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.mutedLight, textTransform: 'uppercase', letterSpacing: 0.5 }}>{label}</Text>
+                {editLink}
+              </View>
+            );
+            return words?.length ? (
+              <View style={{ marginTop: 14, backgroundColor: '#f8f9fa', borderRadius: 12, padding: 10 }}>
+                {head(`${t('st_words_head')} · ${words.length}`)}
+                {words.map((w, i) => <WordRow key={w.id} w={w} last={i === words.length - 1} />)}
+              </View>
+            ) : preview?.length ? (
+              <View style={{ marginTop: 14, backgroundColor: '#f8f9fa', borderRadius: 12, padding: 10 }}>
+                {head(t('st_preview'))}
+                {preview.map((w, i) => <WordRow key={w.id} w={w} last={i === preview.length - 1} />)}
+              </View>
+            ) : null;
+          })()}
 
         </View>
       )}
