@@ -15,6 +15,7 @@ import WordCapturePopup from '../components/WordCapturePopup';
 import Header from '../components/Header';
 import QuizPlayScreen from './QuizPlayScreen';
 import AddWordScreen from './AddWordScreen';
+import CatLoader from '../components/CatLoader';
 import { COLORS, SHADOW_CARD } from '../theme';
 import { useT } from '../i18n';
 
@@ -592,6 +593,14 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         </ScrollView>
         )}
       </Animated.View>
+
+      {/* Étape profile : gros chat lottie endormi, posé sur le bord bas de l'écran
+          (décoratif + animation de load pour égayer la page). pointerEvents none. */}
+      {cur === 'profile' ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -26, alignItems: 'center' }}>
+          <CatLoader size={230} />
+        </View>
+      ) : null}
 
       {/* Barre d'onglets qui se dévoile étape par étape (masquée pendant le quiz
           actif : le clavier la couvrirait et elle réduirait la place du quiz). */}
