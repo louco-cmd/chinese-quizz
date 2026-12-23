@@ -206,20 +206,22 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       return () => clearTimeout(id);
     }
   }, [kbHeight, cur]);
-  // Intro : le fond est tout bleu (exactement la couleur du logo) → le cercle du logo
-  // est d'abord camouflé. Puis « d'un coup » un liseret blanc détoure le logo (ringAnim),
-  // enfin le fond bleu se dissout et le logo rétrécit vers sa place pendant que les
-  // champs apparaissent (introAnim).
+  // Intro : fond tout bleu = couleur du logo → cercle camouflé. Un laser détoure le logo
+  // (liseret blanc tracé progressivement le long du contour, mené par un point lumineux).
+  // Puis le logo rejoint sa place en haut sur le fond bleu, et enfin le fond se dissout
+  // proprement vers la page blanche (le logo d'intro et celui de la page coïncident).
+  const laser = useRef(new Animated.Value(0)).current;     // tracé du liseret (laser)
   const introAnim = useRef(new Animated.Value(0)).current; // 0 = splash, 1 = formulaire
-  const ringAnim = useRef(new Animated.Value(0)).current;  // apparition du liseret blanc
   const [introPlaying, setIntroPlaying] = useState(true);
   useEffect(() => {
     if (cur !== 'profile') { setIntroPlaying(false); return; }
     const anim = Animated.sequence([
-      Animated.delay(650),
-      Animated.spring(ringAnim, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }),
-      Animated.delay(650),
-      Animated.timing(introAnim, { toValue: 1, duration: 720, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+      Animated.delay(480),
+      // le laser détoure le logo (tracé circulaire progressif)
+      Animated.timing(laser, { toValue: 1, duration: 1000, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.delay(260),
+      // le logo rejoint sa place (sur fond bleu), puis le fond se dissout vers la page
+      Animated.timing(introAnim, { toValue: 1, duration: 760, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
     ]);
     anim.start(({ finished }) => { if (finished) setIntroPlaying(false); });
     return () => anim.stop();
@@ -733,40 +735,50 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         </View>
       ) : null}
 
-      {/* Intro : fond bleu = couleur du logo (camouflage) → liseret blanc qui détoure
-          le logo d'un coup → le fond se dissout et le logo rejoint sa place. */}
+      {/* Intro : fond bleu = couleur du logo (camouflage) → un laser détoure le logo
+          (liseret tracé progressivement) → le logo rejoint sa place, puis le fond bleu
+          se dissout proprement vers la page blanche. */}
       {cur === 'profile' && introPlaying ? (
         <Animated.View
           pointerEvents={introPlaying ? 'auto' : 'none'}
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 100, alignItems: 'center', justifyContent: 'center' }}
         >
-          {/* fond bleu plein, exactement la teinte du logo → cercle invisible au départ */}
-          <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#0b6ffd', opacity: introAnim.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 0, 0] }) }} />
-          {/* bloc logo+liseret : bouge et rétrécit ensemble vers le haut */}
+          {/* fond bleu plein, teinte exacte du logo → cercle invisible au départ ;
+              se dissout seulement en toute fin (après que le logo a rejoint sa place) */}
+          <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#0b6ffd', opacity: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1, 0] }) }} />
+          {/* bloc logo + liseret : se déplace et rétrécit vers le haut sur le fond bleu,
+              puis reste pile sur le logo de la page (même taille, même position) */}
           <Animated.View
             style={{
               width: 158, height: 158, alignItems: 'center', justifyContent: 'center',
               transform: [
-                { translateY: introAnim.interpolate({ inputRange: [0, 1], outputRange: [0, insets.top + 64 - screenH / 2] }) },
-                { scale: introAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0.48] }) },
+                { translateY: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, insets.top + 64 - screenH / 2, insets.top + 64 - screenH / 2] }) },
+                { scale: introAnim.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 0.48, 0.48] }) },
               ],
             }}
           >
-            {/* liseret blanc qui détoure le logo (apparaît d'un coup avec un léger pop) */}
+            {/* logo (cercle bleu) */}
+            <Image source={require('../../assets/logo-jiayou.png')} resizeMode="contain" style={{ width: 150, height: 150 }} />
+            {/* anneau blanc final, légèrement plus petit que les caches → bien masqué tant
+                qu'il n'est pas tracé ; s'efface quand le fond se dissout */}
+            <Animated.View style={{ position: 'absolute', width: 154, height: 154, borderRadius: 77, borderWidth: 4, borderColor: '#fff', opacity: introAnim.interpolate({ inputRange: [0.55, 0.8], outputRange: [1, 0] }) }} />
+            {/* cache droit : moitié-anneau bleu qui tourne pour révéler l'anneau (0→180°) */}
+            <View style={{ position: 'absolute', left: 79, top: 0, width: 79, height: 158, overflow: 'hidden' }}>
+              <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 79, height: 158, borderTopRightRadius: 79, borderBottomRightRadius: 79, borderWidth: 8, borderLeftWidth: 0, borderColor: '#0b6ffd', transformOrigin: '0% 50%', transform: [{ rotate: laser.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '180deg', '180deg'] }) }] }} />
+            </View>
+            {/* cache gauche : révèle la 2e moitié (0→-180°) */}
+            <View style={{ position: 'absolute', left: 0, top: 0, width: 79, height: 158, overflow: 'hidden' }}>
+              <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 79, height: 158, borderTopLeftRadius: 79, borderBottomLeftRadius: 79, borderWidth: 8, borderRightWidth: 0, borderColor: '#0b6ffd', transformOrigin: '100% 50%', transform: [{ rotate: laser.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '0deg', '-180deg'] }) }] }} />
+            </View>
+            {/* point lumineux du laser, en tête du tracé (tourne de 0 à 360° depuis le haut) */}
             <Animated.View
-              style={{
-                position: 'absolute', width: 158, height: 158, borderRadius: 79, borderWidth: 4, borderColor: '#fff',
-                opacity: Animated.multiply(ringAnim, introAnim.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0] })),
-                transform: [{ scale: ringAnim.interpolate({ inputRange: [0, 1], outputRange: [1.15, 1] }) }],
-              }}
-            />
-            <Animated.Image
-              source={require('../../assets/logo-jiayou.png')}
-              resizeMode="contain"
-              style={{ width: 150, height: 150, opacity: introAnim.interpolate({ inputRange: [0.7, 1], outputRange: [1, 0] }) }}
-            />
+              pointerEvents="none"
+              style={{ position: 'absolute', width: 158, height: 158, opacity: laser.interpolate({ inputRange: [0, 0.04, 0.96, 1], outputRange: [0, 1, 1, 0] }), transform: [{ rotate: laser.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}
+            >
+              <View style={{ position: 'absolute', left: 74, top: -5, width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff', shadowColor: '#fff', shadowOpacity: 0.95, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } }} />
+            </Animated.View>
           </Animated.View>
-          <Animated.Text style={{ position: 'absolute', top: '62%', color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: 0.3, opacity: Animated.multiply(ringAnim, introAnim.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0] })) }}>
+          <Animated.Text style={{ position: 'absolute', top: '62%', color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: 0.3, opacity: Animated.multiply(laser.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1] }), introAnim.interpolate({ inputRange: [0, 0.25], outputRange: [1, 0] })) }}>
             {tr('profile_welcome')}
           </Animated.Text>
         </Animated.View>
