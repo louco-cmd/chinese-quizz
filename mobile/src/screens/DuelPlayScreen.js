@@ -379,7 +379,10 @@ export default function DuelPlayScreen({ duelId, onExit, onOpenDetail, onRematch
   // affiche la traduction (langue de base) — pinyin (trad→pinyin), caractère
   // (trad→hanzi) et non-zh (trad→terme appris).
   const promptWord = isReading ? w.chinese : w.english;
-  const promptWordSize = isReading ? 40 : 30;
+  const promptLen = (promptWord || '').length;
+  const promptWordSize = isReading
+    ? (promptLen > 6 ? 30 : promptLen > 3 ? 36 : 40)
+    : (promptLen > 28 ? 21 : promptLen > 18 ? 25 : 30);
   const fb = feedback?.kind === 'success' ? { bg: '#e8f5e9', fg: COLORS.success } : { bg: '#fff3cd', fg: '#856404' };
 
   // Champs à jetons : pinyin (syllabes) OU terme latin (mots). Hanzi = champ unique.
@@ -400,7 +403,7 @@ export default function DuelPlayScreen({ duelId, onExit, onOpenDetail, onRematch
         <View style={{ width: '100%', maxWidth: 560 }}>
           <View style={{ alignItems: 'center', marginVertical: 22 }}>
             <Text style={{ fontSize: 16, color: COLORS.muted, textAlign: 'center' }}>{promptLine}</Text>
-            <Animated.Text style={{ fontSize: promptWordSize, fontWeight: '800', color: '#1a1a2e', marginTop: 10, textAlign: 'center', transform: [{ scale: popScale }] }}>{promptWord}</Animated.Text>
+            <Animated.Text style={{ fontSize: promptWordSize, lineHeight: promptWordSize * 1.2, fontWeight: '800', color: '#1a1a2e', marginTop: 10, textAlign: 'center', paddingHorizontal: 12, transform: [{ scale: popScale }] }}>{promptWord}</Animated.Text>
             {!isReading && w.tr_missing ? (
               <Text style={{ fontSize: 12, color: COLORS.mutedLight, textAlign: 'center', marginTop: 6 }}>{tr('dp_tr_fallback')}</Text>
             ) : null}

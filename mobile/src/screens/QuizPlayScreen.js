@@ -395,7 +395,12 @@ export default function QuizPlayScreen({ config, onExit }) {
     : readingBase ? tr('qp_how_read_word_line')
     : isZh ? tr('qp_how_chinese_line') : tr('qp_how_word_line');
   const promptWord = showsTerm ? w.chinese : w.english;
-  const promptWordSize = (isZh && showsTerm) ? 40 : 30; // hanzi plus gros
+  // Taille adaptative : les longues consignes (ex. « particle indicating ongoing
+  // action ») rétrécissent pour ne pas déborder, même avec le zoom d'animation.
+  const promptLen = (promptWord || '').length;
+  const promptWordSize = (isZh && showsTerm)
+    ? (promptLen > 6 ? 30 : promptLen > 3 ? 36 : 40) // hanzi plus gros
+    : (promptLen > 28 ? 21 : promptLen > 18 ? 25 : 30);
 
   const fbColor = feedback?.kind === 'success' ? { bg: '#e8f5e9', fg: COLORS.success } : { bg: '#fff3cd', fg: '#856404' };
 
@@ -424,7 +429,7 @@ export default function QuizPlayScreen({ config, onExit }) {
           {/* Question — consigne + mot sur sa propre ligne (unifié EN/ZH) */}
           <View style={{ alignItems: 'center', marginVertical: 22 }}>
             <Text style={{ fontSize: 16, color: COLORS.muted, textAlign: 'center' }}>{promptLine}</Text>
-            <Animated.Text style={{ fontSize: promptWordSize, fontWeight: '800', color: '#1a1a2e', marginTop: 10, textAlign: 'center', transform: [{ scale: popScale }] }}>{promptWord}</Animated.Text>
+            <Animated.Text style={{ fontSize: promptWordSize, lineHeight: promptWordSize * 1.2, fontWeight: '800', color: '#1a1a2e', marginTop: 10, textAlign: 'center', paddingHorizontal: 12, transform: [{ scale: popScale }] }}>{promptWord}</Animated.Text>
             <StreakBadge streak={streak} streakScale={streakScale} label={tr('qp_streak')} />
           </View>
 
