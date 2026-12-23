@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { View, Image, Animated, Easing } from 'react-native';
+import { measureNode } from '../measureNode';
 
 // Intro de l'onboarding : fond bleu = couleur du logo (cercle camouflé) → un trait blanc
 // fait le tour COMPLET du contour → le logo glisse jusqu'au logo de la page pendant que
@@ -12,11 +13,6 @@ const D = 158;
 const R = D / 2;
 const LOGO = 150;
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 };
-
-const measure = (node) => new Promise((resolve) => {
-  if (!node?.measureInWindow) { resolve(null); return; }
-  node.measureInWindow((x, y, w, h) => resolve(w && h ? { x, y, w, h } : null));
-});
 
 // Une moitié du cercle. La fenêtre (overflow hidden) est indispensable : sans elle, le
 // cache repasse sur l'autre moitié en tournant et efface le trait déjà tracé.
@@ -49,7 +45,7 @@ export default function LogoIntro({ targetRef, progress, label, onDone }) {
       if (!finished || !alive) return;
       // Mesuré ici (et non au montage) : l'animation d'entrée de la page est terminée.
       // Racine et cible dans le même repère → pas de décalage lié à la barre de statut.
-      const [root, target] = await Promise.all([measure(rootRef.current), measure(targetRef.current)]);
+      const [root, target] = await Promise.all([measureNode(rootRef.current), measureNode(targetRef.current)]);
       if (!alive) return;
       const ok = root && target;
       const to = {

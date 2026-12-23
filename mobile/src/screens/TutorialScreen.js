@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList, Easing, useWindowDimensions, Keyboard, Platform, Image } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,10 +8,12 @@ import { flagEmoji } from '../components/account/EditProfilePopup';
 import { completeTutorial, completeOnboarding, getMe, searchWords, getMarketPacks, addStarterWords } from '../api';
 import { Button } from '../ui';
 import Feet from '../components/Feet';
-import { Confetti, CountUp, EntranceView } from '../components/quizJuice';
+import { Confetti, CountUp, EntranceView, BouncyIcon } from '../components/quizJuice';
 import { fxTap, fxImpact, fxSuccess } from '../onboardingFx';
 import { PackCard } from '../components/PackMarket';
 import LogoIntro from '../components/LogoIntro';
+import CoinBurst from '../components/CoinBurst';
+import { centerIn } from '../measureNode';
 import WordCapturePopup from '../components/WordCapturePopup';
 import Header from '../components/Header';
 import QuizPlayScreen from './QuizPlayScreen';
@@ -199,14 +201,15 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     const h = Keyboard.addListener(hideEvt, () => setKbHeight(0));
     return () => { s.remove(); h.remove(); };
   }, []);
-  // Quand le clavier s'ouvre sur l'étape profil, on remonte la fin du formulaire
-  // (le champ « tagline » est le dernier) au-dessus du clavier.
+  // Clavier ouvert sur « tagline » (dernier champ) → on le remonte. Surtout pas pour le
+  // nom : il est en haut, le scroll le ferait sortir de l'écran.
+  const [focused, setFocused] = useState(null); // 'name' | 'tagline' | null
   useEffect(() => {
-    if (kbHeight > 0 && cur === 'profile') {
+    if (kbHeight > 0 && focused === 'tagline') {
       const id = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
       return () => clearTimeout(id);
     }
-  }, [kbHeight, cur]);
+  }, [kbHeight, focused]);
   // Intro (LogoIntro) : le logo se pose sur celui de la page, qui reste masqué jusque-là
   // pour ne jamais voir deux logos ; introAnim fait apparaître les champs.
   const introAnim = useRef(new Animated.Value(0)).current;
@@ -227,31 +230,70 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
   const [stepIdx, setStepIdx] = useState(0);
   const cur = STEP_KEYS[stepIdx];
-  const goNext = () => { fxTap(); setStepIdx((i) => Math.min(STEP_KEYS.length - 1, i + 1)); };
+
+  // Minuteries des séquences, annulées si l'écran se ferme en cours de route.
+  const rootRef = useRef(null);
+  const timers = useRef([]);
+  const after = (ms, fn) => { timers.current.push(setTimeout(fn, ms)); };
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // Changement de page en fondu enchaîné : la page courante sort, `apply` change
+  // l'état, puis la nouvelle entre (useLayoutEffect plus bas). leavingRef = anti double-tap.
+  const fade = useRef(new Animated.Value(0)).current;
+  const slide = useRef(new Animated.Value(14)).current;
+  const leavingRef = useRef(false);
+  const [enterTick, setEnterTick] = useState(0); // relance l'entrée même si la page n'a pas changé
+  function transition(apply) {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    Keyboard.dismiss();
+    const out = { duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true };
+    Animated.parallel([
+      Animated.timing(fade, { toValue: 0, ...out }),
+      Animated.timing(slide, { toValue: -10, ...out }),
+    ]).start(() => { leavingRef.current = false; apply(); setEnterTick((n) => n + 1); });
+  }
+  function goNext(apply) {
+    if (stepIdx >= STEP_KEYS.length - 1) return;
+    fxTap();
+    transition(() => { apply?.(); setStepIdx(stepIdx + 1); });
+  }
 
   const [me, setMe] = useState(null);
   const [balance, setBalance] = useState(null);
   const [finishing, setFinishing] = useState(false);
 
-  // Étape coins : les pièces « glissent » de l'encart vers le header avant l'étape
-  // suivante → l'utilisateur remarque l'apparition du solde dans le header.
-  const coinFly = useRef(new Animated.Value(0)).current;
-  const [flying, setFlying] = useState(false);
-  const flyFromTo = useRef({ sx: 0, sy: 0, ex: 0, ey: 0 });
+  // Étape coins : une gerbe de pièces file vers le solde du header, qui apparaît et se
+  // remplit à la première arrivée ; puis on passe à l'étape suivante.
+  const [burst, setBurst] = useState(null);        // { from, to } pendant l'animation
+  const [accepting, setAccepting] = useState(false);
+  const [coinsLanded, setCoinsLanded] = useState(false);
+  const [countingBalance, setCountingBalance] = useState(null); // solde qui défile
+  const balanceCount = useRef(new Animated.Value(0)).current;
   const cardCoinRef = useRef(null);
-  function acceptCoins() {
-    const ex = screenW - 44;        // centre approx. de la pièce dans le header (droite)
-    const ey = insets.top + 32;
-    const launch = (sx, sy) => {
-      flyFromTo.current = { sx, sy, ex, ey };
-      coinFly.setValue(0);
-      setFlying(true);
-      Animated.timing(coinFly, { toValue: 1, duration: 640, easing: Easing.in(Easing.cubic), useNativeDriver: true })
-        .start(() => { setFlying(false); goNext(); });
-    };
-    const node = cardCoinRef.current;
-    if (node?.measureInWindow) node.measureInWindow((x, y, w, h) => launch(x + w / 2, y + h / 2));
-    else launch(screenW / 2 - 60, screenH * 0.42);
+  useEffect(() => () => balanceCount.removeAllListeners(), []);
+  async function acceptCoins() {
+    if (accepting) return;
+    setAccepting(true);
+    fxImpact();
+    const from = (await centerIn(rootRef.current, cardCoinRef.current)) || { x: screenW / 2 - 60, y: screenH * 0.42 };
+    // Pièce du chip solde : marge 16 + icône compte (26 ou 30) + écart 16 + padding 14 + demi-pièce.
+    setBurst({ from, to: { x: screenW - (onClose ? 80 : 84), y: insets.top + 33 } });
+  }
+  function onCoinLand(i) {
+    fxTap();
+    if (i !== 0) return;
+    setCoinsLanded(true);
+    if (balance == null) return;
+    setCountingBalance(0);
+    balanceCount.addListener(({ value }) => setCountingBalance(Math.round(value)));
+    Animated.timing(balanceCount, { toValue: balance, duration: 520, easing: Easing.out(Easing.quad), useNativeDriver: false })
+      .start(() => { balanceCount.removeAllListeners(); setCountingBalance(null); });
+  }
+  function onCoinsDone() {
+    setBurst(null);
+    fxSuccess();
+    after(650, () => goNext());
   }
 
   // Étape profile (nom + pays + accroche, comme l'ancien onboarding).
@@ -262,6 +304,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   const [countryQuery, setCountryQuery] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileErr, setProfileErr] = useState('');
+  const nameShake = useRef(new Animated.Value(0)).current;
 
   // Étape search (capture).
   const [query, setQuery] = useState('nihao');
@@ -280,16 +323,14 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   const [quizCfg, setQuizCfg] = useState(null);
   const [quizResult, setQuizResult] = useState(null); // { coins, correct, total }
 
-  // Animation d'apparition à chaque étape.
-  const fade = useRef(new Animated.Value(0)).current;
-  const slide = useRef(new Animated.Value(14)).current;
-  useEffect(() => {
+  // Entrée de page. useLayoutEffect : la nouvelle page est invisible dès sa 1re image.
+  useLayoutEffect(() => {
     fade.setValue(0); slide.setValue(14);
     Animated.parallel([
-      Animated.timing(fade, { toValue: 1, duration: 320, useNativeDriver: true }),
-      Animated.spring(slide, { toValue: 0, friction: 8, tension: 60, useNativeDriver: true }),
+      Animated.timing(fade, { toValue: 1, duration: 280, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.spring(slide, { toValue: 0, friction: 9, tension: 70, useNativeDriver: true }),
     ]).start();
-  }, [stepIdx]);
+  }, [enterTick]);
 
   useEffect(() => {
     let alive = true;
@@ -303,13 +344,15 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     return () => { alive = false; };
   }, []);
 
-  // Charge quelques packs bon marché de la communauté à l'arrivée sur l'étape packs.
+  // Charge les packs populaires dès l'étape capture → la grille est prête à l'arrivée.
+  const packsAsked = useRef(false);
   useEffect(() => {
-    if (cur !== 'packs' || packs !== null) return;
+    if (packsAsked.current || !(cur === 'packs' || (cur === 'search' && me))) return;
+    packsAsked.current = true;
     getMarketPacks({ sort: 'popular', learning: me?.learning_lang || '', native: me?.native_lang || '' })
       .then((d) => setPacks((d.packs || []).filter(isOnboardingPack).slice(0, 8)))
       .catch(() => setPacks([]));
-  }, [cur, packs, me]);
+  }, [cur, me]);
 
   const displayName = (name || me?.name || '').trim() || tr('friend');
   const learningZh = (me?.learning_lang || 'zh') === 'zh';
@@ -321,7 +364,14 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
   async function submitProfile() {
     const n = name.trim();
-    if (!n) { setProfileErr(tr('profile_name_required')); return; }
+    if (!n) {
+      setProfileErr(tr('profile_name_required'));
+      fxImpact();
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+      nameShake.setValue(0);
+      Animated.sequence([1, -1, 0.6, 0].map((toValue) => Animated.timing(nameShake, { toValue, duration: 60, useNativeDriver: true }))).start();
+      return;
+    }
     setSavingProfile(true); setProfileErr('');
     try {
       await completeOnboarding({
@@ -338,7 +388,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       goNext();
     } catch (e) {
       setProfileErr(e?.message || 'Error');
-    } finally { setSavingProfile(false); }
+      setSavingProfile(false); // en cas de succès, reste occupé jusqu'au changement de page
+    }
   }
 
   async function finish() {
@@ -369,7 +420,6 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   // AVANT que la page correspondante ne charge → transition lisible en 2 temps).
   const [revealedTabs, setRevealedTabs] = useState([]);
   const revealTab = (...keys) => setRevealedTabs((prev) => Array.from(new Set([...prev, ...keys])));
-  const cardFly = useRef(new Animated.Value(0)).current;
   const [flyCard, setFlyCard] = useState(null); // { chinese, pinyin } | null
   function refreshBalance() { getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {}); }
 
@@ -377,34 +427,52 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   // dans le menu ; (2) après une pause, la page charge. tabsFor = clés d'onglets dont
   // le revealKey == étape suivante.
   function stagedGoNext(delay = 820) {
-    const nextIdx = Math.min(STEP_KEYS.length - 1, stepIdx + 1);
-    const nextKey = STEP_KEYS[nextIdx];
+    const nextKey = STEP_KEYS[stepIdx + 1];
     const keys = PREVIEW_TABS.filter((tb) => tb.revealKey === nextKey).map((tb) => tb.key);
+    if (!keys.length) { goNext(); return; }
     fxTap();
-    if (keys.length) { revealTab(...keys); setTimeout(() => setStepIdx(nextIdx), delay); }
-    else setStepIdx(nextIdx);
+    revealTab(...keys);
+    after(delay, () => goNext());
   }
 
-  // Capture du 1er mot → séquence claire : la carte glisse vers l'onglet Collection
-  // (qui apparaît), pause, puis l'onglet JiaStore apparaît, pause, et la page packs
-  // charge. On laisse respirer entre chaque temps.
-  function handleCaptured(w) {
+  // Capture du 1er mot : la carte apparaît, se laisse lire, plonge dans l'onglet
+  // Collection (qui rebondit), puis l'onglet JiaStore apparaît et la page packs charge.
+  const tabRefs = useRef({});
+  const [bumpedTab, setBumpedTab] = useState(null);
+  const cardPop = useRef(new Animated.Value(0)).current;
+  const cardX = useRef(new Animated.Value(0)).current;
+  const cardY = useRef(new Animated.Value(0)).current;
+  const [cardEnd, setCardEnd] = useState({ x: 0, y: 0 });
+  async function handleCaptured(w) {
     refreshBalance();
     if (capturedOnceRef.current) return;
     capturedOnceRef.current = true;
+    Keyboard.dismiss();
     fxSuccess();
-    revealTab('collection'); // Temps 1 : l'onglet Collection pop → la carte y atterrit
+    revealTab('collection');
+    const bottomPad = insets.bottom > 0 ? insets.bottom + 6 : 12;
+    const end = (await centerIn(rootRef.current, tabRefs.current.collection))
+      || { x: 6 + 1.5 * (screenW - 12) / 5, y: screenH - (bottomPad + 32) };
+    setCardEnd(end);
     setFlyCard({ chinese: w?.chinese || '', pinyin: w?.pinyin || '' });
-    cardFly.setValue(0);
-    Animated.timing(cardFly, { toValue: 1, duration: 820, easing: Easing.inOut(Easing.cubic), useNativeDriver: true })
-      .start(() => {
-        setFlyCard(null);
-        setTimeout(() => {
-          revealTab('store');            // Temps 2 : l'onglet JiaStore apparaît…
-          fxTap();
-          setTimeout(() => goNext(), 820); // …puis la page packs charge.
-        }, 700);
-      });
+    cardPop.setValue(0); cardX.setValue(0); cardY.setValue(0);
+    const dive = { duration: 720, useNativeDriver: true };
+    Animated.sequence([
+      // timing et non spring : un ressort ne se « termine » qu'une fois immobile (~1 s d'attente).
+      Animated.timing(cardPop, { toValue: 1, duration: 260, easing: Easing.out(Easing.back(1.6)), useNativeDriver: true }),
+      Animated.delay(320),
+      // Petit élan vers le haut (back) puis plongeon, pendant que x glisse : trajectoire courbe.
+      Animated.parallel([
+        Animated.timing(cardX, { toValue: 1, easing: Easing.inOut(Easing.quad), ...dive }),
+        Animated.timing(cardY, { toValue: 1, easing: Easing.in(Easing.back(1.4)), ...dive }),
+      ]),
+    ]).start(({ finished }) => {
+      if (!finished) return;
+      setFlyCard(null);
+      setBumpedTab('collection');
+      fxImpact();
+      after(600, () => stagedGoNext());
+    });
   }
 
   // Étape packs : capturer le pack de démarrage (= seed des 10 mots) pour continuer.
@@ -415,9 +483,22 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       const d = await addStarterWords();
       setStarterIds(d?.ids || []);
       fxSuccess();
-      getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {});
-      stagedGoNext(); // l'onglet Quiz apparaît, puis la page quiz charge
-    } catch { stagedGoNext(); } finally { setCapturingStarter(false); }
+      refreshBalance();
+    } catch { /* on avance : startFirstQuiz redemandera les mots */ }
+    // Le bouton reste occupé jusqu'au changement de page (pas de 2e capture).
+    stagedGoNext(); // l'onglet Quiz apparaît, puis la page quiz charge
+  }
+
+  // Les packs de la vitrine ne s'ouvrent pas encore : un tap ramène l'œil sur le pack à prendre.
+  const starterPulse = useRef(new Animated.Value(0)).current;
+  function nudgeStarter() {
+    if (capturingStarter) return;
+    fxTap();
+    starterPulse.setValue(0);
+    Animated.sequence([
+      Animated.timing(starterPulse, { toValue: 1, duration: 130, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.spring(starterPulse, { toValue: 0, friction: 4, tension: 120, useNativeDriver: true }),
+    ]).start();
   }
 
   async function startFirstQuiz() {
@@ -426,9 +507,23 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     try {
       let ids = starterIds;
       if (!ids || !ids.length) { const d = await addStarterWords(); ids = d?.ids || []; }
-      if (ids.length) setQuizCfg({ type: learningZh ? 'pinyin' : 'word', count: ids.length, ids, title: 'Jiayou' });
-      else goNext();
-    } catch { goNext(); } finally { setSeeding(false); }
+      if (ids.length) {
+        const cfg = { type: learningZh ? 'pinyin' : 'word', count: ids.length, ids, title: 'Jiayou' };
+        fxImpact();
+        transition(() => { setSeeding(false); setQuizCfg(cfg); });
+      } else goNext();
+    } catch { goNext(); }
+  }
+
+  // Fin du quiz → directement la célébration (sans repasser par la page de réglages).
+  function onQuizComplete(r) {
+    refreshBalance();
+    transition(() => {
+      setQuizResult(r || null);
+      setQuizCfg(null);
+      setStepIdx(STEP_KEYS.indexOf('celebrate'));
+      fxSuccess();
+    });
   }
 
   const anim = { opacity: fade, transform: [{ translateY: slide }] };
@@ -437,14 +532,14 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
   // Progressive disclosure : l'utilisateur « récupère » ses pièces via le CTA de
   // l'étape welcome (« Capture them ») → le chip solde apparaît dès l'étape search.
-  const coinsRevealed = orank(cur) >= orank('search');
+  const coinsRevealed = coinsLanded || orank(cur) >= orank('search');
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#fff' }}>
+    <View ref={rootRef} collapsable={false} style={{ flex: 1, backgroundColor: '#fff' }}>
       {/* Header de l'app : le chip de plan est remplacé par le stepper ; les pièces
           ne se révèlent qu'après la 1re capture ; cloche masquée (onboarding). */}
       <Header
-        profile={{ ...(me || {}), balance }}
+        profile={{ ...(me || {}), balance: countingBalance ?? balance }}
         hideLogo={false}
         hideBell
         hideBalance={!coinsRevealed}
@@ -462,8 +557,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             <QuizPlayScreen
               config={quizCfg}
               hideTopBar
-              onComplete={(r) => { setQuizResult(r || null); setQuizCfg(null); fxSuccess(); getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {}); stagedGoNext(); }}
-              onExit={() => setQuizCfg(null)}
+              onComplete={onQuizComplete}
+              onExit={() => transition(() => setQuizCfg(null))}
             />
           </View>
         ) : cur === 'search' ? (
@@ -507,7 +602,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   if (item.__spacer) return <View style={{ flex: 1 }} />;
                   if (item.__starter) {
                     return (
-                      <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', marginBottom: 18, ...SHADOW_CARD }}>
+                      <Animated.View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', marginBottom: 18, ...SHADOW_CARD, transform: [{ scale: starterPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] }}>
                         <View style={{ height: 72, backgroundColor: COLORS.jiayouContainer, alignItems: 'flex-start', justifyContent: 'center', paddingLeft: 14 }}>
                           <Text style={{ fontSize: 32, fontWeight: '700', color: COLORS.jiayou }}>汉</Text>
                           <View style={{ position: 'absolute', top: 8, right: 8, backgroundColor: '#ff6b35', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
@@ -520,10 +615,10 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                           <Text numberOfLines={2} style={{ fontSize: 12, color: COLORS.muted, lineHeight: 16, marginTop: 7, minHeight: 32 }}>{tr('s3_starter_sub')}</Text>
                           <Button title={tr('s3_starter_cta')} icon="add-circle" size="sm" fullWidth loading={capturingStarter} onPress={captureStarterPack} style={{ marginTop: 10 }} />
                         </View>
-                      </View>
+                      </Animated.View>
                     );
                   }
-                  return <PackCard pack={item} onPress={() => {}} fill />;
+                  return <PackCard pack={item} onPress={nudgeStarter} fill />;
                 }}
               />
               {/* Fondu au blanc : la liste continue mais la page ne scrolle pas. */}
@@ -546,16 +641,19 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
               <Animated.View style={{ width: '100%', alignItems: 'center', opacity: introAnim, transform: [{ translateY: introAnim.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>
               <View style={{ width: '100%', maxWidth: 420, marginTop: 10 }}>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{tr('profile_name_label')}</Text>
-                <TextInput
-                  value={name}
-                  onChangeText={setName}
-                  onSubmitEditing={submitProfile}
-                  maxLength={50}
-                  placeholder={tr('profile_name_ph')}
-                  placeholderTextColor={COLORS.mutedLight}
-                  returnKeyType="done"
-                  style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 17, color: '#1a1a2e' }}
-                />
+                <Animated.View style={{ transform: [{ translateX: nameShake.interpolate({ inputRange: [-1, 1], outputRange: [-9, 9] }) }] }}>
+                  <TextInput
+                    value={name}
+                    onChangeText={(v) => { setName(v); if (profileErr) setProfileErr(''); }}
+                    onFocus={() => setFocused('name')}
+                    onBlur={() => setFocused(null)}
+                    maxLength={50}
+                    placeholder={tr('profile_name_ph')}
+                    placeholderTextColor={COLORS.mutedLight}
+                    returnKeyType="done"
+                    style={{ borderWidth: 1.5, borderColor: profileErr ? COLORS.danger : focused === 'name' ? COLORS.jiayou : COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 17, color: '#1a1a2e' }}
+                  />
+                </Animated.View>
                 {profileErr ? <Text style={{ color: COLORS.danger, fontSize: 13, fontWeight: '600', marginTop: 8 }}>{profileErr}</Text> : null}
 
                 {/* Pays (optionnel) → ouvre le sélecteur. */}
@@ -580,11 +678,13 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 <TextInput
                   value={tagline}
                   onChangeText={setTagline}
-                  onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60)}
+                  onFocus={() => setFocused('tagline')}
+                  onBlur={() => setFocused(null)}
+                  returnKeyType="done"
                   maxLength={100}
                   placeholder={t('ob_tagline_ph')}
                   placeholderTextColor={COLORS.mutedLight}
-                  style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: '#1a1a2e' }}
+                  style={{ borderWidth: 1.5, borderColor: focused === 'tagline' ? COLORS.jiayou : COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: '#1a1a2e' }}
                 />
               </View>
               <Button title={tr('profile_cta')} icon="arrow-forward" size="lg" loading={savingProfile} onPress={submitProfile} style={{ marginTop: 28, alignSelf: 'center' }} />
@@ -608,7 +708,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   >
                     <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase' }}>{tr('s1_balance')}</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 }}>
-                      <View ref={cardCoinRef} collapsable={false} style={{ opacity: flying ? 0 : 1 }}>
+                      <View ref={cardCoinRef} collapsable={false} style={{ opacity: burst || coinsLanded ? 0 : 1 }}>
                         <Feet size={52} />
                       </View>
                       {balance != null
@@ -619,7 +719,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 </View>
               </EntranceView>
 
-              <Button title={tr('s1_cta')} size="lg" disabled={flying} onPress={acceptCoins} style={{ marginTop: 28, alignSelf: 'center' }} />
+              <Button title={tr('s1_cta')} size="lg" disabled={accepting} onPress={acceptCoins} style={{ marginTop: 28, alignSelf: 'center' }} />
             </View>
           )}
 
@@ -678,7 +778,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             <View style={{ alignItems: 'center' }}>
               <EntranceView style={{ marginBottom: 20 }}>
                 <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: '#fff3cd', alignItems: 'center', justifyContent: 'center' }}>
-                  <Ionicons name="trophy" size={48} color="#f5b301" />
+                  <BouncyIcon name="trophy" size={48} color="#f5b301" delay={220} />
                 </View>
               </EntranceView>
               <Text style={titleStyle}>{tr('s5_title')}</Text>
@@ -733,40 +833,27 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         </View>
       ) : null}
 
-      {/* Pièce qui glisse de l'encart vers le header (étape coins). */}
-      {flying ? (
-        <Animated.View
-          pointerEvents="none"
-          style={{
-            position: 'absolute', left: 0, top: 0, zIndex: 60,
-            opacity: coinFly.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 1, 0] }),
-            transform: [
-              { translateX: coinFly.interpolate({ inputRange: [0, 1], outputRange: [flyFromTo.current.sx - 26, flyFromTo.current.ex - 13] }) },
-              { translateY: coinFly.interpolate({ inputRange: [0, 1], outputRange: [flyFromTo.current.sy - 26, flyFromTo.current.ey - 13] }) },
-              { scale: coinFly.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] }) },
-            ],
-          }}
-        >
-          <Feet size={52} />
-        </Animated.View>
-      ) : null}
+      {/* Gerbe de pièces de l'encart vers le solde du header (étape coins). */}
+      {burst ? <CoinBurst from={burst.from} to={burst.to} onLand={onCoinLand} onDone={onCoinsDone} /> : null}
 
       {/* Carte capturée qui glisse vers l'onglet Collection (2e sur 5) avant le JiaStore. */}
-      {flyCard ? (() => {
-        const bottomPad = insets.bottom > 0 ? insets.bottom + 6 : 12;
-        const endX = 6 + 1.5 * (screenW - 12) / 5;        // centre de l'onglet Collection
-        const endY = screenH - (bottomPad + 32);
-        return (
+      {flyCard ? (
           <Animated.View
             pointerEvents="none"
             style={{
               position: 'absolute', left: 0, top: 0, zIndex: 60,
-              opacity: cardFly.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }),
+              opacity: Animated.multiply(
+                cardPop.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }),
+                cardX.interpolate({ inputRange: [0, 0.88, 1], outputRange: [1, 1, 0] }),
+              ),
               transform: [
-                { translateX: cardFly.interpolate({ inputRange: [0, 1], outputRange: [screenW / 2 - 70, endX - 70] }) },
-                { translateY: cardFly.interpolate({ inputRange: [0, 1], outputRange: [screenH * 0.40 - 55, endY - 55] }) },
-                { scale: cardFly.interpolate({ inputRange: [0, 1], outputRange: [1, 0.26] }) },
-                { rotate: cardFly.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-10deg'] }) },
+                { translateX: cardX.interpolate({ inputRange: [0, 1], outputRange: [screenW / 2 - 70, cardEnd.x - 70] }) },
+                { translateY: cardY.interpolate({ inputRange: [0, 1], outputRange: [screenH * 0.40 - 55, cardEnd.y - 55] }) },
+                { scale: Animated.multiply(
+                  cardPop.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }),
+                  cardX.interpolate({ inputRange: [0, 1], outputRange: [1, 0.24] }),
+                ) },
+                { rotate: cardX.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-10deg'] }) },
               ],
             }}
           >
@@ -775,12 +862,11 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
               {flyCard.pinyin ? <Text style={{ fontSize: 13, color: '#6c757d', marginTop: 4 }}>{flyCard.pinyin}</Text> : null}
             </View>
           </Animated.View>
-        );
-      })() : null}
+      ) : null}
 
       {/* Barre d'onglets qui se dévoile étape par étape (masquée pendant le quiz
           actif : le clavier la couvrirait et elle réduirait la place du quiz). */}
-      {barVisible && !quizCfg ? <PreviewTabBar cur={cur} insets={insets} t={t} extraRevealed={revealedTabs} /> : null}
+      {barVisible && !quizCfg ? <PreviewTabBar cur={cur} insets={insets} t={t} extraRevealed={revealedTabs} tabRefs={tabRefs} bumped={bumpedTab} /> : null}
 
       {/* Confettis de célébration sur la dernière étape (au-dessus du contenu). */}
       {cur === 'celebrate' ? <Confetti /> : null}
@@ -791,7 +877,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         selected={country}
         query={countryQuery}
         setQuery={setCountryQuery}
-        onPick={(code) => { setCountry(code); setPicking(false); setCountryQuery(''); }}
+        onPick={(code) => { fxTap(); setCountry(code); setPicking(false); setCountryQuery(''); }}
         onClose={() => { setPicking(false); setCountryQuery(''); }}
         t={t}
         insets={insets}
@@ -855,23 +941,44 @@ const PREVIEW_TABS = [
 ];
 const ACTIVE_BY_CUR = { search: 'add', packs: 'store', quiz: 'quiz', celebrate: 'duels' };
 
-function RevealTab({ revealed, children }) {
-  const v = useRef(new Animated.Value(revealed ? 1 : 0)).current;
+// fresh : onglet introduit par l'étape en cours → il « pop » même si la barre vient
+// d'être montée. bump : rebond quand la carte capturée y atterrit.
+function RevealTab({ revealed, fresh, bump, innerRef, children }) {
+  const v = useRef(new Animated.Value(revealed && !fresh ? 1 : 0)).current;
+  const b = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.spring(v, { toValue: revealed ? 1 : 0, friction: 7, tension: 80, useNativeDriver: true }).start();
+    Animated.spring(v, { toValue: revealed ? 1 : 0, friction: 5, tension: 90, useNativeDriver: true }).start();
   }, [revealed]);
+  useEffect(() => {
+    if (!bump) return;
+    Animated.sequence([
+      Animated.timing(b, { toValue: 1, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.spring(b, { toValue: 0, friction: 3.5, tension: 130, useNativeDriver: true }),
+    ]).start();
+  }, [bump]);
+  const scale = Animated.multiply(
+    v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }),
+    b.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] }),
+  );
   return (
-    <Animated.View style={{ flex: 1, height: 52, alignItems: 'center', justifyContent: 'center', gap: 3, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
-      {children}
-    </Animated.View>
+    <View ref={innerRef} collapsable={false} style={{ flex: 1 }}>
+      <Animated.View style={{ height: 52, alignItems: 'center', justifyContent: 'center', gap: 3, opacity: v, transform: [{ scale }] }}>
+        {children}
+      </Animated.View>
+    </View>
   );
 }
 
-function PreviewTabBar({ cur, insets, t, extraRevealed = [] }) {
+function PreviewTabBar({ cur, insets, t, extraRevealed = [], tabRefs, bumped }) {
+  // La barre monte depuis le bas à sa première apparition.
+  const rise = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(rise, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, []);
   const activeKey = ACTIVE_BY_CUR[cur] || null;
   const bottomPad = insets.bottom > 0 ? insets.bottom + 6 : 12;
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#ececf0', paddingTop: 8, paddingBottom: bottomPad }}>
+    <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#ececf0', paddingTop: 8, paddingBottom: bottomPad, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [100, 0] }) }] }}>
       <View style={{ flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 560, paddingHorizontal: 6 }}>
         {PREVIEW_TABS.map((tab) => {
           const revealed = orank(cur) >= orank(tab.revealKey) || extraRevealed.includes(tab.key);
@@ -879,7 +986,13 @@ function PreviewTabBar({ cur, insets, t, extraRevealed = [] }) {
           const color = active ? COLORS.jiayou : COLORS.muted;
           const Icon = tab.lib;
           return (
-            <RevealTab key={tab.key} revealed={revealed}>
+            <RevealTab
+              key={tab.key}
+              revealed={revealed}
+              fresh={tab.revealKey === cur && !extraRevealed.includes(tab.key)}
+              bump={bumped === tab.key}
+              innerRef={(n) => { if (tabRefs) tabRefs.current[tab.key] = n; }}
+            >
               {tab.char
                 ? <Text style={{ fontSize: 23, fontWeight: '800', lineHeight: 25, color }}>{tab.char}</Text>
                 : <Icon name={tab.icon} size={22} color={color} />}
@@ -888,7 +1001,7 @@ function PreviewTabBar({ cur, insets, t, extraRevealed = [] }) {
           );
         })}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -896,17 +1009,19 @@ function PreviewTabBar({ cur, insets, t, extraRevealed = [] }) {
 function HeaderStepper({ stepIdx, total }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      {Array.from({ length: total }).map((_, i) => (
-        <View
-          key={i}
-          style={{
-            height: 6, borderRadius: 20,
-            width: i === stepIdx ? 20 : 6,
-            backgroundColor: i <= stepIdx ? '#fff' : 'rgba(255,255,255,0.4)',
-          }}
-        />
-      ))}
+      {Array.from({ length: total }).map((_, i) => <StepDot key={i} active={i === stepIdx} done={i <= stepIdx} />)}
     </View>
+  );
+}
+
+// Largeur animée (JS driver : la largeur n'est pas animable en natif).
+function StepDot({ active, done }) {
+  const w = useRef(new Animated.Value(active ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(w, { toValue: active ? 1 : 0, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [active]);
+  return (
+    <Animated.View style={{ height: 6, borderRadius: 20, width: w.interpolate({ inputRange: [0, 1], outputRange: [6, 20] }), backgroundColor: done ? '#fff' : 'rgba(255,255,255,0.4)' }} />
   );
 }
 
