@@ -711,17 +711,19 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom - 91, alignItems: 'center' }}>
           <View style={{ width: 320, height: 320 }}>
             <NavBarLottie size={320} />
-            {/* Bulle BD : ellipse (cercle en scaleX) + queue de pastilles décroissantes
-                qui descend jusqu'à la tête du chat. Légère : contour clair, ombre douce. */}
-            <View style={{ position: 'absolute', left: 96, top: 10, width: 92, height: 92, borderRadius: 46, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e7ecf3', transform: [{ scaleX: 196 / 92 }], shadowColor: '#1a2540', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.09, shadowRadius: 12, elevation: 2 }} />
+            {/* Bulle BD : ovale (cercle en scaleX) + queue pleine qui s'affine jusqu'à
+                la tête du chat. La queue = cercles blancs décroissants qui se chevauchent
+                (fusion lisse, sans contour) ; dessinés AVANT l'ovale pour masquer la base. */}
+            <View style={{ position: 'absolute', left: 176, top: 82, width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', shadowColor: '#1a2540', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.11, shadowRadius: 11, elevation: 2 }} />
+            <View style={{ position: 'absolute', left: 201, top: 107, width: 28, height: 28, borderRadius: 14, backgroundColor: '#fff', shadowColor: '#1a2540', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.10, shadowRadius: 9, elevation: 2 }} />
+            <View style={{ position: 'absolute', left: 220, top: 128, width: 18, height: 18, borderRadius: 9, backgroundColor: '#fff' }} />
+            <View style={{ position: 'absolute', left: 233, top: 143, width: 11, height: 11, borderRadius: 5.5, backgroundColor: '#fff' }} />
+            <View style={{ position: 'absolute', left: 242, top: 154, width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' }} />
+            {/* l'ovale, par-dessus la base de la queue */}
+            <View style={{ position: 'absolute', left: 96, top: 10, width: 92, height: 92, borderRadius: 46, backgroundColor: '#fff', transform: [{ scaleX: 196 / 92 }], shadowColor: '#1a2540', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.13, shadowRadius: 13, elevation: 3 }} />
             <View style={{ position: 'absolute', left: 44, top: 10, width: 196, height: 92, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: '#51607a', textAlign: 'center', lineHeight: 18, paddingHorizontal: 22 }}>{tr('profile_bubble')}</Text>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: '#4a5878', textAlign: 'center', lineHeight: 18, paddingHorizontal: 24 }}>{tr('profile_bubble')}</Text>
             </View>
-            {/* pastilles de la queue (de la bulle vers le chat) */}
-            <View style={{ position: 'absolute', left: 198, top: 98, width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e7ecf3', transform: [{ scaleX: 1.25 }], shadowColor: '#1a2540', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 7, elevation: 2 }} />
-            <View style={{ position: 'absolute', left: 216, top: 120, width: 16, height: 16, borderRadius: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e7ecf3', transform: [{ scaleX: 1.2 }], shadowColor: '#1a2540', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.07, shadowRadius: 5, elevation: 2 }} />
-            <View style={{ position: 'absolute', left: 231, top: 138, width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e7ecf3', elevation: 1 }} />
-            <View style={{ position: 'absolute', left: 241, top: 150, width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e7ecf3', elevation: 1 }} />
           </View>
         </View>
       ) : null}
