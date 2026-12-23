@@ -48,6 +48,10 @@ const STRINGS = {
     s3_body: 'You just captured your first word for 3 coins — amazing! Jiayou is collaborative: you can also spend coins to capture packs created by other learners.',
     s3_packs: 'Most popular packs',
     s3_cta: 'Got it',
+    s3_starter_title: 'Your starter pack',
+    s3_starter_sub: '10 essential words to begin',
+    s3_starter_cta: 'Add it to my collection',
+    s3_starter_free: 'Free',
     s4_title: 'Your first words are ready',
     s4_body: 'We added 10 basic words to your collection. Time to learn! Quiz yourself to memorize them and earn coins.',
     s4_cta: 'Start my first quiz',
@@ -82,6 +86,10 @@ const STRINGS = {
     s3_body: 'Tu viens de capturer ton premier mot pour 3 pièces — génial ! Jiayou est collaboratif : tu peux aussi dépenser des pièces pour capturer des packs créés par d’autres élèves.',
     s3_packs: 'Les packs les plus populaires',
     s3_cta: 'Compris',
+    s3_starter_title: 'Ton pack de démarrage',
+    s3_starter_sub: '10 mots essentiels pour commencer',
+    s3_starter_cta: 'L’ajouter à ma collection',
+    s3_starter_free: 'Offert',
     s4_title: 'Tes premiers mots sont prêts',
     s4_body: 'On a ajouté 10 mots de base à ta collection. Place à l’apprentissage ! Fais un quiz pour les mémoriser et gagner des pièces.',
     s4_cta: 'Lancer mon premier quiz',
@@ -116,6 +124,10 @@ const STRINGS = {
     s3_body: '你刚刚花 3 枚金币收集了第一个词——太棒了！Jiayou 是协作式的：你还可以用金币收集其他学习者创建的词包。',
     s3_packs: '最受欢迎的词包',
     s3_cta: '明白了',
+    s3_starter_title: '你的入门词包',
+    s3_starter_sub: '10 个入门必备词',
+    s3_starter_cta: '加入我的收藏',
+    s3_starter_free: '免费',
     s4_title: '你的第一批词已就绪',
     s4_body: '我们为你的词库添加了 10 个基础词。开始学习吧！做个小测验来记住它们并赚取金币。',
     s4_cta: '开始我的第一个测验',
@@ -182,6 +194,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
   // Étape packs.
   const [packs, setPacks] = useState(null);
+  const [capturingStarter, setCapturingStarter] = useState(false);
+  const [starterIds, setStarterIds] = useState(null); // 10 mots du pack de démarrage
 
   // Étape quiz.
   const [seeding, setSeeding] = useState(false);
@@ -268,12 +282,24 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     goNext();
   }
 
+  // Étape packs : capturer le pack de démarrage (= seed des 10 mots) pour continuer.
+  async function captureStarterPack() {
+    if (capturingStarter) return;
+    setCapturingStarter(true);
+    try {
+      const d = await addStarterWords();
+      setStarterIds(d?.ids || []);
+      getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {});
+      goNext();
+    } catch { goNext(); } finally { setCapturingStarter(false); }
+  }
+
   async function startFirstQuiz() {
     if (seeding) return;
     setSeeding(true);
     try {
-      const d = await addStarterWords();
-      const ids = d?.ids || [];
+      let ids = starterIds;
+      if (!ids || !ids.length) { const d = await addStarterWords(); ids = d?.ids || []; }
       if (ids.length) setQuizCfg({ type: learningZh ? 'pinyin' : 'word', count: ids.length, ids, title: 'Jiayou' });
       else goNext();
     } catch { goNext(); } finally { setSeeding(false); }
@@ -448,11 +474,30 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 <Text style={bodyStyle}>{tr('s3_body')}</Text>
               </View>
 
-              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 20, marginBottom: 12, textAlign: 'center' }}>{tr('s3_packs')}</Text>
+              {/* Pack de démarrage (les 10 mots du test) — à capturer pour continuer. */}
+              <View style={{ marginTop: 22, borderRadius: 20, borderWidth: 2, borderColor: COLORS.jiayou, backgroundColor: COLORS.jiayouContainer, padding: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                  <View style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontSize: 26, fontWeight: '800', color: COLORS.jiayou }}>加</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <Text style={{ fontSize: 16, fontWeight: '800', color: '#1a1a2e' }}>{tr('s3_starter_title')}</Text>
+                      <View style={{ backgroundColor: COLORS.success, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+                        <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{tr('s3_starter_free')}</Text>
+                      </View>
+                    </View>
+                    <Text style={{ fontSize: 13, color: COLORS.muted, marginTop: 3 }}>{tr('s3_starter_sub')}</Text>
+                  </View>
+                </View>
+                <Button title={tr('s3_starter_cta')} icon="add-circle" size="lg" fullWidth loading={capturingStarter} onPress={captureStarterPack} style={{ marginTop: 14 }} />
+              </View>
+
+              {/* Découverte : packs populaires de la communauté (aperçu, scroll latéral). */}
+              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 24, marginBottom: 12, textAlign: 'center' }}>{tr('s3_packs')}</Text>
               {packs === null ? (
                 <ActivityIndicator color={COLORS.jiayou} style={{ marginVertical: 24 }} />
               ) : packs.length ? (
-                // Carrousel horizontal : plus de packs sans déborder verticalement.
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -466,8 +511,6 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   ))}
                 </ScrollView>
               ) : null}
-
-              <Button title={tr('s3_cta')} icon="arrow-forward" size="lg" onPress={goNext} style={{ marginTop: 24, alignSelf: 'center' }} />
             </View>
           )}
 
