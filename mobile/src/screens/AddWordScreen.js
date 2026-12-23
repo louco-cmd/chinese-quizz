@@ -39,7 +39,7 @@ function isChinese(s) {
   return /[一-鿿]/.test(s || '');
 }
 
-export default function AddWordScreen({ onBalanceChanged, initialQuery = '', subtitle, hint, onboarding = false }) {
+export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQuery = '', subtitle, hint, onboarding = false }) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [fontsLoaded] = useFonts({ LaBelleAurore_400Regular });
@@ -203,18 +203,26 @@ export default function AddWordScreen({ onBalanceChanged, initialQuery = '', sub
     const key = `${id}:${meaningId}`;
     setError('');
     setCaptured((c) => ({ ...c, [key]: 'loading' }));
+    // Onboarding : pas d'animation « Captured! » interne ; on ferme la popup et on
+    // délègue au parent (TutorialScreen) qui fait glisser la carte vers l'onglet
+    // Collection avant de passer à l'étape suivante.
+    const onboardingExit = () => {
+      const w = results.find((r) => r.id === id && r.meaning_id === meaningId) || null;
+      setShowResults(false);
+      onCaptured?.(w);
+    };
     try {
       await captureWord(id, meaningId);
       setCaptured((c) => ({ ...c, [key]: true }));
       onBalanceChanged?.(); // capturer coûte 3 coins → rafraîchir le solde du header
-      runCaptureSuccess();
+      if (onboarding) onboardingExit(); else runCaptureSuccess();
     } catch (e) {
       // En onboarding, capturer est la PORTE DE SORTIE : on avance même si le mot est
       // déjà possédé (le backend renvoie une erreur) → on simule le succès + solde.
       if (onboarding) {
         setCaptured((c) => ({ ...c, [key]: true }));
         onBalanceChanged?.();
-        runCaptureSuccess();
+        onboardingExit();
         return;
       }
       setCaptured((c) => ({ ...c, [key]: false }));
@@ -570,7 +578,7 @@ export default function AddWordScreen({ onBalanceChanged, initialQuery = '', sub
                           onEdit={() => openEdit(w)}
                           shine={i === activeIndex ? shine : null}
                           isZh={isZh}
-                          forceEdit={onboarding}
+                          hideEdit={onboarding}
                         />
                       </Animated.View>
                     );
@@ -798,7 +806,7 @@ function ModalInput({ noMargin, multiline, ...props }) {
   );
 }
 
-function BoosterCard({ w, exact, owned, capturing, onCapture, onEdit, shine, isZh = true, forceEdit = false }) {
+function BoosterCard({ w, exact, owned, capturing, onCapture, onEdit, shine, isZh = true, hideEdit = false }) {
   // Reflet : bande de lumière diagonale qui traverse la carte quand elle se cale.
   const shineTx = shine
     ? shine.interpolate({ inputRange: [0, 1], outputRange: [-90, CARD_W + 90] })
@@ -864,7 +872,7 @@ function BoosterCard({ w, exact, owned, capturing, onCapture, onEdit, shine, isZ
             <>Capture (3 <Feet size={13} color="#fff" />)</>
           </Button>
         )}
-        {(!owned || forceEdit) ? (
+        {(!owned && !hideEdit) ? (
           <Pressable onPress={onEdit} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingTop: 12 }}>
             <Ionicons name="pencil" size={13} color={COLORS.jiayou} />
             <Text style={{ color: COLORS.jiayou, fontSize: 13, fontWeight: '700' }}>Edit before capture</Text>

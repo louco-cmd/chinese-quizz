@@ -336,15 +336,23 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   }
 
   // Étape capture = la VRAIE home (AddWordScreen) embarquée → mêmes interactions.
-  // AddWordScreen appelle onBalanceChanged après une capture réussie : on avance
-  // alors (une seule fois), après avoir laissé jouer son animation « Captured! ».
+  // Capture du 1er mot : la carte GLISSE vers l'emplacement de l'onglet Collection
+  // (qui apparaît alors), puis on bascule sur le JiaStore (étape packs).
   const capturedOnceRef = useRef(false);
-  function onHomeCapture() {
-    getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {});
+  const [collectionRevealed, setCollectionRevealed] = useState(false);
+  const cardFly = useRef(new Animated.Value(0)).current;
+  const [flyCard, setFlyCard] = useState(null); // { chinese, pinyin } | null
+  function refreshBalance() { getMe().then((m) => setBalance(m?.balance ?? null)).catch(() => {}); }
+  function handleCaptured(w) {
+    refreshBalance();
     if (capturedOnceRef.current) return;
     capturedOnceRef.current = true;
     fxSuccess();
-    setTimeout(() => goNext(), 1100);
+    setCollectionRevealed(true); // l'onglet Collection pop → la carte y atterrit
+    setFlyCard({ chinese: w?.chinese || '', pinyin: w?.pinyin || '' });
+    cardFly.setValue(0);
+    Animated.timing(cardFly, { toValue: 1, duration: 860, easing: Easing.inOut(Easing.cubic), useNativeDriver: true })
+      .start(() => { setFlyCard(null); goNext(); });
   }
 
   // Étape packs : capturer le pack de démarrage (= seed des 10 mots) pour continuer.
@@ -412,7 +420,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
           // première capture (onHomeCapture).
           <View style={{ flex: 1 }}>
             <AddWordScreen
-              onBalanceChanged={onHomeCapture}
+              onBalanceChanged={refreshBalance}
+              onCaptured={handleCaptured}
               onboarding
               initialQuery="nihao"
               subtitle={tr('s2_capture_title')}
@@ -684,9 +693,36 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         </Animated.View>
       ) : null}
 
+      {/* Carte capturée qui glisse vers l'onglet Collection (2e sur 5) avant le JiaStore. */}
+      {flyCard ? (() => {
+        const bottomPad = insets.bottom > 0 ? insets.bottom + 6 : 12;
+        const endX = 6 + 1.5 * (screenW - 12) / 5;        // centre de l'onglet Collection
+        const endY = screenH - (bottomPad + 32);
+        return (
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute', left: 0, top: 0, zIndex: 60,
+              opacity: cardFly.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }),
+              transform: [
+                { translateX: cardFly.interpolate({ inputRange: [0, 1], outputRange: [screenW / 2 - 70, endX - 70] }) },
+                { translateY: cardFly.interpolate({ inputRange: [0, 1], outputRange: [screenH * 0.40 - 55, endY - 55] }) },
+                { scale: cardFly.interpolate({ inputRange: [0, 1], outputRange: [1, 0.26] }) },
+                { rotate: cardFly.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-10deg'] }) },
+              ],
+            }}
+          >
+            <View style={{ width: 140, backgroundColor: '#f4f7ff', borderRadius: 18, paddingVertical: 16, paddingHorizontal: 14, alignItems: 'center', borderWidth: 1.5, borderColor: COLORS.jiayou, shadowColor: '#0b1a40', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.3, shadowRadius: 22, elevation: 14 }}>
+              <Text style={{ fontSize: 36, fontWeight: '800', color: COLORS.jiayou }}>{flyCard.chinese}</Text>
+              {flyCard.pinyin ? <Text style={{ fontSize: 13, color: '#6c757d', marginTop: 4 }}>{flyCard.pinyin}</Text> : null}
+            </View>
+          </Animated.View>
+        );
+      })() : null}
+
       {/* Barre d'onglets qui se dévoile étape par étape (masquée pendant le quiz
           actif : le clavier la couvrirait et elle réduirait la place du quiz). */}
-      {barVisible && !quizCfg ? <PreviewTabBar cur={cur} insets={insets} t={t} /> : null}
+      {barVisible && !quizCfg ? <PreviewTabBar cur={cur} insets={insets} t={t} collectionForced={collectionRevealed} /> : null}
 
       {/* Confettis de célébration sur la dernière étape (au-dessus du contenu). */}
       {cur === 'celebrate' ? <Confetti /> : null}
@@ -773,14 +809,14 @@ function RevealTab({ revealed, children }) {
   );
 }
 
-function PreviewTabBar({ cur, insets, t }) {
+function PreviewTabBar({ cur, insets, t, collectionForced = false }) {
   const activeKey = ACTIVE_BY_CUR[cur] || null;
   const bottomPad = insets.bottom > 0 ? insets.bottom + 6 : 12;
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#ececf0', paddingTop: 8, paddingBottom: bottomPad }}>
       <View style={{ flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 560, paddingHorizontal: 6 }}>
         {PREVIEW_TABS.map((tab) => {
-          const revealed = orank(cur) >= orank(tab.revealKey);
+          const revealed = orank(cur) >= orank(tab.revealKey) || (collectionForced && tab.key === 'collection');
           const active = activeKey === tab.key;
           const color = active ? COLORS.jiayou : COLORS.muted;
           const Icon = tab.lib;
