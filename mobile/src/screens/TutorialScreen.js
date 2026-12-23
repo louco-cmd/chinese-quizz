@@ -711,14 +711,14 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom - 91, alignItems: 'center' }}>
           <View style={{ width: 320, height: 320 }}>
             <NavBarLottie size={320} />
-            {/* Bulle de BD : le chat « parle ». Encoche (queue) pointant vers lui. */}
-            <View style={{ position: 'absolute', top: 92, right: 36, alignItems: 'flex-end' }}>
-              <View style={{ backgroundColor: '#fff', borderRadius: 18, borderWidth: 2, borderColor: '#1a1a2e', paddingHorizontal: 15, paddingVertical: 10, maxWidth: 200, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.14, shadowRadius: 6, elevation: 4 }}>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: '#1a1a2e' }}>{tr('profile_bubble')}</Text>
+            {/* Bulle de BD légère : le chat « parle ». Placée haut pour ne pas le chevaucher. */}
+            <View style={{ position: 'absolute', top: 34, right: 40, alignItems: 'flex-end' }}>
+              <View style={{ backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#e7ecf3', paddingHorizontal: 14, paddingVertical: 9, maxWidth: 200, shadowColor: '#1a2540', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 2 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#51607a' }}>{tr('profile_bubble')}</Text>
               </View>
-              {/* queue : triangle foncé (contour) + triangle blanc (intérieur) */}
-              <View style={{ position: 'absolute', bottom: -13, right: 34, width: 0, height: 0, borderLeftWidth: 10, borderRightWidth: 10, borderTopWidth: 14, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#1a1a2e' }} />
-              <View style={{ position: 'absolute', bottom: -8, right: 37, width: 0, height: 0, borderLeftWidth: 7, borderRightWidth: 7, borderTopWidth: 10, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#fff' }} />
+              {/* queue fine : contour clair + intérieur blanc */}
+              <View style={{ position: 'absolute', bottom: -9, right: 34, width: 0, height: 0, borderLeftWidth: 8, borderRightWidth: 8, borderTopWidth: 10, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#e7ecf3' }} />
+              <View style={{ position: 'absolute', bottom: -6, right: 36, width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 8, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#fff' }} />
             </View>
           </View>
         </View>
