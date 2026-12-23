@@ -42,6 +42,8 @@ const STRINGS = {
     s2_capture: 'Capture',
     s2_searching: 'Searching…',
     s2_none: 'Try another spelling, e.g. “nihao”.',
+    s2_example: 'Try “nihao” — it becomes 你好 ✨',
+    s2_reopen: 'Review {word}',
     s3_title: 'A collaborative platform',
     s3_body: 'You just captured your first word for 3 coins — amazing! Jiayou is collaborative: you can also spend coins to capture packs created by other learners.',
     s3_packs: 'Packs from the community',
@@ -74,6 +76,8 @@ const STRINGS = {
     s2_capture: 'Capturer',
     s2_searching: 'Recherche…',
     s2_none: 'Essaie une autre orthographe, ex. « nihao ».',
+    s2_example: 'Essaie « nihao » — ça devient 你好 ✨',
+    s2_reopen: 'Revoir {word}',
     s3_title: 'Une plateforme collaborative',
     s3_body: 'Tu viens de capturer ton premier mot pour 3 pièces — génial ! Jiayou est collaboratif : tu peux aussi dépenser des pièces pour capturer des packs créés par d’autres élèves.',
     s3_packs: 'Des packs de la communauté',
@@ -106,6 +110,8 @@ const STRINGS = {
     s2_capture: '收集',
     s2_searching: '搜索中…',
     s2_none: '换个拼写试试，例如 “nihao”。',
+    s2_example: '试试 “nihao” — 会变成 你好 ✨',
+    s2_reopen: '查看 {word}',
     s3_title: '一个协作平台',
     s3_body: '你刚刚花 3 枚金币收集了第一个词——太棒了！Jiayou 是协作式的：你还可以用金币收集其他学习者创建的词包。',
     s3_packs: '来自社区的词包',
@@ -364,12 +370,16 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
           )}
 
           {cur === 'search' && (
-            <View>
+            <View style={{ alignItems: 'center' }}>
+              <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
+                <Ionicons name="search" size={40} color={COLORS.jiayou} />
+              </View>
               <Text style={titleStyle}>{tr('s2_title')}</Text>
               <Text style={bodyStyle}>{tr('s2_body')}</Text>
 
-              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 24, marginBottom: 10, textAlign: 'center' }}>{tr('s2_hint')}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'center', width: '100%', maxWidth: 440 }}>
+              {/* Champ + bouton empilés = plus clair et plus large. */}
+              <View style={{ width: '100%', maxWidth: 440, marginTop: 26 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 10, textAlign: 'center', textTransform: 'uppercase', letterSpacing: 0.5 }}>{tr('s2_hint')}</Text>
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
@@ -380,35 +390,28 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   placeholder="nihao"
                   placeholderTextColor="#adb5bd"
                   style={{
-                    flex: 1, minWidth: 0, height: 54, backgroundColor: '#fff', borderRadius: 27, paddingHorizontal: 24,
-                    fontSize: 18, textAlign: 'center', color: COLORS.jiayou, fontWeight: '500',
-                    shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.12, shadowRadius: 24, elevation: 5,
+                    height: 56, backgroundColor: '#fff', borderRadius: 28, paddingHorizontal: 24,
+                    fontSize: 19, textAlign: 'center', color: COLORS.jiayou, fontWeight: '600',
+                    shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 4,
                   }}
                 />
-                <Button icon="search" title={tr('s2_search')} onPress={doSearch} loading={searching} size="lg" style={{ marginLeft: 10 }} />
+                <Button icon="search" title={tr('s2_search')} onPress={doSearch} loading={searching} size="lg" fullWidth style={{ marginTop: 12 }} />
               </View>
 
-              <View style={{ marginTop: 20, minHeight: 150 }}>
+              {/* Zone d'état compacte : la capture se fait UNIQUEMENT via la popup. */}
+              <View style={{ marginTop: 18, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
                 {searching ? (
-                  <View style={{ alignItems: 'center', paddingVertical: 24 }}>
-                    <ActivityIndicator color={COLORS.jiayou} />
-                    <Text style={{ color: COLORS.muted, marginTop: 10 }}>{tr('s2_searching')}</Text>
-                  </View>
+                  <ActivityIndicator color={COLORS.jiayou} />
                 ) : result && !showCapture ? (
-                  <Pressable
-                    onPress={() => setShowCapture(true)}
-                    style={{ backgroundColor: '#f4f7ff', borderRadius: 20, padding: 22, alignItems: 'center', borderWidth: 1, borderColor: '#e3e8f7' }}
-                  >
-                    <Text style={{ fontSize: 44, fontWeight: '800', color: COLORS.jiayou }}>{result.chinese}</Text>
-                    {result.pinyin ? <Text style={{ color: '#6c757d', fontSize: 16, marginTop: 6 }}>{result.pinyin}</Text> : null}
-                    {result.english ? <Text style={{ color: '#1a1a2e', fontWeight: '700', fontSize: 16, marginTop: 6, textAlign: 'center' }}>{result.english}</Text> : null}
-                    <Button onPress={() => setShowCapture(true)} icon="add-circle" size="lg" style={{ marginTop: 18, alignSelf: 'center' }}>
-                      <>{tr('s2_capture')} (3 <Feet size={14} color="#fff" />)</>
-                    </Button>
+                  <Pressable onPress={() => setShowCapture(true)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, backgroundColor: COLORS.jiayouContainer }}>
+                    <Ionicons name="eye-outline" size={18} color={COLORS.jiayou} />
+                    <Text style={{ color: COLORS.jiayou, fontWeight: '700', fontSize: 15 }}>{tr('s2_reopen', { word: result.chinese })}</Text>
                   </Pressable>
                 ) : searched && !showCapture ? (
-                  <Text style={{ color: COLORS.muted, textAlign: 'center', paddingVertical: 24 }}>{tr('s2_none')}</Text>
-                ) : null}
+                  <Text style={{ color: COLORS.muted, textAlign: 'center' }}>{tr('s2_none')}</Text>
+                ) : (
+                  <Text style={{ color: COLORS.mutedLight, textAlign: 'center', fontSize: 14 }}>{tr('s2_example')}</Text>
+                )}
               </View>
 
               {/* Popup de capture réelle (-3 ₵), identique au reste de l'app. */}
