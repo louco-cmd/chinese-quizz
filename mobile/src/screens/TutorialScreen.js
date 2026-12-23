@@ -37,9 +37,10 @@ const STRINGS = {
     profile_name_required: 'Please enter your name.',
     s1_title: 'Hello {name}',
     s1_body: 'Here are some coins to start playing.',
-    s1_balance: 'your balance',
+    s1_balance: 'You received a transfer',
     s1_gift: 'Welcome gift 🎁',
-    s1_cta: 'Capture them',
+    s1_cta: 'Accept the coins',
+    s1_disclaimer: 'Coins are never related to real money',
     s2_title: 'Build your word collection',
     s2_body: 'Jiayou helps you build your own word database. Search a word, capture it, and start collecting.',
     s2_hint: 'Tap to search',
@@ -80,9 +81,10 @@ const STRINGS = {
     profile_name_required: 'Entre ton nom.',
     s1_title: 'Bonjour {name}',
     s1_body: 'Voici des pièces pour commencer à jouer.',
-    s1_balance: 'ton solde',
+    s1_balance: 'Tu as reçu un transfert',
     s1_gift: 'Cadeau de bienvenue 🎁',
-    s1_cta: 'Les récupérer',
+    s1_cta: 'Accepter les pièces',
+    s1_disclaimer: 'Les pièces ne sont jamais liées à de l’argent réel',
     s2_title: 'Construis ta collection de mots',
     s2_body: 'Jiayou t’aide à bâtir ta propre base de mots. Cherche un mot, capture-le, et commence ta collection.',
     s2_hint: 'Tape pour chercher',
@@ -123,9 +125,10 @@ const STRINGS = {
     profile_name_required: '请输入你的名字。',
     s1_title: '你好 {name}',
     s1_body: '送你一些金币，开始畅玩吧。',
-    s1_balance: '你的余额',
+    s1_balance: '你收到一笔转账',
     s1_gift: '欢迎礼物 🎁',
-    s1_cta: '收下它们',
+    s1_cta: '收下金币',
+    s1_disclaimer: '金币与真实货币无关',
     s2_title: '建立你的词库',
     s2_body: 'Jiayou 帮你建立自己的词库。搜索一个词，收集它，开始你的收藏。',
     s2_hint: '点击搜索',
@@ -516,14 +519,11 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                         ? <CountUp to={balance} duration={1200} style={{ fontSize: 60, fontWeight: '900', color: '#fff', letterSpacing: -1 }} />
                         : <Text style={{ fontSize: 60, fontWeight: '900', color: '#fff' }}>…</Text>}
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginTop: 16 }}>
-                      <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>{tr('s1_gift')}</Text>
-                    </View>
                   </LinearGradient>
                 </View>
               </EntranceView>
 
-              <Button title={tr('s1_cta')} icon="sparkles" size="lg" onPress={goNext} style={{ marginTop: 28, alignSelf: 'center' }} />
+              <Button title={tr('s1_cta')} size="lg" onPress={goNext} style={{ marginTop: 28, alignSelf: 'center' }} />
             </View>
           )}
 
@@ -621,6 +621,13 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         // juste au-dessus de la barre gestuelle.
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom - 91, alignItems: 'center' }}>
           <NavBarLottie size={320} />
+        </View>
+      ) : null}
+
+      {/* Étape coins : disclaimer légal en bas de l'écran. */}
+      {cur === 'welcome' ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 12, alignItems: 'center' }}>
+          <Text style={{ fontSize: 11, fontWeight: '600', color: COLORS.mutedLight, textAlign: 'center', letterSpacing: 0.3 }}>{tr('s1_disclaimer')}</Text>
         </View>
       ) : null}
 
