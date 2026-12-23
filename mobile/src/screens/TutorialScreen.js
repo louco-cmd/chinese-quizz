@@ -206,17 +206,23 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       return () => clearTimeout(id);
     }
   }, [kbHeight, cur]);
-  // Intro « Welcome to Jiayou » : splash bleu plein écran, logo en grand, puis le logo
-  // rétrécit en remontant vers sa place et les champs du profil apparaissent.
+  // Intro : le fond est tout bleu (exactement la couleur du logo) → le cercle du logo
+  // est d'abord camouflé. Puis « d'un coup » un liseret blanc détoure le logo (ringAnim),
+  // enfin le fond bleu se dissout et le logo rétrécit vers sa place pendant que les
+  // champs apparaissent (introAnim).
   const introAnim = useRef(new Animated.Value(0)).current; // 0 = splash, 1 = formulaire
+  const ringAnim = useRef(new Animated.Value(0)).current;  // apparition du liseret blanc
   const [introPlaying, setIntroPlaying] = useState(true);
   useEffect(() => {
     if (cur !== 'profile') { setIntroPlaying(false); return; }
-    const id = setTimeout(() => {
-      Animated.timing(introAnim, { toValue: 1, duration: 680, easing: Easing.inOut(Easing.cubic), useNativeDriver: true })
-        .start(({ finished }) => { if (finished) setIntroPlaying(false); });
-    }, 1150);
-    return () => clearTimeout(id);
+    const anim = Animated.sequence([
+      Animated.delay(650),
+      Animated.spring(ringAnim, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }),
+      Animated.delay(650),
+      Animated.timing(introAnim, { toValue: 1, duration: 720, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+    ]);
+    anim.start(({ finished }) => { if (finished) setIntroPlaying(false); });
+    return () => anim.stop();
   }, []);
   const S = STRINGS[lang] || STRINGS.en;
   const tr = (k, vars) => {
@@ -727,27 +733,40 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         </View>
       ) : null}
 
-      {/* Intro « Welcome to Jiayou » : splash plein écran, logo en grand qui rétrécit
-          vers sa place en haut du formulaire pendant que les champs apparaissent. */}
+      {/* Intro : fond bleu = couleur du logo (camouflage) → liseret blanc qui détoure
+          le logo d'un coup → le fond se dissout et le logo rejoint sa place. */}
       {cur === 'profile' && introPlaying ? (
         <Animated.View
           pointerEvents={introPlaying ? 'auto' : 'none'}
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 100, alignItems: 'center', justifyContent: 'center', opacity: introAnim.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 0, 0] }) }}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 100, alignItems: 'center', justifyContent: 'center' }}
         >
-          <LinearGradient colors={['#2e8bff', '#0a4fcf']} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-          <Animated.Image
-            source={require('../../assets/logo-jiayou.png')}
-            resizeMode="contain"
+          {/* fond bleu plein, exactement la teinte du logo → cercle invisible au départ */}
+          <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#0b6ffd', opacity: introAnim.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 0, 0] }) }} />
+          {/* bloc logo+liseret : bouge et rétrécit ensemble vers le haut */}
+          <Animated.View
             style={{
-              width: 150, height: 150,
-              shadowColor: '#fff', shadowOpacity: 0.5, shadowRadius: 26, shadowOffset: { width: 0, height: 0 },
+              width: 158, height: 158, alignItems: 'center', justifyContent: 'center',
               transform: [
                 { translateY: introAnim.interpolate({ inputRange: [0, 1], outputRange: [0, insets.top + 64 - screenH / 2] }) },
                 { scale: introAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0.48] }) },
               ],
             }}
-          />
-          <Animated.Text style={{ marginTop: 26, color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: 0.3, opacity: introAnim.interpolate({ inputRange: [0, 0.35], outputRange: [1, 0] }) }}>
+          >
+            {/* liseret blanc qui détoure le logo (apparaît d'un coup avec un léger pop) */}
+            <Animated.View
+              style={{
+                position: 'absolute', width: 158, height: 158, borderRadius: 79, borderWidth: 4, borderColor: '#fff',
+                opacity: Animated.multiply(ringAnim, introAnim.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0] })),
+                transform: [{ scale: ringAnim.interpolate({ inputRange: [0, 1], outputRange: [1.15, 1] }) }],
+              }}
+            />
+            <Animated.Image
+              source={require('../../assets/logo-jiayou.png')}
+              resizeMode="contain"
+              style={{ width: 150, height: 150, opacity: introAnim.interpolate({ inputRange: [0.7, 1], outputRange: [1, 0] }) }}
+            />
+          </Animated.View>
+          <Animated.Text style={{ position: 'absolute', top: '62%', color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: 0.3, opacity: Animated.multiply(ringAnim, introAnim.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0] })) }}>
             {tr('profile_welcome')}
           </Animated.Text>
         </Animated.View>
