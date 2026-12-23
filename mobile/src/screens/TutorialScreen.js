@@ -711,14 +711,10 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom - 91, alignItems: 'center' }}>
           <View style={{ width: 320, height: 320 }}>
             <NavBarLottie size={320} />
-            {/* Bulle BD : ovale (cercle en scaleX) + queue pleine qui s'affine jusqu'à
-                la tête du chat. La queue = cercles blancs décroissants qui se chevauchent
-                (fusion lisse, sans contour) ; dessinés AVANT l'ovale pour masquer la base. */}
-            <View style={{ position: 'absolute', left: 176, top: 82, width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', shadowColor: '#1a2540', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.11, shadowRadius: 11, elevation: 2 }} />
-            <View style={{ position: 'absolute', left: 201, top: 107, width: 28, height: 28, borderRadius: 14, backgroundColor: '#fff', shadowColor: '#1a2540', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.10, shadowRadius: 9, elevation: 2 }} />
-            <View style={{ position: 'absolute', left: 220, top: 128, width: 18, height: 18, borderRadius: 9, backgroundColor: '#fff' }} />
-            <View style={{ position: 'absolute', left: 233, top: 143, width: 11, height: 11, borderRadius: 5.5, backgroundColor: '#fff' }} />
-            <View style={{ position: 'absolute', left: 242, top: 154, width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' }} />
+            {/* Bulle BD : ovale (cercle en scaleX) + une queue triangulaire pleine
+                (astuce border-triangle RN, pas de SVG) qui pointe vers la tête du chat.
+                Dessinée AVANT l'ovale pour que la base du triangle passe sous l'ovale. */}
+            <View style={{ position: 'absolute', left: 184, top: 90, width: 0, height: 0, borderLeftWidth: 15, borderRightWidth: 15, borderTopWidth: 26, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#fff', transform: [{ rotate: '18deg' }] }} />
             {/* l'ovale, par-dessus la base de la queue */}
             <View style={{ position: 'absolute', left: 96, top: 10, width: 92, height: 92, borderRadius: 46, backgroundColor: '#fff', transform: [{ scaleX: 196 / 92 }], shadowColor: '#1a2540', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.13, shadowRadius: 13, elevation: 3 }} />
             <View style={{ position: 'absolute', left: 44, top: 10, width: 196, height: 92, alignItems: 'center', justifyContent: 'center' }}>
