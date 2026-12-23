@@ -430,15 +430,15 @@ export default function AddWordScreen({ onBalanceChanged, initialQuery = '', sub
 
           {error ? <Text style={{ color: '#fff', marginTop: 14, fontWeight: '600' }}>{error}</Text> : null}
 
-          {/* Onboarding : petite bulle de guidance fléchée vers le bouton loupe. */}
+          {/* Onboarding : bulle de guidance translucide (encoche intégrée pointant
+              vers le bouton loupe, fond blanc transparent, texte blanc). */}
           {hint && !showResults ? (
-            <View style={{ marginTop: 20, alignItems: 'flex-end', width: '86%', maxWidth: 440 }}>
-              <View style={{ alignItems: 'center', marginRight: BAR_H / 2 - 11 }}>
-                <Ionicons name="arrow-up" size={22} color="rgba(255,255,255,0.95)" />
-                <View style={{ marginTop: 2, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.18, shadowRadius: 14, elevation: 5 }}>
-                  <Ionicons name="search" size={15} color={COLORS.jiayou} />
-                  <Text style={{ color: COLORS.jiayou, fontWeight: '800', fontSize: 14 }}>{hint}</Text>
-                </View>
+            <View style={{ marginTop: 14, width: '86%', maxWidth: 440 }}>
+              {/* Encoche : triangle centré sous le centre du bouton loupe (à droite). */}
+              <View style={{ position: 'absolute', top: 0, right: BAR_H / 2 - 9, width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderBottomWidth: 10, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: 'rgba(255,255,255,0.22)' }} />
+              <View style={{ alignSelf: 'flex-end', marginTop: 9, backgroundColor: 'rgba(255,255,255,0.22)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <Ionicons name="search" size={15} color="#fff" />
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{hint}</Text>
               </View>
             </View>
           ) : null}

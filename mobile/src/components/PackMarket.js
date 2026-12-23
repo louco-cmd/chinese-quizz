@@ -9,12 +9,13 @@ import Feet from './Feet';
 import CatLoader from './CatLoader';
 import { ErrorRetry } from './ErrorRetry';
 
-export function PackCard({ pack, onPress }) {
+export function PackCard({ pack, onPress, fill = false }) {
   const { t } = useT();
   const soon = (pack.word_count || 0) === 0;
   return (
     <Pressable onPress={soon ? undefined : () => onPress(pack)} style={{ flex: 1, marginBottom: 18, opacity: soon ? 0.75 : 1 }}>
-      <View style={{ backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', ...SHADOW_CARD }}>
+      {/* fill : la carte remplit la hauteur de la rangée (grille à hauteurs égales). */}
+      <View style={{ backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', ...SHADOW_CARD, ...(fill ? { flex: 1 } : null) }}>
         {(() => {
           const pal = packPalette(pack);
           const glyph = packGlyph(pack);

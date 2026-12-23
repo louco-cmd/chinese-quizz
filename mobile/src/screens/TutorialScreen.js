@@ -428,7 +428,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                       </View>
                     );
                   }
-                  return <PackCard pack={item} onPress={() => {}} />;
+                  return <PackCard pack={item} onPress={() => {}} fill />;
                 }}
               />
               {/* Fondu au blanc : la liste continue mais la page ne scrolle pas. */}
