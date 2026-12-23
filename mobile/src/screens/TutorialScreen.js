@@ -597,7 +597,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       {/* Étape profile : le chat endormi de la nav-bar (navbar-char), posé sur le
           bord bas de l'écran — même perso que la home. pointerEvents none. */}
       {cur === 'profile' ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: -28, bottom: insets.bottom - 18, alignItems: 'flex-start' }}>
+        // La lottie a beaucoup de vide sous le chat → on descend la boîte pour que
+        // le chat vienne se poser pile sur le bord bas (le vide passe hors écran).
+        <View pointerEvents="none" style={{ position: 'absolute', left: -24, right: -24, bottom: insets.bottom - 175, alignItems: 'center' }}>
           <NavBarLottie size={320} />
         </View>
       ) : null}
