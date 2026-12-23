@@ -417,9 +417,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
               <Text style={titleStyle}>{tr('s2_title')}</Text>
               <Text style={bodyStyle}>{tr('s2_body')}</Text>
 
-              {/* Champ + bouton empilés = plus clair et plus large. */}
+              {/* Champ + bouton empilés. Le bouton Search gère seul le chargement,
+                  et ouvre directement la popup de capture quand un mot est trouvé. */}
               <View style={{ width: '100%', maxWidth: 440, marginTop: 26 }}>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 10, textAlign: 'center', textTransform: 'uppercase', letterSpacing: 0.5 }}>{tr('s2_hint')}</Text>
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
@@ -438,20 +438,13 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 <Button icon="search" title={tr('s2_search')} onPress={doSearch} loading={searching} size="lg" fullWidth style={{ marginTop: 12 }} />
               </View>
 
-              {/* Zone d'état compacte : la capture se fait UNIQUEMENT via la popup. */}
-              <View style={{ marginTop: 18, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-                {searching ? (
-                  <ActivityIndicator color={COLORS.jiayou} />
-                ) : result && !showCapture ? (
-                  <Pressable onPress={() => setShowCapture(true)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, backgroundColor: COLORS.jiayouContainer }}>
-                    <Ionicons name="eye-outline" size={18} color={COLORS.jiayou} />
-                    <Text style={{ color: COLORS.jiayou, fontWeight: '700', fontSize: 15 }}>{tr('s2_reopen', { word: result.chinese })}</Text>
-                  </Pressable>
-                ) : searched && !showCapture ? (
-                  <Text style={{ color: COLORS.muted, textAlign: 'center' }}>{tr('s2_none')}</Text>
-                ) : (
+              {/* Une seule ligne d'aide : exemple au départ, sinon message « aucun mot ». */}
+              <View style={{ marginTop: 16, minHeight: 22, justifyContent: 'center' }}>
+                {!searching && searched && !result ? (
+                  <Text style={{ color: COLORS.muted, textAlign: 'center', fontSize: 14 }}>{tr('s2_none')}</Text>
+                ) : !searched ? (
                   <Text style={{ color: COLORS.mutedLight, textAlign: 'center', fontSize: 14 }}>{tr('s2_example')}</Text>
-                )}
+                ) : null}
               </View>
 
               {/* Popup de capture réelle (-3 ₵), identique au reste de l'app. */}
