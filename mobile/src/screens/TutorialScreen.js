@@ -51,7 +51,7 @@ const STRINGS = {
     s3_cta: 'Got it',
     s3_starter_title: 'Your starter pack',
     s3_starter_sub: '10 essential words to begin',
-    s3_starter_cta: 'Add it to my collection',
+    s3_starter_cta: 'Capture to continue',
     s3_starter_free: 'Free',
     s4_title: 'Your first words are ready',
     s4_body: 'We added 10 basic words to your collection. Time to learn! Quiz yourself to memorize them and earn coins.',
@@ -91,7 +91,7 @@ const STRINGS = {
     s3_cta: 'Compris',
     s3_starter_title: 'Ton pack de démarrage',
     s3_starter_sub: '10 mots essentiels pour commencer',
-    s3_starter_cta: 'L’ajouter à ma collection',
+    s3_starter_cta: 'Capturer pour continuer',
     s3_starter_free: 'Offert',
     s4_title: 'Tes premiers mots sont prêts',
     s4_body: 'On a ajouté 10 mots de base à ta collection. Place à l’apprentissage ! Fais un quiz pour les mémoriser et gagner des pièces.',
@@ -131,7 +131,7 @@ const STRINGS = {
     s3_cta: '明白了',
     s3_starter_title: '你的入门词包',
     s3_starter_sub: '10 个入门必备词',
-    s3_starter_cta: '加入我的收藏',
+    s3_starter_cta: '收集并继续',
     s3_starter_free: '免费',
     s4_title: '你的第一批词已就绪',
     s4_body: '我们为你的词库添加了 10 个基础词。开始学习吧！做个小测验来记住它们并赚取金币。',
@@ -369,9 +369,12 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             <View style={{ flex: 1, marginTop: 18, overflow: 'hidden' }}>
               {/* ScrollView (scroll désactivé) = contexte d'auto-hauteur pour que les
                   PackCard (flex:1) se rendent ; le fondu + overflow clippent le bas. */}
-              <ScrollView scrollEnabled={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+              <ScrollView scrollEnabled={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                {/* Pack de démarrage : même carte que les autres, mais SON propre
+                    bouton « capture to continue » (seul moyen d'avancer). */}
                 <View style={{ width: '48%' }}>
-                  <PackCard pack={starterPack} onPress={() => {}} />
+                  <PackCard pack={starterPack} onPress={captureStarterPack} />
+                  <Button title={tr('s3_starter_cta')} icon="add-circle" size="sm" fullWidth loading={capturingStarter} onPress={captureStarterPack} style={{ marginTop: -8, marginBottom: 14 }} />
                 </View>
                 {(packs || []).map((p) => (
                   <View key={p.id} style={{ width: '48%' }}>
@@ -386,8 +389,6 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 96 }}
               />
             </View>
-
-            <Button title={tr('s3_starter_cta')} icon="add-circle" size="lg" fullWidth loading={capturingStarter} onPress={captureStarterPack} style={{ marginTop: 6 }} />
           </View>
         ) : (
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: barVisible ? 110 : 28 + insets.bottom, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
