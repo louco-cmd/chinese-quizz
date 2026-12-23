@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList, Easing, useWindowDimensions, Keyboard, Platform } from 'react-native';
+import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator, Animated, Modal, FlatList, Easing, useWindowDimensions, Keyboard, Platform, Image } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -32,6 +32,7 @@ const STRINGS = {
   en: {
     profile_title: 'Welcome to Jiayou!',
     profile_body: 'Let’s get you set up. What should we call you?',
+    profile_bubble: 'How should I call you?',
     profile_name_label: 'Your name',
     profile_name_ph: 'Your name…',
     profile_cta: 'Let’s start',
@@ -75,6 +76,7 @@ const STRINGS = {
   },
   fr: {
     profile_title: 'Bienvenue sur Jiayou !',
+    profile_bubble: 'Comment je t’appelle ?',
     profile_body: 'Faisons connaissance. Comment doit-on t’appeler ?',
     profile_name_label: 'Ton nom',
     profile_name_ph: 'Ton nom…',
@@ -119,6 +121,7 @@ const STRINGS = {
   },
   zh: {
     profile_title: '欢迎来到 Jiayou！',
+    profile_bubble: '我该怎么称呼你？',
     profile_body: '先来认识一下。我们该怎么称呼你？',
     profile_name_label: '你的名字',
     profile_name_ph: '你的名字…',
@@ -528,14 +531,14 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         ) : (
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: (barVisible ? 110 : 28 + insets.bottom) + (cur === 'profile' && kbHeight > 0 ? kbHeight + 24 : 0), justifyContent: cur === 'profile' && kbHeight > 0 ? 'flex-start' : 'center' }}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: (barVisible ? 110 : 28 + insets.bottom) + (cur === 'profile' && kbHeight > 0 ? kbHeight + 24 : 0), justifyContent: cur === 'profile' ? 'flex-start' : 'center' }}
           keyboardShouldPersistTaps="handled"
         >
           {cur === 'profile' && (
             <View style={{ alignItems: 'center' }}>
-              <Text style={titleStyle}>{tr('profile_title')}</Text>
-              <Text style={bodyStyle}>{tr('profile_body')}</Text>
-              <View style={{ width: '100%', maxWidth: 420, marginTop: 28 }}>
+              {/* Petit logo à la place des titres. */}
+              <Image source={require('../../assets/icon.png')} style={{ width: 64, height: 64, borderRadius: 16, marginTop: 4, marginBottom: 6 }} resizeMode="contain" />
+              <View style={{ width: '100%', maxWidth: 420, marginTop: 10 }}>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{tr('profile_name_label')}</Text>
                 <TextInput
                   value={name}
@@ -706,7 +709,18 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         // 97px de vide sous la boîte. bottom = insets.bottom + 6 − 97 pose les pattes
         // juste au-dessus de la barre gestuelle.
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom - 91, alignItems: 'center' }}>
-          <NavBarLottie size={320} />
+          <View style={{ width: 320, height: 320 }}>
+            <NavBarLottie size={320} />
+            {/* Bulle de BD : le chat « parle ». Encoche (queue) pointant vers lui. */}
+            <View style={{ position: 'absolute', top: 92, right: 36, alignItems: 'flex-end' }}>
+              <View style={{ backgroundColor: '#fff', borderRadius: 18, borderWidth: 2, borderColor: '#1a1a2e', paddingHorizontal: 15, paddingVertical: 10, maxWidth: 200, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.14, shadowRadius: 6, elevation: 4 }}>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: '#1a1a2e' }}>{tr('profile_bubble')}</Text>
+              </View>
+              {/* queue : triangle foncé (contour) + triangle blanc (intérieur) */}
+              <View style={{ position: 'absolute', bottom: -13, right: 34, width: 0, height: 0, borderLeftWidth: 10, borderRightWidth: 10, borderTopWidth: 14, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#1a1a2e' }} />
+              <View style={{ position: 'absolute', bottom: -8, right: 37, width: 0, height: 0, borderLeftWidth: 7, borderRightWidth: 7, borderTopWidth: 10, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#fff' }} />
+            </View>
+          </View>
         </View>
       ) : null}
 
