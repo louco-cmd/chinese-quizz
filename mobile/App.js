@@ -156,6 +156,12 @@ function App() {
     }
   }, []);
 
+  // Solde connu d'un écran (achat de pack) → header à jour tout de suite. Référence stable :
+  // PackMarket s'en sert comme dépendance d'effet.
+  const setHeaderBalance = useCallback((balance) => {
+    if (balance != null) setProfile((p) => (p ? { ...p, balance } : p));
+  }, []);
+
   // Rafraîchit UNIQUEMENT le solde/plan (léger), sans la logique de routage de
   // loadProfile. Le solde change depuis beaucoup d'endroits (quiz, duel, capture,
   // achat pack, enveloppe) → sinon le header reste souvent en retard.
@@ -441,7 +447,7 @@ function App() {
       case 'admin-stats': return <AdminStatsScreen onBack={() => setTab('settings')} />;
       case 'bank': return <BankScreen onBack={() => setTab(bankReturn)} />;
       case 'pricing': return <PricingScreen onBack={() => setTab(bankReturn)} isPremium={!!profile?.isPremium} onPurchased={() => loadProfile({ route: false })} />;
-      case 'store': return <StoreScreen onCreate={() => { setEditPack(null); setTab('create-pack'); }} canCreate onStartQuiz={startPackQuiz} onEditPack={startEditPack} onUpgrade={() => { setBankReturn('store'); setTab('pricing'); }} initialSort={storeSort} onSortConsumed={() => setStoreSort(null)} />;
+      case 'store': return <StoreScreen onBalance={setHeaderBalance} onCreate={() => { setEditPack(null); setTab('create-pack'); }} canCreate onStartQuiz={startPackQuiz} onEditPack={startEditPack} onUpgrade={() => { setBankReturn('store'); setTab('pricing'); }} initialSort={storeSort} onSortConsumed={() => setStoreSort(null)} />;
       case 'create-pack': return <CreatePackScreen editPack={editPack} learningLang={profile?.learning_lang || 'zh'} nativeLang={profile?.native_lang || 'en'} onBack={() => { setEditPack(null); setTab('store'); }} onCreated={() => { setEditPack(null); setTab('store'); }} />;
       case 'import': return <ImportWordsScreen onBack={() => setTab(bankReturn)} onDone={() => setTab('add')} />;
       case 'writing': return <WritingPracticeScreen onBack={() => setTab('settings')} />;

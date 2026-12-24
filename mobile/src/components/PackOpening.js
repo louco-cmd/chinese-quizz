@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Animated, Easing, StyleSheet, useWindowDimensions } from 'react-native';
 import { COLORS } from '../theme';
-import { fxTap, fxImpact } from '../onboardingFx';
+import { fxTap, fxImpact, fxSuccess } from '../onboardingFx';
 import { tintOf } from './StarterWords';
+import { Confetti } from './quizJuice';
 
 // Ouverture d'un pack : la carte grandit depuis sa place dans la grille (`from`), ses mots
 // défilent un par un, puis elle plonge vers `to` (onglet Collection). Un tap passe la suite.
+// Avec `finale` (fonction qui reçoit `close`), elle s'arrête d'abord sur cet écran de fin ;
+// close(fn) la fait plonger puis appelle fn. `total` : mots du pack si on n'en montre que
+// quelques-uns. `cover` / `coverBg` : illustration du pack.
 //   from : { x, y, w } centre + largeur de la carte · to : { x, y } centre visé
 const MOVE = 270; // glissement d'un mot au suivant
 const HOLD = 150; // temps de lecture une fois centré
 const ITEM = 156;
 
-export default function PackOpening({ words, title, skipLabel, from, to, onDone }) {
+export default function PackOpening({ words, total = words.length, title, cover, coverBg = COLORS.jiayouContainer, skipLabel, from, to, finale, onDone }) {
   const { width, height } = useWindowDimensions();
   const cardW = Math.min(width - 48, 360);
   const cardH = 330;
@@ -20,7 +24,9 @@ export default function PackOpening({ words, title, skipLabel, from, to, onDone 
   const open = useRef(new Animated.Value(0)).current;  // grille → centre
   const pos = useRef(new Animated.Value(-1)).current;  // mot centré (−1 : hors champ à droite)
   const dive = useRef(new Animated.Value(0)).current;  // centre → onglet
+  const end = useRef(new Animated.Value(0)).current;   // écran de fin
   const [shown, setShown] = useState(0);
+  const [done, setDone] = useState(false);
   const timer = useRef(null);
   const ending = useRef(false);
   const alive = useRef(true);
@@ -28,11 +34,21 @@ export default function PackOpening({ words, title, skipLabel, from, to, onDone 
   const later = (ms, fn) => { timer.current = setTimeout(fn, ms); };
 
   function finish() {
+    if (!finale) { close(onDone); return; }
+    if (done || ending.current) return;
+    clearTimeout(timer.current);
+    setShown(total);
+    setDone(true);
+    fxSuccess();
+    Animated.spring(end, { toValue: 1, friction: 6, tension: 90, useNativeDriver: true }).start();
+  }
+
+  function close(then) {
     if (ending.current) return;
     ending.current = true;
     clearTimeout(timer.current);
     Animated.timing(dive, { toValue: 1, duration: 620, easing: Easing.in(Easing.back(1.2)), useNativeDriver: true })
-      .start(() => { if (alive.current) onDone(); });
+      .start(() => { if (alive.current) then(); });
   }
 
   function show(i) {
@@ -73,10 +89,10 @@ export default function PackOpening({ words, title, skipLabel, from, to, onDone 
           ],
         }}
       >
-        <View style={{ height: 88, backgroundColor: COLORS.jiayouContainer, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20 }}>
-          <Text allowFontScaling={false} style={{ fontSize: 38, fontWeight: '700', color: COLORS.jiayou }}>汉</Text>
+        <View style={{ height: 88, backgroundColor: coverBg, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20 }}>
+          {cover || <Text allowFontScaling={false} style={{ fontSize: 38, fontWeight: '700', color: COLORS.jiayou }}>汉</Text>}
           <Text numberOfLines={2} style={{ flex: 1, fontSize: 18, fontWeight: '800', color: '#1a1a2e' }}>{title}</Text>
-          <Text style={{ fontSize: 14, fontWeight: '800', color: COLORS.jiayou }}>{shown}/{words.length}</Text>
+          <Text style={{ fontSize: 14, fontWeight: '800', color: COLORS.jiayou }}>{shown}/{total}</Text>
         </View>
 
         <Animated.View
@@ -100,8 +116,15 @@ export default function PackOpening({ words, title, skipLabel, from, to, onDone 
           })}
         </Animated.View>
 
-        <Text style={{ textAlign: 'center', fontSize: 12, fontWeight: '600', color: COLORS.mutedLight, paddingBottom: 14 }}>{skipLabel}</Text>
+        <Text style={{ textAlign: 'center', fontSize: 12, fontWeight: '600', color: COLORS.mutedLight, paddingBottom: 14 }}>{done ? ' ' : skipLabel}</Text>
+
+        {done ? (
+          <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 88, bottom: 0, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, opacity: end.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], ...clamp }), transform: [{ scale: end.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] }}>
+            {finale(close)}
+          </Animated.View>
+        ) : null}
       </Animated.View>
+      {done ? <Confetti count={30} /> : null}
     </Pressable>
   );
 }
