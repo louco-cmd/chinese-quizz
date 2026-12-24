@@ -8,6 +8,7 @@ import useAndroidBack from '../useAndroidBack';
 import { Button } from '../ui';
 import { COLORS, TAB_CLEARANCE } from '../theme';
 import CatLoader from '../components/CatLoader';
+import NotifAsk from '../components/NotifAsk';
 import PlayBoard from '../components/quiz/PlayBoard';
 import { isZhLearning } from '../langs';
 import { registerPositiveMoment } from '../reviewPrompt';
@@ -203,6 +204,7 @@ export default function QuizPlayScreen({ config, onExit, onComplete, hideTopBar 
                 </ScrollView>
               </EntranceView>
             ) : null}
+            <NotifAsk where="quiz" style={{ marginTop: 26 }} />
             {/* Boutons empilés */}
             <View style={{ width: '100%', marginTop: 36 }}>
               <Button title={tr('qp_new_quiz')} onPress={restart} fullWidth style={{ justifyContent: 'center', paddingVertical: 15 }} />

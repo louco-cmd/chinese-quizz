@@ -8,6 +8,7 @@ import useAndroidBack from '../useAndroidBack';
 import { Button, Modal } from '../ui';
 import { COLORS } from '../theme';
 import CatLoader from '../components/CatLoader';
+import NotifAsk from '../components/NotifAsk';
 import PlayBoard from '../components/quiz/PlayBoard';
 import { isZhLearning } from '../langs';
 import { registerPositiveMoment } from '../reviewPrompt';
@@ -218,6 +219,7 @@ export default function DuelPlayScreen({ duelId, onExit, onOpenDetail, onRematch
                   <Text style={{ fontSize: 13.5, color: COLORS.muted, fontWeight: '600', marginTop: 4 }}>{money.label}</Text>
                 </View>
               )}
+              {completed ? null : <NotifAsk where="duel" name={duel.opponent_name} style={{ marginTop: 26 }} />}
               <View style={{ width: '100%', marginTop: 32 }}>
                 {completed && onRematch && duel.opponent_id ? (
                   <Button title={tr('dp_rematch')} icon="flash" onPress={() => onRematch({ id: duel.opponent_id, name: duel.opponent_name })} fullWidth style={{ justifyContent: 'center', paddingVertical: 15 }} />

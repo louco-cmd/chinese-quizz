@@ -64,8 +64,22 @@ export function addNotificationResponseListener(handler) {
   return () => { try { sub?.remove?.(); } catch { /* noop */ } };
 }
 
-// Demande la permission et renvoie le token Expo Push (ou null). À envoyer au backend.
-export async function registerForPush() {
+// Autorisation du téléphone : 'granted' | 'askable' (on peut encore demander) | 'blocked'
+// (refusé, seuls les réglages du téléphone peuvent changer ça) | 'unavailable'.
+export async function pushState() {
+  const m = mods();
+  if (!m || !m.Device.isDevice) return 'unavailable';
+  try {
+    const p = await m.Notifications.getPermissionsAsync();
+    if (p.status === 'granted') return 'granted';
+    return p.canAskAgain === false ? 'blocked' : 'askable';
+  } catch { return 'unavailable'; }
+}
+
+// Renvoie le token Expo Push (ou null), à envoyer au backend. N'affiche la demande du
+// téléphone que si `ask` : au lancement on se contente d'une autorisation déjà donnée,
+// la question se pose au bon moment (cf. notifAsk.js).
+export async function registerForPush({ ask = false } = {}) {
   const m = mods();
   if (!m) return null;
   const { Notifications, Device, Constants } = m;
@@ -73,7 +87,7 @@ export async function registerForPush() {
     if (!Device.isDevice) return null; // émulateur sans services push
     const existing = await Notifications.getPermissionsAsync();
     let status = existing.status;
-    if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
+    if (status !== 'granted' && ask) status = (await Notifications.requestPermissionsAsync()).status;
     if (status !== 'granted') return null;
 
     if (Platform.OS === 'android') {

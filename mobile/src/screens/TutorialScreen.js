@@ -13,6 +13,8 @@ import { fxTap, fxImpact, fxSuccess } from '../onboardingFx';
 import { PackCard } from '../components/PackMarket';
 import LogoIntro from '../components/LogoIntro';
 import CoinBurst from '../components/CoinBurst';
+import NotifAsk from '../components/NotifAsk';
+import { snooze } from '../notifAsk';
 import { centerIn, measureNode } from '../measureNode';
 import WordCapturePopup from '../components/WordCapturePopup';
 import Header from '../components/Header';
@@ -272,6 +274,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   const [me, setMe] = useState(initialProfile);
   const [balance, setBalance] = useState(null);
   const [finishing, setFinishing] = useState(false);
+  // Fin d'onboarding : on propose le rappel de demain. null = carte absente.
+  const [notif, setNotif] = useState(null); // null | 'shown' | 'on'
 
   // Étape coins : une gerbe de pièces file vers le solde du header, qui apparaît et se
   // remplit à la première arrivée ; puis on passe à l'étape suivante.
@@ -407,6 +411,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     // Dernier clic « Enter Jiayou » : pas de haptic ni de son (le succès a déjà été
     // joué à l'arrivée sur l'étape celebrate) → entrée dans l'app en douceur.
     setFinishing(true);
+    if (notif === 'shown') snooze(); // entre sans répondre = « plus tard »
     try { await completeTutorial(); } catch { /* non bloquant */ }
     onDone?.();
   }
@@ -829,8 +834,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
               <Text style={titleStyle}>{tr('s5_title')}</Text>
               <Text style={bodyStyle}>{tr('s5_body')}</Text>
 
-              {/* La boucle du jeu, résumée : ce que l'élève vient de faire. */}
-              <EntranceView delay={160} style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', marginTop: 20, width: '100%', maxWidth: 360 }}>
+              {/* La boucle du jeu, résumée : ce que l'élève vient de faire. Laisse la place au
+                  rappel de demain quand on le propose : une seule chose à lire. */}
+              {notif ? null : <EntranceView delay={160} style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', marginTop: 20, width: '100%', maxWidth: 360 }}>
                 {[['add-circle', 's5_step_capture'], ['school', 's5_step_quiz'], [null, 's5_step_coins']].map(([icon, k], i) => (
                   <View key={k} style={{ flex: 1, flexDirection: 'row' }}>
                     {i ? <Ionicons name="chevron-forward" size={16} color={COLORS.mutedLight} style={{ marginTop: 14, marginHorizontal: -8 }} /> : null}
@@ -842,7 +848,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                     </View>
                   </View>
                 ))}
-              </EntranceView>
+              </EntranceView>}
 
               {/* Résultat du quiz + prime gagnée (compteurs animés). */}
               {quizResult ? (
@@ -861,7 +867,10 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 </EntranceView>
               ) : null}
 
-              <Button title={tr('s5_cta')} icon="rocket" size="lg" loading={finishing} onPress={finish} style={{ marginTop: 30, alignSelf: 'center' }} />
+              <NotifAsk where="welcome" always showLater={false} style={{ marginTop: 22 }}
+                onShown={(v) => setNotif(v ? 'shown' : null)} onDone={(r) => setNotif(r === 'on' ? 'on' : null)} />
+
+              <Button title={tr('s5_cta')} icon="rocket" size="lg" variant={notif === 'shown' ? 'secondary' : 'primary'} loading={finishing} onPress={finish} style={{ marginTop: notif ? 18 : 30, alignSelf: 'center' }} />
             </View>
           )}
         </ScrollView>

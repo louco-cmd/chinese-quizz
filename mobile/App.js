@@ -54,6 +54,9 @@ import ReviewPromptSheet from './src/components/ReviewPromptSheet';
 import { setReviewPromptHandler } from './src/reviewPrompt';
 import { checkStoreUpdate } from './src/appUpdate';
 import CatLoader from './src/components/CatLoader';
+import NotifAsk from './src/components/NotifAsk';
+import BottomSheet from './src/ui/BottomSheet';
+import { askState, snooze } from './src/notifAsk';
 import Coachmarks from './src/components/Coachmarks';
 import VideoCallScreen from './src/screens/VideoCallScreen';
 
@@ -101,6 +104,7 @@ function App() {
   const [showIg, setShowIg] = useState(false); // drawer « suivez-nous sur Instagram » (1×/user)
   const [showReview, setShowReview] = useState(false); // sheet « note l'app »
   const igHandledRef = useRef(false);
+  const [notifSheet, setNotifSheet] = useState(false); // rappel « active les notifications » à l'ouverture
   const [updateUrl, setUpdateUrl] = useState(null); // build store plus récent → popup incitative
   const [lang, setLang] = useState('en'); // langue de l'interface (en | zh | fr)
   const [refCode, setRefCode] = useState(null); // code de parrainage capté (?ref=)
@@ -126,6 +130,18 @@ function App() {
     checkStoreUpdate().then((url) => { if (url) setUpdateUrl(url); });
   }, []);
 
+  // Rappel à l'ouverture pour ceux qui n'ont pas activé les notifications : jamais le premier
+  // jour, une fois par lancement au plus, et au rythme de notifAsk.js.
+  const notifChecked = useRef(false);
+  useEffect(() => {
+    if (!authed || !profile?.has_seen_tutorial || flow || notifChecked.current) return undefined;
+    const id = setTimeout(async () => {
+      notifChecked.current = true;
+      if (await askState({ minAge: 1 })) setNotifSheet(true);
+    }, 2500);
+    return () => clearTimeout(id);
+  }, [authed, profile?.has_seen_tutorial, flow]);
+
   // Charge le profil et calcule l'aiguillage initial (sauf si `route:false`,
   // p.ex. quand on rejoue un flow depuis les réglages).
   const loadProfile = useCallback(async ({ route = true } = {}) => {
@@ -134,7 +150,8 @@ function App() {
       const me = await getMe();
       setProfile(me);
       configurePurchases(me.id); // lie les achats in-app (RevenueCat) au compte
-      // Enregistre le token de push natif (no-op sur web / build sans le module).
+      // Enregistre le token si les notifications sont déjà autorisées. Ne demande rien ici :
+      // la question se pose après le 1er quiz, puis à intervalles (src/notifAsk.js).
       registerForPush().then((tok) => { if (tok) savePushToken(tok).catch(() => {}); }).catch(() => {});
       if (route) {
         // Élève : onboarding + tutoriel FUSIONNÉS → le tutoriel collecte le nom
@@ -607,6 +624,12 @@ function App() {
           onViewAll={() => { setTrophyQueue([]); setBankReturn(tab); setTab('trophies'); }}
         />
         <InstagramPromoSheet visible={showIg} onClose={dismissIg} onFollow={dismissIg} />
+        <BottomSheet
+          visible={notifSheet && tab === 'add' && !flow && !showCoachmarks && !showIg && !trophyQueue.length && !envelopes.length && !paywall && !needCoins && !updateUrl}
+          onClose={() => { setNotifSheet(false); snooze(); }}
+        >
+          <NotifAsk where="open" always style={{ alignSelf: 'center', marginBottom: 8 }} onDone={(r) => setTimeout(() => setNotifSheet(false), r === 'on' ? 1400 : 0)} />
+        </BottomSheet>
         {/* Attend son tour : jamais par-dessus un tutoriel ou un autre popup. */}
         <ReviewPromptSheet visible={showReview && !flow && !showCoachmarks && !showIg && !trophyQueue.length && !envelopes.length && !paywall && !needCoins && !updateUrl} onClose={() => setShowReview(false)} />
       </SafeAreaProvider>

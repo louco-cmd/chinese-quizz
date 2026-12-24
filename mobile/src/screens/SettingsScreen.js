@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import SettingsGroup from '../components/settings/SettingsGroup';
 import SettingsRow from '../components/settings/SettingsRow';
 import { openStoreReview } from '../reviewPrompt';
+import { enablePush } from '../notifAsk';
 import Toggle from '../ui/Toggle';
 import { ErrorRetry } from '../components/ErrorRetry';
 // Design-system : Modal (= Popup), Button, Badge.
@@ -309,7 +310,7 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
             <SettingsRow
               icon="notifications" iconColor="#198754" iconBg="#e8f5e9"
               label={t('set_push')} sub={t('set_push_sub')}
-              right={<Toggle value={s.notifications_enabled} onValueChange={(v) => patch({ notifications_enabled: v })} />}
+              right={<Toggle value={s.notifications_enabled} onValueChange={(v) => { patch({ notifications_enabled: v }); if (v) enablePush(); }} />}
             />
             <View style={{ opacity: s.notifications_enabled ? 1 : 0.45 }} pointerEvents={s.notifications_enabled ? 'auto' : 'none'}>
               <SettingsRow
