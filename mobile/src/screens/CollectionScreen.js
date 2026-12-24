@@ -4,30 +4,23 @@ import {
   useWindowDimensions, Platform, ActivityIndicator, ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { speak as ttsspeak, stop as ttsstop } from '../tts';
 import { Loading, ErrorRetry } from '../components/ErrorRetry';
 import { Button, Modal, Banner } from '../ui';
 import WrappedShareDrawer from '../share/WrappedShareDrawer';
 import { wrappedBannerVisible } from '../share/wrappedConfig';
-import HanziStroke from '../components/HanziStroke';
-import { evoStops, EvolutionHero, EraSlider } from '../components/CharEvolution';
+import CharSheet from '../components/CharSheet';
+import { EntranceView } from '../components/quizJuice';
+import useSpeak from '../useSpeak';
+import { fxTap } from '../onboardingFx';
 import { COLORS, SHADOW_CARD_FLAT, TAB_CLEARANCE } from '../theme';
 import { useT } from '../i18n';
 import useAndroidBack from '../useAndroidBack';
-import { getCollection, updateWord, deleteWord, bulkDeleteWords, notifyUpgrade, getCharacter, getMe, getPurchasedPacks, getMyPacks, getPinyin, captureWord } from '../api';
+import { getCollection, updateWord, deleteWord, bulkDeleteWords, notifyUpgrade, getMe, getPurchasedPacks, getMyPacks, getPinyin } from '../api';
 import { langMeta } from '../langs';
-import CatLoader from '../components/CatLoader';
 import { ttsFor } from '../langs';
-
-async function speak(t, lang = 'zh-CN', cbs = {}) {
-  if (!t) { cbs.onDone?.(); return; }
-  await ttsspeak(t, lang, { rate: cbs.rate ?? 1.0, onStart: cbs.onStart, onDone: cbs.onDone, onError: cbs.onDone });
-}
 
 // Majuscule sur la 1re lettre de l'anglais (cosmétique).
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-// Caractère Han unifié (pour n'afficher l'ordre des traits que sur les hanzi).
-const isHanChar = (s) => !!s && /[㐀-鿿]/.test(s);
 // Contient au moins un caractère chinois (pour l'auto-génération du pinyin).
 const isChinese = (s) => /[一-鿿]/.test(s || '');
 
@@ -111,37 +104,10 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
   const [selected, setSelected] = useState([]); // ids sélectionnés
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [charInfo, setCharInfo] = useState(null); // { char, loading, data }
-  const [eraValue, setEraValue] = useState(0); // position du slider « time machine »
-  // À l'ouverture d'un caractère : slider positionné sur le MODERNE (dernier stop).
-  useEffect(() => {
-    const evo = charInfo?.data?.evolution;
-    if (evo && evo.length) {
-      const hasTrad = !!charInfo?.data?.traditional;
-      setEraValue(evo.length + (hasTrad ? 1 : 0)); // stops = [...eras, (trad?), modern] → index du dernier (moderne)
-    }
-  }, [charInfo?.char, charInfo?.data]);
+  const [openChar, setOpenChar] = useState(null); // caractère affiché dans CharSheet
+  const [revealed, setRevealed] = useState(null); // carte dont on a dévoilé la traduction
   const [busy, setBusy] = useState(false);
-  const [speakingKey, setSpeakingKey] = useState(null); // bouton audio en cours ('card'|'char')
-
-  // Lance la lecture vocale avec loader : `key` identifie le bouton qui montre le
-  // spinner jusqu'à la fin (la 1re lecture est lente le temps d'init du moteur TTS).
-  // Ré-appui rapide sur LE MÊME bouton (< 4 s) → relit plus lentement (aide à
-  // distinguer les sons). Un appui après ce délai repart à vitesse normale.
-  const lastPlayRef = useRef({ key: null, text: null, at: 0 });
-  function play(text, lang, key) {
-    if (!text) return;
-    const now = Date.now();
-    const prev = lastPlayRef.current;
-    const rapid = prev.key === key && prev.text === text && now - prev.at < 4000;
-    lastPlayRef.current = { key, text, at: now };
-    setSpeakingKey(key);
-    const clear = () => setSpeakingKey((k) => (k === key ? null : k));
-    speak(text, lang, { rate: rapid ? 0.5 : 1.0, onDone: clear }).catch(clear);
-  }
-
-  // Coupe la lecture si on quitte l'écran.
-  useEffect(() => () => { ttsstop(); }, []);
+  const { speaking: speakingKey, play } = useSpeak();
 
   const screenFade = useRef(new Animated.Value(1)).current;  // change de vue
   // Rétrécissement (fuite en arrière) synchronisé avec le fondu de vue.
@@ -370,34 +336,6 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
   }, [switchView]);
 
 
-  async function openChar(ch) {
-    setCharInfo({ char: ch, loading: true, data: null });
-    try {
-      const { character } = await getCharacter(ch);
-      setCharInfo({ char: ch, loading: false, data: character });
-    } catch {
-      setCharInfo({ char: ch, loading: false, data: null });
-    }
-  }
-
-  const [capturingChar, setCapturingChar] = useState(false);
-  // Capture le caractère actuellement ouvert dans la popup (s'il n'est pas possédé).
-  async function captureCurrentChar() {
-    const d = charInfo?.data;
-    if (!d || !d.id || d.owned || capturingChar) return;
-    setCapturingChar(true);
-    try {
-      await captureWord(d.id, d.meaning_id);
-      setCharInfo((ci) => (ci ? { ...ci, data: { ...ci.data, owned: true } } : ci));
-      load(); // rafraîchit la collection en arrière-plan
-    } catch (e) {
-      // Solde insuffisant → la popup « gagner des pièces » est gérée globalement.
-      if (e?.status !== 402 && !e?.data?.insufficient) console.warn('capture char failed:', e?.message);
-    } finally {
-      setCapturingChar(false);
-    }
-  }
-
   function openEdit(word) {
     // Sens multiples (chinois ET anglais) stockés séparés par '/' en base → listes.
     const enList = (word.english || '').split('/').map((s) => s.trim()).filter(Boolean);
@@ -492,6 +430,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
 
   // Réf de la FlatList horizontale paginée (vue carte).
   const cardListRef = useRef(null);
+  const scrollX = useRef(new Animated.Value(Math.max(0, idx) * itemW)).current;
   // Geste vertical « swipe up → liste » posé autour de la liste (la FlatList gère
   // l'horizontal ; on ne capte QUE le vertical vers le haut, sans bloquer le scroll).
   const upPan = useRef(
@@ -702,6 +641,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
   // dessous) : pas de callbacks de layout (sinon ils écraseraient l'état de la
   // carte du dessus), caractères non cliquables. Le reste est identique.
   const renderFace = (word, interactive) => {
+    const cardKey = `${word.id}:${word.meaning_id}`;
     const chars = Array.from(word.chinese || '');
     const n = chars.length;
     const zhSize = n <= 1 ? 88 : n <= 2 ? 76 : n <= 4 ? 58 : n <= 8 ? 42
@@ -718,9 +658,9 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' }}>
         {chars.map((ch, i) =>
           interactive ? (
-            <Pressable key={i} onPress={() => openChar(ch)}>
+            <CharButton key={i} onPress={() => { fxTap(); setOpenChar(ch); }}>
               <Text allowFontScaling={false} style={glyphStyle(size)}>{ch}</Text>
-            </Pressable>
+            </CharButton>
           ) : (
             <Text allowFontScaling={false} key={i} style={glyphStyle(size)}>{ch}</Text>
           )
@@ -731,7 +671,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
       <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 24, padding: 18, ...SHADOW_CARD_FLAT }}>
         {/* haut : picto score + HSK */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <Text style={{ fontSize: 22 }}>{scorePicto(word.score || 0)}</Text>
+          <KnowledgePill score={word.score || 0} label={tr(KNOWLEDGE.find((k) => k.key === bucketOf(word.score || 0)).lk)} />
           {learningLang === 'zh' ? (
             <View style={{ borderWidth: 1, borderColor: COLORS.line, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
               <Text style={{ fontSize: 11, color: COLORS.muted, fontWeight: '600' }}>HSK : {word.hsk || tr('qz_street')}</Text>
@@ -755,14 +695,25 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
               {word.chinese}
             </Text>
           )}
+          {isZh && interactive ? (
+            <Pressable onPress={() => { fxTap(); setOpenChar(chars.find(isChinese) || chars[0]); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={tr('co_time_machine')}
+              style={{ position: 'absolute', top: 8, right: 8, width: 30, height: 30, borderRadius: 15, backgroundColor: '#fff3e0', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="hourglass-outline" size={16} color="#c2410c" />
+            </Pressable>
+          ) : null}
         </View>
 
         {/* Réponse (masquable) = traduction native + description. */}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingHorizontal: 6, paddingTop: 16 }}>
-          {hideTranslation ? (
-            <Text style={{ color: COLORS.mutedLight, fontStyle: 'italic' }}>{tr('co_translation_hidden')}</Text>
+          {hideTranslation && revealed !== cardKey ? (
+            // Mode « je me teste » : un tap dévoile cette carte seulement.
+            <Pressable onPress={() => { fxTap(); setRevealed(cardKey); }} accessibilityRole="button"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#f0f5ff', borderRadius: 16, paddingVertical: 16, paddingHorizontal: 22, marginTop: 4 }}>
+              <Ionicons name="eye-outline" size={19} color={COLORS.jiayou} />
+              <Text style={{ color: COLORS.jiayou, fontWeight: '700', fontSize: 15 }}>{tr('co_tap_reveal')}</Text>
+            </Pressable>
           ) : (
-            <>
+            <EntranceView key={hideTranslation ? 'shown' : 'plain'} style={{ alignSelf: 'stretch', alignItems: 'center' }}>
               {/* Alignement décidé par la LONGUEUR (pas par onTextLayout) : sinon la
                   mesure change textAlign après le 1er rendu → la carte « vibre ». */}
               <Text
@@ -777,7 +728,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
               >
                 {descriptionText || (onboarding ? '' : tr('co_no_description'))}
               </Text>
-            </>
+            </EntranceView>
           )}
         </View>
 
@@ -789,7 +740,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
               : <Ionicons name="volume-medium" size={22} color={COLORS.jiayou} />}
           </Pressable>
           <Pressable
-            onPress={() => setHideTranslation((h) => !h)}
+            onPress={() => { fxTap(); setRevealed(null); setHideTranslation((h) => !h); }}
             style={{ ...circleBtn, width: undefined, borderRadius: 22, flexDirection: 'row', gap: 6, paddingHorizontal: 14 }}
           >
             <Ionicons name={hideTranslation ? 'eye' : 'eye-off'} size={18} color={COLORS.muted} />
@@ -853,8 +804,10 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
           cardW + CARD_GAP ; snap par item (snapToInterval) et inset latéral pour
           centrer la carte courante. */}
       <View {...upPan.panHandlers} style={{ width, height: cardH }}>
-        <FlatList
+        <Animated.FlatList
           ref={cardListRef}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true })}
+          scrollEventThrottle={16}
           data={deck}
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -872,163 +825,42 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
           contentContainerStyle={{ paddingHorizontal: cardSide }}
           onMomentumScrollEnd={(e) => {
             const i = Math.round(e.nativeEvent.contentOffset.x / itemW);
-            if (i !== idx && i >= 0 && i < len) setIdx(i);
+            if (i !== idx && i >= 0 && i < len) { fxTap(); setIdx(i); setRevealed(null); }
           }}
           onScrollToIndexFailed={({ index }) => {
             setTimeout(() => cardListRef.current?.scrollToIndex({ index, animated: false }), 50);
           }}
           style={{ width, height: cardH }}
-          renderItem={({ item }) => (
-            <View style={{ width: itemW, height: cardH, paddingHorizontal: CARD_GAP / 2 }}>
-              {renderFace(item, true)}
-            </View>
-          )}
+          renderItem={({ item, index }) => {
+            // La carte centrée est droite et grande ; ses voisines penchent un peu, en retrait.
+            const tilt = (side, mid, other) => scrollX.interpolate({ inputRange: [(index - 1) * itemW, index * itemW, (index + 1) * itemW], outputRange: [side, mid, other], extrapolate: 'clamp' });
+            return (
+              <Animated.View style={{ width: itemW, height: cardH, paddingHorizontal: CARD_GAP / 2, transform: [{ scale: tilt(0.92, 1, 0.92) }, { rotate: tilt('3deg', '0deg', '-3deg') }] }}>
+                {renderFace(item, true)}
+              </Animated.View>
+            );
+          }}
         />
       </View>
 
       {/* contrôles nav : ‹  compteur  › — flèches aux bords, compteur centré entre elles. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: cardW, marginTop: 20 }}>
         {onboarding ? <NextStepArrow label={onboarding.nextLabel} onPress={onboarding.onNext} /> : (
-        <Pressable onPress={() => scrollToIdx(idx - 1)} style={{ width: 46, height: 46, borderRadius: 999, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable disabled={idx <= 0} onPress={() => scrollToIdx(idx - 1)} style={{ opacity: idx <= 0 ? 0.3 : 1, width: 46, height: 46, borderRadius: 999, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="chevron-back" size={22} color="#fff" />
         </Pressable>
         )}
         <Text numberOfLines={1} style={{ flex: 1, textAlign: 'center', marginHorizontal: 8, color: COLORS.mutedLight, fontSize: 12 }}>
           {(idx % len) + 1} / {len}{onboarding ? '' : ` · ${tr('co_swipe_list')}`}
         </Text>
-        <Pressable disabled={!!onboarding} onPress={() => scrollToIdx(idx + 1)} style={{ opacity: onboarding ? 0.3 : 1, width: 46, height: 46, borderRadius: 999, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable disabled={idx >= len - 1} onPress={() => scrollToIdx(idx + 1)} style={{ opacity: idx >= len - 1 ? 0.3 : 1, width: 46, height: 46, borderRadius: 999, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="chevron-forward" size={22} color="#fff" />
         </Pressable>
       </View>
 
       {filterPopup}
 
-      {/* ── Popup sens d'un caractère ── */}
-      <Modal visible={!!charInfo} onClose={() => setCharInfo(null)} maxWidth={340}>
-        <View style={{ alignItems: 'center' }}>
-          {/* HSK en pastille verte, en haut à droite. */}
-          {charInfo?.data?.hsk ? (
-            <View style={{ alignSelf: 'flex-end', backgroundColor: '#d8ebd9', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 6 }}>
-              <Text style={{ color: '#5c8163', fontSize: 16, fontWeight: '600' }}>hsk {charInfo.data.hsk}</Text>
-            </View>
-          ) : null}
-
-          {/* Héros : si des formes historiques existent (EVOBC) → glyphe « time machine »
-              piloté par le slider (cross-fade). Sinon le caractère animé (ordre des
-              traits) pour un hanzi, ou le glyphe statique. */}
-          {charInfo?.data?.evolution?.length ? (
-            <View style={{ alignItems: 'center', marginTop: charInfo?.data?.hsk ? 0 : 8 }}>
-              <EvolutionHero char={charInfo.char} trad={charInfo.data.traditional} stops={evoStops(charInfo.data.evolution, !!charInfo.data.traditional)} value={eraValue} size={150} />
-            </View>
-          ) : isHanChar(charInfo?.char) ? (
-            <View style={{ alignItems: 'center', marginTop: charInfo?.data?.hsk ? 0 : 8 }}>
-              <HanziStroke char={charInfo.char} size={150} />
-            </View>
-          ) : (
-            <Text style={{ fontSize: 52, fontWeight: '800', color: '#1a1a2e', marginTop: 8 }}>{charInfo?.char}</Text>
-          )}
-
-          {charInfo?.loading ? (
-            <View style={{ marginTop: 12, alignItems: 'center' }}><CatLoader size={80} /></View>
-          ) : charInfo?.data ? (
-            <>
-              {/* Pinyin (petit, noir) + audio, puis traduction (gros, bleu). */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
-                {charInfo.data.pinyin ? (
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: '#1a1a2e' }}>{charInfo.data.pinyin}</Text>
-                ) : null}
-                <Pressable onPress={() => play(charInfo?.char, 'zh-CN', 'char')}
-                  style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: COLORS.jiayouContainer, alignItems: 'center', justifyContent: 'center' }}>
-                  {speakingKey === 'char'
-                    ? <ActivityIndicator size="small" color={COLORS.jiayou} />
-                    : <Ionicons name="volume-medium" size={16} color={COLORS.jiayou} />}
-                </Pressable>
-              </View>
-              <Text style={{ fontSize: charInfo.data.english_fallback ? 19 : 30, fontWeight: '800', color: COLORS.jiayou, marginTop: 8, textAlign: 'center' }}>{charInfo.data.english || tr('co_no_translation')}</Text>
-              {charInfo.data.english_fallback ? (
-                <Text style={{ fontSize: 11, color: COLORS.mutedLight, marginTop: 4, textAlign: 'center' }}>{tr('co_en_gloss')}</Text>
-              ) : null}
-
-              {/* Slider « time machine » : remonte le caractère vers ses formes anciennes. */}
-              {charInfo.data.evolution?.length ? (
-                <View style={{ width: '100%', marginTop: 14 }}>
-                  <EraSlider stops={evoStops(charInfo.data.evolution, !!charInfo.data.traditional)} value={eraValue} onChange={setEraValue} />
-                </View>
-              ) : null}
-
-              {/* Carte grise : Étymologie. On préfère `etym_note` (explication enrichie,
-                  prête à afficher) ; à défaut on retombe sur l'ancien rendu type-aware. */}
-              {(() => {
-                const note = charInfo.data.etym_note;
-                const e = charInfo.data.etymology;
-                const picto = e && e.type === 'pictophonetic' && (e.semantic || e.phonetic);
-                if (!note && (!e || (!picto && !e.hint))) return null;
-                return (
-                  <View style={{ marginTop: 16, width: '100%', backgroundColor: '#f1f3f5', borderRadius: 18, padding: 16 }}>
-                    <Text style={{ fontSize: 18, fontWeight: '800', color: '#1a1a2e', marginBottom: 6 }}>{tr('co_etymology')}</Text>
-                    {note ? (
-                      <Text style={{ fontSize: 15, color: '#333', lineHeight: 21 }}>{note}</Text>
-                    ) : picto ? (
-                      <>
-                        {e.semantic ? (
-                          <Text style={{ fontSize: 15, color: '#333', lineHeight: 21 }}>
-                            {tr('co_ety_meaning')}: <Text style={{ fontWeight: '700', color: '#1a1a2e' }}>{e.semantic}</Text>{e.hint ? ` (${e.hint})` : ''}
-                          </Text>
-                        ) : null}
-                        {e.phonetic ? (
-                          <Text style={{ fontSize: 15, color: '#333', lineHeight: 21, marginTop: 2 }}>
-                            {tr('co_ety_sound')}: <Text style={{ fontWeight: '700', color: '#1a1a2e' }}>{e.phonetic}</Text>
-                          </Text>
-                        ) : null}
-                      </>
-                    ) : (
-                      <Text style={{ fontSize: 15, color: '#333', lineHeight: 21 }}>{e.hint}</Text>
-                    )}
-                  </View>
-                );
-              })()}
-
-              {/* Composition : DISCRÈTE et non-cliquable (façon maquette) — label + petits
-                  glyphes séparés par des points. */}
-              {(() => {
-                const comps = [];
-                if (charInfo.data.radical) comps.push(charInfo.data.radical);
-                (charInfo.data.components || []).forEach((c) => { if (!comps.includes(c)) comps.push(c); });
-                if (!comps.length) return null;
-                return (
-                  <View style={{ marginTop: 14, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Text style={{ fontSize: 15, color: COLORS.muted }}>{tr('co_composition')}</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, justifyContent: 'flex-end' }}>
-                      {comps.map((c, i) => (
-                        <View key={c} style={{ flexDirection: 'row', alignItems: 'center' }}>
-                          {i > 0 ? <Text style={{ fontSize: 13, color: '#c4c9d2', marginHorizontal: 8 }}>·</Text> : null}
-                          <Text style={{ fontSize: 22, color: '#1a1a2e', fontWeight: '600' }}>{c}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-                );
-              })()}
-
-              {/* Attribution discrète des sources (makemeahanzi, etc.) → page Credits. */}
-              {!onboarding && (charInfo.data.etym_note || charInfo.data.radical || (charInfo.data.components || []).length) ? (
-                <Pressable onPress={() => { setCharInfo(null); onOpenCredits?.(); }} hitSlop={6} style={{ marginTop: 18 }}>
-                  <Text style={{ fontSize: 11.5, color: COLORS.mutedLight, textAlign: 'center' }}>{tr('co_credits_link')}</Text>
-                </Pressable>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <Text style={{ color: COLORS.mutedLight, marginTop: 12 }}>{tr('co_char_not_registered')}</Text>
-              <Pressable onPress={() => play(charInfo?.char, 'zh-CN', 'char')} style={[circleBtn, { marginTop: 16 }]}>
-                {speakingKey === 'char'
-                  ? <ActivityIndicator size="small" color={COLORS.jiayou} />
-                  : <Ionicons name="volume-medium" size={20} color={COLORS.jiayou} />}
-              </Pressable>
-            </>
-          )}
-        </View>
-      </Modal>
+      <CharSheet char={openChar} onClose={() => setOpenChar(null)} onOpenCredits={onboarding ? null : onOpenCredits} />
 
       {/* ── Popup réglages (edit / delete) ── */}
       <Modal visible={menuOpen} onClose={() => setMenuOpen(false)} maxWidth={300}>
@@ -1142,6 +974,32 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
         </View>
       </Modal>
     </Animated.View>
+  );
+}
+
+// Caractère de la carte : s'enfonce sous le doigt, il est touchable.
+function CharButton({ onPress, children }) {
+  const v = useRef(new Animated.Value(1)).current;
+  const to = (toValue) => Animated.spring(v, { toValue, friction: 4, tension: 160, useNativeDriver: true }).start();
+  return (
+    <Pressable onPress={onPress} onPressIn={() => to(0.86)} onPressOut={() => to(1)} accessibilityRole="button">
+      <Animated.View style={{ transform: [{ scale: v }] }}>{children}</Animated.View>
+    </Pressable>
+  );
+}
+
+// Où en est ce mot : emoji, palier et petite jauge.
+function KnowledgePill({ score, label }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Text style={{ fontSize: 22 }}>{scorePicto(score)}</Text>
+      <View>
+        <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#1a1a2e' }}>{label}</Text>
+        <View style={{ width: 64, height: 5, borderRadius: 3, backgroundColor: '#e8edf5', marginTop: 3, overflow: 'hidden' }}>
+          <View style={{ width: `${Math.max(4, Math.min(100, score))}%`, height: 5, borderRadius: 3, backgroundColor: score >= 75 ? COLORS.success : COLORS.jiayou }} />
+        </View>
+      </View>
+    </View>
   );
 }
 

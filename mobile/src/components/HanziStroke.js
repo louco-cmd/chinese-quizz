@@ -27,7 +27,8 @@ const loader = (c, onLoad, onErr) =>
     .then((r) => { if (!r.ok) throw new Error('http'); return r.json(); })
     .then(onLoad).catch(() => onErr && onErr());
 
-export default function HanziStroke({ char, size = 150 }) {
+// `replayKey` : le changer rejoue les traits.
+export default function HanziStroke({ char, size = 150, replayKey = 0 }) {
   const ref = useRef(null);
   const writerRef = useRef(null);
 
@@ -49,6 +50,7 @@ export default function HanziStroke({ char, size = 150 }) {
   }, [char, size]);
 
   const replay = () => { try { writerRef.current?.animateCharacter?.(); } catch { /* noop */ } };
+  useEffect(() => { if (replayKey) replay(); }, [replayKey]);
 
   return (
     <Pressable onPress={replay}>

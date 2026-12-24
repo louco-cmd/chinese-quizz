@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Pressable, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme';
@@ -55,13 +55,16 @@ const html = (size) => `<!doctype html><html><head>
   post({type:'ready'});
 </script></body></html>`;
 
-export default function HanziStroke({ char, size = 150 }) {
+// `replayKey` : le changer rejoue les traits.
+export default function HanziStroke({ char, size = 150, replayKey = 0 }) {
   const ref = useRef(null);
   const ready = useRef(false);
   const [failed, setFailed] = useState(false);
   const WebView = getWebView();
 
   const send = (obj) => ref.current?.injectJavaScript(`onMsg({data:${JSON.stringify(JSON.stringify(obj))}});true;`);
+
+  useEffect(() => { if (replayKey && ready.current) send({ cmd: 'replay' }); }, [replayKey]);
 
   function onMessage(e) {
     let d; try { d = JSON.parse(e.nativeEvent.data); } catch { return; }
