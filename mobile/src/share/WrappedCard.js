@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import { View, Text, Image } from 'react-native';
 
-const LOGO = require('../../assets/logo-jiayou.png');
+const LOGO = require('../../assets/logo-cat.png');
 const BG = require('../../assets/wrapped-bg.jpg'); // halos bleu/orange du Figma, tramés pour éviter les bandes
 
 // ─────────────────────────────────────────────────────────────────────────────
