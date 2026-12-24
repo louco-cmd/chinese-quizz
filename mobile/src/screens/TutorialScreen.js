@@ -13,7 +13,7 @@ import { fxTap, fxImpact, fxSuccess } from '../onboardingFx';
 import { PackCard } from '../components/PackMarket';
 import LogoIntro from '../components/LogoIntro';
 import CoinBurst from '../components/CoinBurst';
-import { centerIn } from '../measureNode';
+import { centerIn, measureNode } from '../measureNode';
 import WordCapturePopup from '../components/WordCapturePopup';
 import Header from '../components/Header';
 import QuizPlayScreen from './QuizPlayScreen';
@@ -21,6 +21,7 @@ import AddWordScreen from './AddWordScreen';
 import CollectionScreen from './CollectionScreen';
 import NavBarLottie from '../components/NavBarLottie';
 import StarterWords from '../components/StarterWords';
+import PackOpening from '../components/PackOpening';
 import { COLORS, SHADOW_CARD_FLAT } from '../theme';
 import { useT } from '../i18n';
 
@@ -70,6 +71,7 @@ const STRINGS = {
     s3_starter_sub: '10 essential words to begin',
     s3_starter_cta: 'Capture it',
     s3_starter_free: 'Free',
+    s3_skip: 'Tap to skip',
     s4_title: 'Make them stick! 🧠',
     s4_body: '10 words captured. Ace a quick quiz to lock them in.',
     s4_body_tap: 'Your 10 words are ready. Tap one to hear it, then play!',
@@ -121,6 +123,7 @@ const STRINGS = {
     s3_starter_sub: '10 mots essentiels pour commencer',
     s3_starter_cta: 'Capturer',
     s3_starter_free: 'Offert',
+    s3_skip: 'Touche pour passer',
     s4_title: 'Grave-les dans ta tête ! 🧠',
     s4_body: '10 mots capturés. Un petit quiz et ils sont à toi.',
     s4_body_tap: 'Tes 10 mots sont prêts. Touche-les pour les écouter, puis joue !',
@@ -172,6 +175,7 @@ const STRINGS = {
     s3_starter_sub: '10 个入门必备词',
     s3_starter_cta: '收集',
     s3_starter_free: '免费',
+    s3_skip: '点击跳过',
     s4_title: '把它们记牢！🧠',
     s4_body: '已收集 10 个词。来个小测验，一举记住它们。',
     s4_body_tap: '你的 10 个词准备好了。点一点听发音，然后开始玩吧！',
@@ -475,9 +479,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     Keyboard.dismiss();
     fxSuccess();
     revealTab('collection');
-    const bottomPad = insets.bottom > 0 ? insets.bottom + 6 : 12;
-    const end = (await centerIn(rootRef.current, tabRefs.current.collection))
-      || { x: 6 + 1.5 * (screenW - 12) / 5, y: screenH - (bottomPad + 32) };
+    const end = await collectionTabCenter();
     setCardEnd(end);
     setFlyCard({ chinese: w?.chinese || '', pinyin: w?.pinyin || '' });
     cardPop.setValue(0); cardX.setValue(0); cardY.setValue(0);
@@ -500,19 +502,39 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     });
   }
 
-  // Étape packs : capturer le pack de démarrage (= seed des 10 mots) pour continuer.
+  // Étape packs : capturer le pack de démarrage (= seed des 10 mots) l'ouvre en grand
+  // (PackOpening) : ses mots défilent, il plonge dans la Collection, puis la suite.
+  const starterCardRef = useRef(null);
+  const [opening, setOpening] = useState(null); // { words, from, to }
+  const [packTaken, setPackTaken] = useState(false); // la carte a quitté la grille
+  const collectionTabCenter = async () => (await centerIn(rootRef.current, tabRefs.current.collection))
+    || { x: 6 + 1.5 * (screenW - 12) / 5, y: screenH - ((insets.bottom > 0 ? insets.bottom + 6 : 12) + 32) };
+  function onPackOpened() {
+    setOpening(null);
+    setBumpedTab('collection');
+    fxImpact();
+    after(350, () => stagedGoNext()); // l'onglet Quiz apparaît, puis la page quiz charge
+  }
   async function captureStarterPack() {
     if (capturingStarter) return;
     setCapturingStarter(true);
+    let words = [];
     try {
       const d = await addStarterWords();
       setStarterIds(d?.ids || []);
-      setStarterWords(d?.words || []);
+      words = d?.words || [];
+      setStarterWords(words);
       fxSuccess();
       refreshBalance();
     } catch { /* on avance : startFirstQuiz redemandera les mots */ }
     // Le bouton reste occupé jusqu'au changement de page (pas de 2e capture).
-    stagedGoNext(); // l'onglet Quiz apparaît, puis la page quiz charge
+    if (!words.length) { stagedGoNext(); return; }
+    const [center, box, to] = await Promise.all([
+      centerIn(rootRef.current, starterCardRef.current), measureNode(starterCardRef.current), collectionTabCenter(),
+    ]);
+    setBumpedTab(null); // déjà rebondi à l'étape capture : on réarme
+    setPackTaken(true);
+    setOpening({ words, to, from: center && box ? { ...center, w: box.w } : { x: screenW / 2, y: screenH * 0.46, w: 160 } });
   }
 
   // Les packs de la vitrine ne s'ouvrent pas encore : un tap ramène l'œil sur le pack à prendre.
@@ -629,6 +651,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   la hauteur et la carte s'effondrait à 0. Scroll désactivé + fondu. */}
               <FlatList
                 data={gridData}
+                extraData={packTaken}
                 keyExtractor={(it) => String(it.id)}
                 numColumns={2}
                 scrollEnabled={false}
@@ -640,7 +663,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   if (item.__spacer) return <View style={{ flex: 1 }} />;
                   if (item.__starter) {
                     return (
-                      <Animated.View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', marginBottom: 18, ...SHADOW_CARD_FLAT, transform: [{ scale: starterPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] }}>
+                      <Animated.View ref={starterCardRef} collapsable={false} style={{ opacity: packTaken ? 0 : 1, flex: 1, backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', marginBottom: 18, ...SHADOW_CARD_FLAT, transform: [{ scale: starterPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] }}>
                         <View style={{ height: 72, backgroundColor: COLORS.jiayouContainer, alignItems: 'flex-start', justifyContent: 'center', paddingLeft: 14 }}>
                           <Text style={{ fontSize: 32, fontWeight: '700', color: COLORS.jiayou }}>汉</Text>
                           <View style={{ position: 'absolute', top: 8, right: 8, backgroundColor: '#ff6b35', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
@@ -897,6 +920,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       {/* Barre d'onglets qui se dévoile étape par étape (masquée pendant le quiz
           actif : le clavier la couvrirait et elle réduirait la place du quiz). */}
       {barVisible && !quizCfg ? <PreviewTabBar cur={cur} insets={insets} t={t} extraRevealed={revealedTabs} tabRefs={tabRefs} bumped={bumpedTab} /> : null}
+
+      {opening ? <PackOpening {...opening} title={tr('s3_starter_title')} skipLabel={tr('s3_skip')} onDone={onPackOpened} /> : null}
 
       {/* Confettis de célébration sur la dernière étape (au-dessus du contenu). */}
       {cur === 'celebrate' ? <Confetti /> : null}

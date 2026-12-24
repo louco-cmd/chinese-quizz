@@ -15,13 +15,15 @@ const TINTS = [
   { bg: '#f1e2ff', fg: '#7a35c4' },
 ];
 
+export const tintOf = (i) => TINTS[(i + Math.floor(i / 5) * 2) % TINTS.length]; // 2e rangée décalée
+
 function Tile({ word, index, zh, onPress }) {
   const enter = useRef(new Animated.Value(0)).current;
   const tap = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.spring(enter, { toValue: 1, friction: 5, tension: 110, delay: 260 + index * 60, useNativeDriver: true }).start();
   }, []);
-  const tint = TINTS[(index + Math.floor(index / 5) * 2) % TINTS.length]; // 2e rangée décalée
+  const tint = tintOf(index);
   const press = () => {
     tap.setValue(1);
     Animated.spring(tap, { toValue: 0, friction: 3.5, tension: 130, useNativeDriver: true }).start();
