@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts, LaBelleAurore_400Regular } from '@expo-google-fonts/la-belle-aurore';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_800ExtraBold } from '@expo-google-fonts/inter/800ExtraBold';
+import { Inter_900Black } from '@expo-google-fonts/inter/900Black';
+import { useT } from '../i18n';
 import { Sheet, Text, Button, Spinner } from '../ui';
-import WrappedCard from './WrappedCard';
+import WrappedCard, { WRAPPED_W, WRAPPED_H } from './WrappedCard';
 import { langMeta } from '../langs';
 import { getWrapped } from '../api';
 import { markWrappedShared } from './wrappedConfig';
@@ -14,17 +19,19 @@ import { nativeCaptureAvailable, captureAndShare } from './shareImage';
 // pas la capture native (web / ancien binaire).
 export default function WrappedShareDrawer({ visible, onClose, onShared, t }) {
   const tr = t || ((k) => k);
-  const { width } = useWindowDimensions();
+  const { lang } = useT();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const cardRef = useRef(null);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState(false);
-  const [fontsLoaded] = useFonts({ LaBelleAurore_400Regular });
+  const [fontsLoaded] = useFonts({ LaBelleAurore_400Regular, Inter_600SemiBold, Inter_800ExtraBold, Inter_900Black });
 
-  // Largeur de rendu de la carte : au plus 360 pt (→ ~1080 px après pixelRatio),
-  // bornée pour tenir dans le drawer sur petit écran.
-  const cardW = Math.min(width - 52, 360);
+  // Aperçu : la carte ENTIÈRE tient dans le drawer (90 % de l'écran, moins titre, bouton et
+  // marges). On la réduit d'un bloc : sa mise en page, elle, ne change jamais.
+  const zoom = Math.max(0.3, Math.min(1, (Math.min(width, 440) - 52) / WRAPPED_W, (height * 0.9 - insets.bottom - 232) / WRAPPED_H));
 
   useEffect(() => {
     if (!visible) return;
@@ -55,7 +62,7 @@ export default function WrappedShareDrawer({ visible, onClose, onShared, t }) {
             fullWidth
             onPress={async () => {
               setSharing(true);
-              await captureAndShare(cardRef, { dialogTitle: tr('wr_title') });
+              await captureAndShare(cardRef, { dialogTitle: tr('wr_title'), pixels: { width: 1080, height: 1920 } });
               setSharing(false);
               if (data?.year != null) { markWrappedShared(data.year); onShared?.(data.year); }
             }}
@@ -71,7 +78,7 @@ export default function WrappedShareDrawer({ visible, onClose, onShared, t }) {
         {tr('wr_subtitle')}
       </Text>
 
-      {loading && (
+      {(loading || (data && !fontsLoaded)) && (
         <View style={{ paddingVertical: 48, alignItems: 'center' }}><Spinner /></View>
       )}
 
@@ -81,22 +88,24 @@ export default function WrappedShareDrawer({ visible, onClose, onShared, t }) {
         </Text>
       )}
 
-      {data && !loading && (
-        <View style={{ alignItems: 'center' }}>
+      {ready && !loading && (
+        <View style={{ alignSelf: 'center', width: WRAPPED_W * zoom, height: WRAPPED_H * zoom, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: '#e6ebf5' }}>
+          <View style={{ width: WRAPPED_W, height: WRAPPED_H, transform: [{ translateX: (WRAPPED_W * (zoom - 1)) / 2 }, { translateY: (WRAPPED_H * (zoom - 1)) / 2 }, { scale: zoom }] }}>
           <WrappedCard
             ref={cardRef}
-            size={cardW}
             year={data.year}
             name={data.name}
+            lang={lang}
+            learningLang={data.learning_lang}
             langLabel={langMeta(data.learning_lang).label}
             daysActive={data.daysActive}
             quizzes={data.quizzes}
             wordsMastered={data.wordsMastered}
             duelsWon={data.duelsWon}
             days={data.days}
-            scriptFont={fontsLoaded ? 'LaBelleAurore_400Regular' : undefined}
             t={t}
           />
+          </View>
         </View>
       )}
     </Sheet>

@@ -6,7 +6,7 @@
 // module natif via `requireOptionalNativeModule` (qui NE throw PAS et NE charge PAS
 // view-shot). Les vrais `require(...)` n'ont lieu que dans captureAndShare, sur
 // action utilisateur — jamais atteinte sur un build sans le natif (bouton masqué).
-import { Platform } from 'react-native';
+import { PixelRatio, Platform } from 'react-native';
 
 // 🔒 MASTER-SWITCH. La share card part DORMANTE dans ce build : son visuel est encore
 // un placeholder. On l'activera plus tard, par simple OTA (passer à true), une fois le
@@ -40,12 +40,15 @@ export function imageShareAvailable() {
 
 // Capture la vue référencée puis ouvre la feuille de partage native.
 // Renvoie true si le partage s'est ouvert, false sinon (jamais throw).
-export async function captureAndShare(ref, { dialogTitle = 'Jiayou' } = {}) {
+// `pixels` : taille EXACTE du PNG. view-shot attend des pixels sur Android, des points sur iOS.
+export async function captureAndShare(ref, { dialogTitle = 'Jiayou', pixels = null } = {}) {
   if (!nativeCaptureAvailable() || !ref?.current) return false;
   try {
     const { captureRef } = require('react-native-view-shot');
     const Sharing = require('expo-sharing');
-    const uri = await captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' });
+    const k = Platform.OS === 'ios' ? PixelRatio.get() : 1;
+    const size = pixels ? { width: pixels.width / k, height: pixels.height / k } : null;
+    const uri = await captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile', ...size });
     const canShare = typeof Sharing.isAvailableAsync === 'function'
       ? await Sharing.isAvailableAsync()
       : true;

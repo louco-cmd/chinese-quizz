@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "dependencies": {
+    "@expo-google-fonts/inter": "^0.4.3",
     "@expo-google-fonts/la-belle-aurore": "^0.4.1",
     "@expo/metro-runtime": "~57.0.9",
     "@expo/vector-icons": "^15.0.2",
