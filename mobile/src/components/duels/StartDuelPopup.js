@@ -171,7 +171,7 @@ export default function StartDuelPopup({ visible, presetOpponent, onClose, onCre
           </View>
           <View style={{ flex: 1 }}>
             <Text numberOfLines={1} style={{ fontWeight: '600', color: '#1a1a2e' }}>{opponent.name}</Text>
-            {opponent.words != null ? <Text style={{ fontSize: 12.5, color: COLORS.muted, marginTop: 1 }}>{t('du_match_level').replace('{w}', opponent.words).replace('{q}', opponent.quizzes)}</Text> : null}
+            {opponent.words != null ? <Text style={{ fontSize: 12.5, color: COLORS.muted, marginTop: 1 }}>{t('du_match_level').replace('{w}', opponent.words).replace('{q}', opponent.quizzes)}{opponent.active_days_ago == null ? '' : ` · ${opponent.active_days_ago < 1 ? t('du_active_today') : t('du_active_ago').replace('{n}', opponent.active_days_ago)}`}</Text> : null}
           </View>
           <Pressable onPress={() => setOpponent(null)} hitSlop={8}><Ionicons name="close-circle" size={20} color={COLORS.muted} /></Pressable>
         </EntranceView>

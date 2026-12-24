@@ -227,50 +227,58 @@ router.get('/api/m/duels/recent-opponents', requireToken, async (req, res) => {
   }
 });
 
-// ── GET /api/m/duels/random-opponent?need=&exclude= : adversaire de niveau proche ──
-// Niveau = surtout le nombre de mots (écart en proportion : 20 vs 40 compte autant que
-// 200 vs 400), un peu le nombre de quiz. Les joueurs récemment actifs passent devant,
-// sinon le défi reste sans réponse. On tire au sort parmi les 6 plus proches.
+// ── GET /api/m/duels/random-opponent?need=&exclude= : adversaire actif, niveau proche ──
+// D'abord des gens qui répondront : seulement des joueurs actifs sur 30 jours, avec un
+// net avantage à ceux qui reviennent (≥ 2 jours d'activité) et sont passés sous 14 jours.
+// Puis le niveau : nombre de mots (écart en proportion, 20 vs 40 = 200 vs 400) et, un
+// peu, nombre de quiz. On tire au sort parmi les 5 meilleurs.
 //   need    : mots que l'adversaire doit fournir (la moitié du duel classique)
 //   exclude : ids déjà proposés (« un autre »), séparés par des virgules
+// Personne d'actif dans cette langue → on élargit à tous, mais jamais lors d'un nouveau
+// tirage : le client reçoit null et repart du début de la liste.
 router.get('/api/m/duels/random-opponent', requireToken, async (req, res) => {
   try {
     const uid = req.tokenUser.id;
     const need = Math.min(25, Math.max(10, parseInt(req.query.need, 10) || 10));
     const exclude = String(req.query.exclude || '').split(',').map((x) => parseInt(x, 10)).filter(Number.isInteger).slice(0, 100);
-    const { rows } = await pool.query(
-      `WITH lv AS (
-         SELECT u.id, u.name,
+    const pick = async (activeOnly) => (await pool.query(
+      `WITH act AS (
+         SELECT user_id, COUNT(DISTINCT ts::date)::int AS days, MAX(ts) AS last_at
+         FROM (
+           SELECT user_id, last_seen::timestamp AS ts FROM user_mots WHERE last_seen >= NOW() - INTERVAL '30 days'
+           UNION ALL SELECT user_id, date_completed FROM quiz_history WHERE date_completed >= NOW() - INTERVAL '30 days'
+           UNION ALL SELECT challenger_id, created_at FROM duels WHERE created_at >= NOW() - INTERVAL '30 days'
+           UNION ALL SELECT user_id, created_at FROM transactions
+             WHERE type IN ('capture_word','pack_purchase','quiz_reward') AND created_at >= NOW() - INTERVAL '30 days'
+         ) e GROUP BY user_id
+       ),
+       lv AS (
+         SELECT u.id, u.name, act.days, act.last_at,
            (SELECT COUNT(DISTINCT um.mot_id)::int FROM user_mots um JOIN mots m ON m.id = um.mot_id AND m.lang = u.learning_lang WHERE um.user_id = u.id) AS words,
-           (SELECT COUNT(*)::int FROM quiz_history q WHERE q.user_id = u.id) AS quizzes,
-           GREATEST(
-             (SELECT MAX(last_seen)::timestamp FROM user_mots WHERE user_id = u.id),
-             (SELECT MAX(date_completed) FROM quiz_history WHERE user_id = u.id),
-             cap.at
-           ) AS last_active
-         FROM users u
-         LEFT JOIN (SELECT user_id, MAX(created_at) AS at FROM transactions WHERE type = 'capture_word' GROUP BY user_id) cap ON cap.user_id = u.id
+           (SELECT COUNT(*)::int FROM quiz_history q WHERE q.user_id = u.id) AS quizzes
+         FROM users u LEFT JOIN act ON act.user_id = u.id
          WHERE u.learning_lang = (SELECT learning_lang FROM users WHERE id = $1)
-           AND (u.id = $1 OR (u.ghost_mode = FALSE AND COALESCE(u.role, 'student') <> 'teacher' AND COALESCE(btrim(u.name), '') <> ''))
+           AND (u.id = $1 OR ((act.user_id IS NOT NULL OR NOT $4::boolean)
+             AND u.ghost_mode = FALSE AND COALESCE(u.role, 'student') <> 'teacher' AND COALESCE(btrim(u.name), '') <> ''))
        ),
        near AS (
-         SELECT o.id, o.name, o.words, o.quizzes
+         SELECT o.id, o.name, o.words, o.quizzes, (CURRENT_DATE - o.last_at::date)::int AS active_days_ago
          FROM lv o JOIN lv me ON me.id = $1
          WHERE o.id <> $1 AND o.words >= $2 AND NOT (o.id = ANY($3::int[]))
            AND NOT EXISTS (
              SELECT 1 FROM duels d WHERE d.status IN ('pending','active') AND d.created_at > NOW() - INTERVAL '7 days'
                AND ((d.challenger_id = $1 AND d.opponent_id = o.id) OR (d.challenger_id = o.id AND d.opponent_id = $1)))
          ORDER BY ABS(LN(o.words) - LN(GREATEST(me.words, 1)))
-           + 0.25 * ABS(LN(o.quizzes + 1) - LN(me.quizzes + 1))
-           + CASE WHEN o.last_active >= NOW() - INTERVAL '14 days' THEN 0
-                  WHEN o.last_active >= NOW() - INTERVAL '30 days' THEN 0.3
-                  WHEN o.last_active >= NOW() - INTERVAL '90 days' THEN 0.8 ELSE 2 END
-         LIMIT 6
+           + 0.2 * ABS(LN(o.quizzes + 1) - LN(me.quizzes + 1))
+           + CASE WHEN o.last_at >= NOW() - INTERVAL '14 days' AND o.days >= 2 THEN 0
+                  WHEN o.last_at >= NOW() - INTERVAL '14 days' THEN 0.7
+                  WHEN o.last_at IS NOT NULL THEN 1.4 ELSE 3 END
+         LIMIT 5
        )
        SELECT * FROM near ORDER BY RANDOM() LIMIT 1`,
-      [uid, need, exclude]
-    );
-    res.json({ player: rows[0] || null });
+      [uid, need, exclude, activeOnly]
+    )).rows[0] || null;
+    res.json({ player: (await pick(true)) || (exclude.length ? null : await pick(false)) });
   } catch (e) {
     console.error('m/duels random-opponent error:', e);
     res.status(500).json({ error: 'Server error' });
