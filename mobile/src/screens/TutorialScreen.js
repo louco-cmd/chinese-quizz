@@ -20,8 +20,8 @@ import QuizPlayScreen from './QuizPlayScreen';
 import AddWordScreen from './AddWordScreen';
 import CollectionScreen from './CollectionScreen';
 import NavBarLottie from '../components/NavBarLottie';
-import WordCountSlider from '../components/quiz/WordCountSlider';
-import { COLORS, SHADOW_CARD } from '../theme';
+import StarterWords from '../components/StarterWords';
+import { COLORS, SHADOW_CARD_FLAT } from '../theme';
 import { useT } from '../i18n';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -72,6 +72,8 @@ const STRINGS = {
     s3_starter_free: 'Free',
     s4_title: 'Make them stick! 🧠',
     s4_body: '10 words captured. Ace a quick quiz to lock them in.',
+    s4_body_tap: 'Your 10 words are ready. Tap one to hear it, then play!',
+    s4_win: 'Coins to win',
     s4_cta: 'Start my first quiz',
     s4_loading: 'Preparing your words…',
     s5_title: 'You\u2019re all set! 🎉',
@@ -121,6 +123,8 @@ const STRINGS = {
     s3_starter_free: 'Offert',
     s4_title: 'Grave-les dans ta tête ! 🧠',
     s4_body: '10 mots capturés. Un petit quiz et ils sont à toi.',
+    s4_body_tap: 'Tes 10 mots sont prêts. Touche-les pour les écouter, puis joue !',
+    s4_win: 'Pièces à gagner',
     s4_cta: 'Lancer mon premier quiz',
     s4_loading: 'Préparation de tes mots…',
     s5_title: 'Tu es prêt ! 🎉',
@@ -170,6 +174,8 @@ const STRINGS = {
     s3_starter_free: '免费',
     s4_title: '把它们记牢！🧠',
     s4_body: '已收集 10 个词。来个小测验，一举记住它们。',
+    s4_body_tap: '你的 10 个词准备好了。点一点听发音，然后开始玩吧！',
+    s4_win: '赢取金币',
     s4_cta: '开始我的第一个测验',
     s4_loading: '正在准备你的词…',
     s5_title: '一切就绪！🎉',
@@ -329,6 +335,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   // Étape packs.
   const [packs, setPacks] = useState(null);
   const [capturingStarter, setCapturingStarter] = useState(false);
+  const [starterWords, setStarterWords] = useState([]); // idem, avec libellés (tuiles)
   const [starterIds, setStarterIds] = useState(null); // 10 mots du pack de démarrage
 
   // Étape quiz.
@@ -500,6 +507,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     try {
       const d = await addStarterWords();
       setStarterIds(d?.ids || []);
+      setStarterWords(d?.words || []);
       fxSuccess();
       refreshBalance();
     } catch { /* on avance : startFirstQuiz redemandera les mots */ }
@@ -632,7 +640,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   if (item.__spacer) return <View style={{ flex: 1 }} />;
                   if (item.__starter) {
                     return (
-                      <Animated.View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', marginBottom: 18, ...SHADOW_CARD, transform: [{ scale: starterPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] }}>
+                      <Animated.View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', marginBottom: 18, ...SHADOW_CARD_FLAT, transform: [{ scale: starterPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] }}>
                         <View style={{ height: 72, backgroundColor: COLORS.jiayouContainer, alignItems: 'flex-start', justifyContent: 'center', paddingLeft: 14 }}>
                           <Text style={{ fontSize: 32, fontWeight: '700', color: COLORS.jiayou }}>汉</Text>
                           <View style={{ position: 'absolute', top: 8, right: 8, backgroundColor: '#ff6b35', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
@@ -648,7 +656,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                       </Animated.View>
                     );
                   }
-                  return <PackCard pack={item} onPress={nudgeStarter} fill />;
+                  return <PackCard pack={item} onPress={nudgeStarter} fill flat />;
                 }}
               />
               {/* Fondu au blanc : la liste continue mais la page ne scrolle pas. */}
@@ -730,7 +738,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
               {/* Encart solde facon hero Bank : carte en dégradé bleu, grosse pièce +
                   nombre blanc qui compte, badge « cadeau de bienvenue » → entraînant. */}
               <EntranceView style={{ width: '100%', maxWidth: 340, marginTop: 26 }}>
-                <View style={{ borderRadius: 28, overflow: 'hidden', shadowColor: COLORS.jiayou, shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.3, shadowRadius: 26, elevation: 10 }}>
+                <View style={{ borderRadius: 28, overflow: 'hidden', shadowColor: COLORS.jiayou, shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.3, shadowRadius: 26 }}>
                   <LinearGradient
                     colors={['#5b8bff', COLORS.jiayou, '#2f52d6']}
                     start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
@@ -756,44 +764,36 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
           {cur === 'quiz' && (
             <View style={{ alignItems: 'center' }}>
               <Text style={titleStyle}>{tr('s4_title')}</Text>
-              <Text style={bodyStyle}>{tr('s4_body')}</Text>
+              <Text style={bodyStyle}>{tr(starterWords.length ? 's4_body_tap' : 's4_body')}</Text>
 
-              {/* Réglages de quiz pré-remplis et verrouillés (look de la popup réelle). */}
-              <View style={{ width: '100%', maxWidth: 440, marginTop: 22, backgroundColor: '#fff', borderRadius: 20, padding: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.08, shadowRadius: 24, elevation: 4 }}>
-                <Text style={{ fontSize: 20, fontWeight: '700', color: '#1a1a2e', marginBottom: 6 }}>{t('qz_settings')}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 16 }}>
-                  <Ionicons name="barbell" size={14} color={COLORS.jiayou} />
-                  <Text style={{ fontSize: 13.5, color: COLORS.muted }} numberOfLines={1}>
-                    {t('qz_training_on')} <Text style={{ fontWeight: '700', color: '#1a1a2e' }}>{tr('s3_starter_title')}</Text>
-                  </Text>
-                </View>
+              {/* Le chat dort sur le bord de la carte (dans la lottie 500×500 il occupe
+                  y=209→348 : à 200, ses pattes sont à 139 px du haut). */}
+              <View pointerEvents="none" style={{ height: 58, width: 200, overflow: 'hidden', marginTop: 18, marginBottom: -4, zIndex: 1 }}>
+                <View style={{ position: 'absolute', top: -81, left: 0 }}><NavBarLottie size={200} /></View>
+              </View>
 
-                {/* Mode : tuiles verrouillées (le mode par défaut est pré-sélectionné). */}
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#555', letterSpacing: 0.5, marginBottom: 10 }}>{t('qz_mode')}</Text>
-                <View pointerEvents="none" style={{ flexDirection: 'row', gap: 10, marginBottom: 20 }}>
-                  {(learningZh
-                    ? [{ v: 'pinyin', title: t('qz_pinyin'), icon: 'text' }, { v: 'character', title: t('qz_characters'), icon: 'language' }, { v: 'reading', title: t('qz_reading'), icon: 'book' }]
-                    : [{ v: 'word', title: t('qz_mode_write'), icon: 'create' }, { v: 'reading', title: t('qz_reading'), icon: 'book' }]
-                  ).map((m) => {
-                    const active = m.v === (learningZh ? 'pinyin' : 'word');
-                    return (
-                      <View key={m.v} style={{ flex: 1, borderRadius: 999, borderWidth: 2, paddingVertical: 12, paddingHorizontal: 4, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 5, borderColor: active ? COLORS.jiayou : '#e0e0e0', backgroundColor: active ? '#e8f0ff' : '#fff', opacity: active ? 1 : 0.45 }}>
-                        <Ionicons name={m.icon} size={15} color={active ? COLORS.jiayou : '#888'} />
-                        <Text numberOfLines={1} style={{ fontWeight: '700', fontSize: 13.5, color: active ? COLORS.jiayou : '#1a1a2e' }}>{m.title}</Text>
-                      </View>
-                    );
-                  })}
-                </View>
+              {/* Ni ombre ni elevation : pendant le fondu d'entrée, Android en dessinait un
+                  contour gris autour de la carte. */}
+              <View style={{ width: '100%', maxWidth: 440, backgroundColor: '#f1f6ff', borderRadius: 28, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 18 }}>
+                {starterWords.length ? <StarterWords words={starterWords} lang={me?.learning_lang || 'zh'} /> : null}
 
-                {/* Nombre de mots : même slider que la vraie popup, mais verrouillé à
-                    10 (pointerEvents none → non draggable). */}
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#555', letterSpacing: 0.5, marginBottom: 10 }}>{t('qz_num_words')}</Text>
-                <View pointerEvents="none" style={{ marginBottom: 20 }}>
-                  <WordCountSlider value={10} onChange={() => {}} />
+                <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 16, marginTop: starterWords.length ? 18 : 0, marginBottom: 16 }}>
+                  <View style={quizInfo}>
+                    <Ionicons name={learningZh ? 'text' : 'create'} size={15} color={COLORS.jiayou} />
+                    <Text style={quizInfoText}>{learningZh ? t('qz_pinyin') : t('qz_mode_write')}</Text>
+                  </View>
+                  <View style={quizInfo}>
+                    <Ionicons name="albums" size={15} color={COLORS.jiayou} />
+                    <Text style={quizInfoText}>{starterIds?.length || 10} {tr('words')}</Text>
+                  </View>
+                  <View style={quizInfo}>
+                    <Feet size={16} />
+                    <Text style={quizInfoText}>{tr('s4_win')}</Text>
+                  </View>
                 </View>
 
                 <Button
-                  title={seeding ? tr('s4_loading') : t('qz_start_quiz_btn')}
+                  title={seeding ? tr('s4_loading') : tr('s4_cta')}
                   icon="rocket"
                   size="lg"
                   fullWidth
@@ -1057,3 +1057,5 @@ function StepDot({ active, done }) {
 
 const titleStyle = { fontSize: 30, fontWeight: '900', color: '#1a1a2e', textAlign: 'center', marginBottom: 10, letterSpacing: -0.5 };
 const bodyStyle = { fontSize: 16.5, color: '#4b5565', lineHeight: 23, textAlign: 'center', fontWeight: '500' };
+const quizInfo = { flexDirection: 'row', alignItems: 'center', gap: 5 };
+const quizInfoText = { fontSize: 13, fontWeight: '700', color: '#4b5565' };

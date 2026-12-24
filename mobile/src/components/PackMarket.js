@@ -3,19 +3,20 @@ import { View, Text, Image, Pressable, ActivityIndicator, FlatList, useWindowDim
 import { Ionicons } from '@expo/vector-icons';
 import { getMe, getMarketPacks } from '../api';
 import { useT } from '../i18n';
-import { COLORS, SHADOW_CARD, TAB_CLEARANCE } from '../theme';
+import { COLORS, SHADOW_CARD, SHADOW_CARD_FLAT, TAB_CLEARANCE } from '../theme';
 import PackDetailPopup, { glyphOf, COVER_BG, COVER_FG, OwnedProgress, isPremiumPack, packPalette, packGlyph } from './PackDetailPopup';
 import Feet from './Feet';
 import CatLoader from './CatLoader';
 import { ErrorRetry } from './ErrorRetry';
 
-export function PackCard({ pack, onPress, fill = false }) {
+// flat : sans elevation, pour les écrans qui apparaissent en fondu (sinon contour gris Android).
+export function PackCard({ pack, onPress, fill = false, flat = false }) {
   const { t } = useT();
   const soon = (pack.word_count || 0) === 0;
   return (
     <Pressable onPress={soon ? undefined : () => onPress(pack)} style={{ flex: 1, marginBottom: 18, opacity: soon ? 0.75 : 1 }}>
       {/* fill : la carte remplit la hauteur de la rangée (grille à hauteurs égales). */}
-      <View style={{ backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', ...SHADOW_CARD, ...(fill ? { flex: 1 } : null) }}>
+      <View style={{ backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', ...(flat ? SHADOW_CARD_FLAT : SHADOW_CARD), ...(fill ? { flex: 1 } : null) }}>
         {(() => {
           const pal = packPalette(pack);
           const glyph = packGlyph(pack);
