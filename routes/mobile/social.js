@@ -227,6 +227,56 @@ router.get('/api/m/duels/recent-opponents', requireToken, async (req, res) => {
   }
 });
 
+// ── GET /api/m/duels/random-opponent?need=&exclude= : adversaire de niveau proche ──
+// Niveau = surtout le nombre de mots (écart en proportion : 20 vs 40 compte autant que
+// 200 vs 400), un peu le nombre de quiz. Les joueurs récemment actifs passent devant,
+// sinon le défi reste sans réponse. On tire au sort parmi les 6 plus proches.
+//   need    : mots que l'adversaire doit fournir (la moitié du duel classique)
+//   exclude : ids déjà proposés (« un autre »), séparés par des virgules
+router.get('/api/m/duels/random-opponent', requireToken, async (req, res) => {
+  try {
+    const uid = req.tokenUser.id;
+    const need = Math.min(25, Math.max(10, parseInt(req.query.need, 10) || 10));
+    const exclude = String(req.query.exclude || '').split(',').map((x) => parseInt(x, 10)).filter(Number.isInteger).slice(0, 100);
+    const { rows } = await pool.query(
+      `WITH lv AS (
+         SELECT u.id, u.name,
+           (SELECT COUNT(DISTINCT um.mot_id)::int FROM user_mots um JOIN mots m ON m.id = um.mot_id AND m.lang = u.learning_lang WHERE um.user_id = u.id) AS words,
+           (SELECT COUNT(*)::int FROM quiz_history q WHERE q.user_id = u.id) AS quizzes,
+           GREATEST(
+             (SELECT MAX(last_seen)::timestamp FROM user_mots WHERE user_id = u.id),
+             (SELECT MAX(date_completed) FROM quiz_history WHERE user_id = u.id),
+             cap.at
+           ) AS last_active
+         FROM users u
+         LEFT JOIN (SELECT user_id, MAX(created_at) AS at FROM transactions WHERE type = 'capture_word' GROUP BY user_id) cap ON cap.user_id = u.id
+         WHERE u.learning_lang = (SELECT learning_lang FROM users WHERE id = $1)
+           AND (u.id = $1 OR (u.ghost_mode = FALSE AND COALESCE(u.role, 'student') <> 'teacher' AND COALESCE(btrim(u.name), '') <> ''))
+       ),
+       near AS (
+         SELECT o.id, o.name, o.words, o.quizzes
+         FROM lv o JOIN lv me ON me.id = $1
+         WHERE o.id <> $1 AND o.words >= $2 AND NOT (o.id = ANY($3::int[]))
+           AND NOT EXISTS (
+             SELECT 1 FROM duels d WHERE d.status IN ('pending','active') AND d.created_at > NOW() - INTERVAL '7 days'
+               AND ((d.challenger_id = $1 AND d.opponent_id = o.id) OR (d.challenger_id = o.id AND d.opponent_id = $1)))
+         ORDER BY ABS(LN(o.words) - LN(GREATEST(me.words, 1)))
+           + 0.25 * ABS(LN(o.quizzes + 1) - LN(me.quizzes + 1))
+           + CASE WHEN o.last_active >= NOW() - INTERVAL '14 days' THEN 0
+                  WHEN o.last_active >= NOW() - INTERVAL '30 days' THEN 0.3
+                  WHEN o.last_active >= NOW() - INTERVAL '90 days' THEN 0.8 ELSE 2 END
+         LIMIT 6
+       )
+       SELECT * FROM near ORDER BY RANDOM() LIMIT 1`,
+      [uid, need, exclude]
+    );
+    res.json({ player: rows[0] || null });
+  } catch (e) {
+    console.error('m/duels random-opponent error:', e);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // ── POST /api/m/duels/create : créer un duel (avec pari optionnel) ────────────
 // Reprend la logique de /api/duels/create (génération du quiz + blocage des mises)
 // mais en auth token. Limite : 5 duels en cours max, mêmes règles de solde.

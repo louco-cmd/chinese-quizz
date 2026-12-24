@@ -584,6 +584,11 @@ export function searchDuelPlayers(q) {
   return request(`/api/m/duels/players?q=${encodeURIComponent(q)}`);
 }
 
+// Adversaire au hasard, de niveau proche. `exclude` = ids déjà proposés.
+export function getRandomOpponent({ need, exclude = [] }) {
+  return request(`/api/m/duels/random-opponent?need=${need}&exclude=${exclude.join(',')}`);
+}
+
 // Adversaires déjà affrontés (suggestions du popup "Start a duel").
 export function getRecentOpponents() {
   return request('/api/m/duels/recent-opponents');

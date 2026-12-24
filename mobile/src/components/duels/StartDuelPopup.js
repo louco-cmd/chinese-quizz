@@ -1,13 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, TextInput, Pressable, ActivityIndicator, ScrollView, Animated, Easing } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Popup from '../../ui/Popup';
 import SegmentedPicker from '../settings/SegmentedPicker';
 import WordCountSlider from '../quiz/WordCountSlider';
 import { COLORS } from '../../theme';
 import { useT } from '../../i18n';
-import { searchDuelPlayers, createDuel, getRecentOpponents } from '../../api';
+import { searchDuelPlayers, createDuel, getRecentOpponents, getRandomOpponent } from '../../api';
 import Feet from '../Feet';
+import { EntranceView } from '../quizJuice';
+import { fxTap, fxImpact } from '../../onboardingFx';
 
 function Label({ children }) {
   return (
@@ -21,6 +23,27 @@ function StepBtn({ icon, onPress }) {
   return (
     <Pressable onPress={onPress} hitSlop={6} style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: '#f1f3f5', alignItems: 'center', justifyContent: 'center' }}>
       <Ionicons name={icon} size={22} color={COLORS.jiayou} />
+    </Pressable>
+  );
+}
+
+// Bouton « joueur au hasard » : les dés roulent pendant la recherche.
+function MatchButton({ label, busy, onPress }) {
+  const spin = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!busy) return undefined;
+    spin.setValue(0);
+    const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 600, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => { loop.stop(); spin.setValue(0); };
+  }, [busy]);
+  return (
+    <Pressable onPress={onPress} disabled={busy} accessibilityRole="button"
+      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#ffe8d9', borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, marginTop: 10 }}>
+      <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+        <Ionicons name="dice" size={20} color="#c2410c" />
+      </Animated.View>
+      <Text style={{ color: '#c2410c', fontWeight: '700', fontSize: 14.5 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -41,9 +64,15 @@ export default function StartDuelPopup({ visible, presetOpponent, onClose, onCre
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const debounce = useRef(null);
+  const [matching, setMatching] = useState(false);
+  const proposed = useRef([]); // ids déjà proposés au hasard
+  const session = useRef(0);   // change à chaque ouverture : ignore une réponse tardive
 
   useEffect(() => {
+    session.current += 1;
+    setMatching(false);
     if (visible) {
+      proposed.current = [];
       setOpponent(presetOpponent || null);
       setQuery('');
       setResults([]);
@@ -70,6 +99,27 @@ export default function StartDuelPopup({ visible, presetOpponent, onClose, onCre
     }, 300);
     return () => clearTimeout(debounce.current);
   }, [query, opponent]);
+
+  // Joueur au hasard, de niveau proche. Tout le monde proposé → on refait un tour.
+  async function pickRandom() {
+    if (matching) return;
+    const mine = session.current;
+    setMatching(true); setError(''); fxTap();
+    try {
+      const need = Math.ceil(wordCount / 2);
+      const ask = (exclude) => getRandomOpponent({ need, exclude }).then((d) => d.player);
+      let p = await ask(proposed.current);
+      if (!p && proposed.current.length) { proposed.current = []; p = await ask(opponent ? [opponent.id] : []); }
+      if (mine !== session.current) return;
+      if (!p) { if (!opponent) setError(t('du_match_none')); return; }
+      proposed.current.push(p.id);
+      setOpponent(p); setResults([]); setQuery(''); fxImpact();
+    } catch (e) {
+      if (mine === session.current) setError(e.message || t('du_match_none'));
+    } finally {
+      if (mine === session.current) setMatching(false);
+    }
+  }
 
   async function create() {
     if (!opponent) return setError(t('du_pick_opponent'));
@@ -108,15 +158,18 @@ export default function StartDuelPopup({ visible, presetOpponent, onClose, onCre
       {/* Adversaire */}
       <Label>{t('du_opponent')}</Label>
       {opponent ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#e8f0ff', borderRadius: 12, padding: 12, marginBottom: 16 }}>
+        <EntranceView key={opponent.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#e8f0ff', borderRadius: 12, padding: 12 }}>
           <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: '#fff', fontWeight: '700' }}>{opponent.name.charAt(0).toUpperCase()}</Text>
           </View>
-          <Text style={{ flex: 1, fontWeight: '600', color: '#1a1a2e' }}>{opponent.name}</Text>
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={{ fontWeight: '600', color: '#1a1a2e' }}>{opponent.name}</Text>
+            {opponent.words != null ? <Text style={{ fontSize: 12.5, color: COLORS.muted, marginTop: 1 }}>{t('du_match_level').replace('{w}', opponent.words).replace('{q}', opponent.quizzes)}</Text> : null}
+          </View>
           <Pressable onPress={() => setOpponent(null)} hitSlop={8}><Ionicons name="close-circle" size={20} color={COLORS.muted} /></Pressable>
-        </View>
+        </EntranceView>
       ) : (
-        <View style={{ marginBottom: 16 }}>
+        <View>
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -167,6 +220,10 @@ export default function StartDuelPopup({ visible, presetOpponent, onClose, onCre
           ) : null}
         </View>
       )}
+
+      <View style={{ marginBottom: 16 }}>
+        <MatchButton busy={matching} onPress={pickRandom} label={opponent ? t('du_match_again') : t('du_match')} />
+      </View>
 
       {/* Type de duel */}
       <Label>{t('du_duel_type')}</Label>
