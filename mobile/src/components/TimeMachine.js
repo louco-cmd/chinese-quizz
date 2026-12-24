@@ -9,7 +9,8 @@ import HanziStroke from './HanziStroke';
 // « Time machine » d'un caractère (images EVOBC) : une frise des formes anciennes au
 // caractère d'aujourd'hui. Chaque époque a sa matière (fond) et son encre. À l'ouverture
 // elle se joue toute seule ; on reprend la main sur la frise ou en glissant sur le glyphe.
-// Tout tient dans un seul encart : le glyphe, son époque, la frise.
+// Tout tient dans un seul encart : le glyphe, son époque, la frise. `corner` = élément posé
+// en haut à droite (la croix de la fiche).
 //
 // `pos` (0 → N−1) pilote tout en animation native : seul un changement d'époque re-rend.
 const TRAD = 98;   // forme traditionnelle, seulement si elle diffère de la simplifiée
@@ -62,7 +63,7 @@ const TEXT = {
 const GLYPH = 150;
 const KNOB = 26;
 
-export default function TimeMachine({ char, trad, eras }) {
+export default function TimeMachine({ char, trad, eras, corner }) {
   const { lang } = useT();
   const L = TEXT[lang] || TEXT.en;
   const stops = useMemo(() => [...[...(eras || [])].filter((e) => ERAS[e]).sort((a, b) => a - b), ...(trad ? [TRAD] : []), MODERN], [char]);
@@ -189,10 +190,15 @@ export default function TimeMachine({ char, trad, eras }) {
             <View pointerEvents="none" onLayout={(e) => setTrackW(e.nativeEvent.layout.width)} style={{ marginHorizontal: KNOB / 2, height: 4, borderRadius: 2, backgroundColor: 'rgba(26,26,46,0.14)', overflow: 'hidden' }}>
               <Animated.View style={{ width: trackW, height: 4, marginLeft: -trackW, backgroundColor: COLORS.jiayou, transform: [{ translateX: slideX(trackW) }] }} />
             </View>
+            {/* Un cran par époque. */}
+            {stops.map((e, i) => (
+              <View key={e} pointerEvents="none" style={{ position: 'absolute', left: KNOB / 2 + (i / last) * trackW - 6, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#fff', backgroundColor: i <= cur ? COLORS.jiayou : '#a9afbb' }} />
+            ))}
             <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: COLORS.jiayou, borderWidth: 4, borderColor: '#fff', transform: [{ translateX: slideX(trackW) }, { scale: grab.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] }) }] }} />
           </View>
         </View>
       ) : null}
+      {corner ? <View style={{ position: 'absolute', top: 10, right: 10 }}>{corner}</View> : null}
     </View>
   );
 }

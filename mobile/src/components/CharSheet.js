@@ -13,8 +13,8 @@ import { EntranceView } from './quizJuice';
 const capital = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 // Fiche d'un caractère, du plus important au moins important :
-//   1. le sens (titre), avec la prononciation
-//   2. le caractère et son histoire, dans un seul encart (TimeMachine)
+//   1. le caractère et son histoire, dans un seul encart (TimeMachine), avec la croix
+//   2. le sens en titre, juste dessous, avec la prononciation
 //   3. l'étymologie, simple note de lecture
 export default function CharSheet({ char, onClose, onOpenCredits }) {
   const { t } = useT();
@@ -40,27 +40,26 @@ export default function CharSheet({ char, onClose, onOpenCredits }) {
   const meaning = d ? capital(d.english || '') || t('co_no_translation') : t('co_char_not_registered');
 
   return (
-    <Modal visible={!!char} onClose={onClose} maxWidth={360} contentStyle={{ padding: 18 }}>
+    <Modal visible={!!char} onClose={onClose} maxWidth={360} contentStyle={{ padding: 14 }}>
       {char && info === undefined ? (
         <View style={{ height: 320, alignItems: 'center', justifyContent: 'center' }}><CatLoader size={90} /></View>
       ) : char ? (
         <EntranceView key={char}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: meaning.length > 40 ? 19 : meaning.length > 18 ? 23 : 28, fontWeight: '900', letterSpacing: -0.4, color: '#1a1a2e' }}>{meaning}</Text>
-              {d?.english_fallback ? <Text style={{ fontSize: 12, color: COLORS.muted, marginTop: 2 }}>{t('co_en_gloss')}</Text> : null}
-              <Pressable onPress={() => play(char, 'zh-CN', 'char')} hitSlop={10} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 7, marginTop: 6 }}>
-                {speaking ? <ActivityIndicator size="small" color={COLORS.jiayou} /> : <Ionicons name="volume-high" size={20} color={COLORS.jiayou} />}
-                <Text style={{ fontSize: 17, fontWeight: '700', color: COLORS.jiayou }}>{d?.pinyin || char}</Text>
-                {d?.hsk ? <Text style={{ fontSize: 13, fontWeight: '600', color: COLORS.muted, marginLeft: 4 }}>HSK {d.hsk}</Text> : null}
-              </Pressable>
-            </View>
-            <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" style={{ marginTop: 4 }}>
-              <Ionicons name="close" size={24} color={COLORS.muted} />
+          <TimeMachine char={char} trad={d?.traditional} eras={d?.evolution} corner={(
+            <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="close" size={20} color="#1a1a2e" />
+            </Pressable>
+          )} />
+
+          <View style={{ marginTop: 14, paddingHorizontal: 2 }}>
+            <Text style={{ fontSize: meaning.length > 40 ? 19 : meaning.length > 18 ? 23 : 28, fontWeight: '900', letterSpacing: -0.4, color: '#1a1a2e' }}>{meaning}</Text>
+            {d?.english_fallback ? <Text style={{ fontSize: 12, color: COLORS.muted, marginTop: 2 }}>{t('co_en_gloss')}</Text> : null}
+            <Pressable onPress={() => play(char, 'zh-CN', 'char')} hitSlop={10} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 7, marginTop: 6 }}>
+              {speaking ? <ActivityIndicator size="small" color={COLORS.jiayou} /> : <Ionicons name="volume-high" size={20} color={COLORS.jiayou} />}
+              <Text style={{ fontSize: 17, fontWeight: '700', color: COLORS.jiayou }}>{d?.pinyin || char}</Text>
+              {d?.hsk ? <Text style={{ fontSize: 13, fontWeight: '600', color: COLORS.muted, marginLeft: 4 }}>HSK {d.hsk}</Text> : null}
             </Pressable>
           </View>
-
-          <TimeMachine char={char} trad={d?.traditional} eras={d?.evolution} />
 
           {origin ? (
             <View style={{ marginTop: 16, paddingHorizontal: 2 }}>
