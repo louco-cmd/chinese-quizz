@@ -240,10 +240,9 @@ export default function QuizPlayScreen({ config, onExit, onComplete, hideTopBar 
     // Si c'est une task d'un prof, on remonte le résultat (compteur côté prof) + les
     // coins gagnés (le prof en touche la moitié, cf. /tasks/:id/result).
     if (lessonId) { try { await saveTaskResult(lessonId, correctCountRef.current, ws.length, earned); } catch { /* noop */ } }
-    // Moment positif → éventuelle demande d'avis in-app (dormant tant que le build
-    // n'embarque pas expo-store-review ; no-op silencieux sinon). Ne compte que si
-    // le quiz est réussi ; l'ouverture réelle reste gated (cumul + cooldown + OS).
-    try { registerPositiveMoment({ scoreRatio: ws.length ? correctCountRef.current / ws.length : 0 }); } catch { /* noop */ }
+    // Quiz réussi → éventuelle demande d'avis (cf. reviewPrompt.js). Pas pendant
+    // l'onboarding (onComplete) : trop tôt pour avoir un avis.
+    if (!onComplete) registerPositiveMoment({ scoreRatio: ws.length ? correctCountRef.current / ws.length : 0 });
     // Onboarding : notifie la fin APRÈS le calcul des coins (sinon prime = 0).
     if (onComplete && !completedRef.current) {
       completedRef.current = true;

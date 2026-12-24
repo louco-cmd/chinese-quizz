@@ -1,28 +1,33 @@
-// Popup « note l'app » via l'API de revue IN-APP native (App Store / Play Store) :
-// l'utilisateur note SANS quitter l'app. On passe par `expo-store-review`.
-//
-// OTA-SAFE / DORMANT : le module natif `expo-store-review` n'existe que sur un
-// build qui l'embarque. On le charge en LAZY dans un try/catch → sur le build
-// actuel (sans le module) ou sur le web, `nativeStoreReview()` renvoie null et
-// TOUT devient un no-op silencieux. Aucun crash, aucun prompt. La feature
-// s'ACTIVE d'elle-même au prochain build natif qui inclut la dépendance, puis
-// via OTA. Même philosophie que les autres modules dormants (Sentry, Apple).
-import { Platform } from 'react-native';
+// Demande d'avis sur les stores. Deux voies, selon ce que chaque OS garantit :
+//  • openStoreReview() : ouvre la FICHE du store, sur la zone d'avis. Seule voie fiable
+//    derrière un BOUTON (sheet Android, ligne « Noter l'app » des réglages).
+//  • feuille native (expo-store-review) : l'OS décide seul de l'afficher ou non (quota)
+//    et ne dit jamais s'il l'a fait → jamais derrière un bouton, il paraîtrait mort.
+//    Utilisée sur iOS au bon moment, sans pré-question : Apple refuse les demandes
+//    d'avis maison (guideline 5.6.1).
+import { Platform, Linking } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
-// ✅ INTERRUPTEUR MAÎTRE — feature ACTIVE. La revue in-app s'ouvre sur un vrai
-// moment positif (throttlée par l'appli ET par l'OS). Sur le binaire 1.1.3 actuel
-// (sans le module natif) elle reste dormante ; elle devient effective dès le
-// prochain build natif embarquant `expo-store-review`. Repasser à `false` la coupe
-// partout, instantanément, par OTA.
+// Interrupteur maître : `false` coupe les demandes automatiques partout, par OTA.
 const REVIEW_PROMPT_ENABLED = true;
 
 const isWeb = Platform.OS === 'web';
 
 // Petit stockage local (miroir du token) : SecureStore en natif, localStorage sur
 // web. Uniquement des flags non sensibles (compteur + date de dernière demande).
-const ASKED_AT_KEY = 'jiayou_review_asked_at';   // timestamp de la dernière demande
-const POSITIVE_KEY = 'jiayou_review_positive';   // nb de moments positifs cumulés
+// v2 : l'ancien bouton n'ouvrait souvent rien et bloquait quand même la relance → on
+// repart d'une clé neuve pour redemander à ces utilisateurs.
+const ASKED_AT_KEY = 'jiayou_review_asked_at_v2'; // timestamp de la dernière demande
+const POSITIVE_KEY = 'jiayou_review_positive';    // nb de moments positifs cumulés
+const RATED_KEY = 'jiayou_review_store_opened';   // est allé sur la fiche → on n'insiste plus
+
+const IOS_APP_ID = '6797261065';
+const ANDROID_PACKAGE = 'fr.jiayou.app';
+const STORE_URLS = Platform.OS === 'ios'
+  ? [`itms-apps://apps.apple.com/app/id${IOS_APP_ID}?action=write-review`, `https://apps.apple.com/app/id${IOS_APP_ID}?action=write-review`]
+  // https d'abord : Google Play l'intercepte, alors que market:// peut ouvrir le store
+  // du fabricant (Xiaomi, Huawei…), où l'app n'existe pas.
+  : [`https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}&showAllReviews=true`, `market://details?id=${ANDROID_PACKAGE}`];
 
 async function readFlag(k) {
   try {
@@ -37,11 +42,7 @@ async function writeFlag(k, v) {
   } catch { /* noop */ }
 }
 
-// `expo-store-review` est de nouveau dans les dépendances (expo ≥ 57.0.13 corrige
-// le bug SceneGeometry qui cassait le build 1.1.3). Chargement LAZY en try/catch :
-// sur un build qui N'EMBARQUE PAS encore le module natif (binaire 1.1.3 actuel),
-// l'appel natif échoue et tout retombe en no-op (cf. garde-fous plus bas) → aucune
-// popup, aucun crash. La revue in-app s'active pleinement au PROCHAIN build natif.
+// Module natif, ou null si le build installé ne l'embarque pas.
 function nativeStoreReview() {
   if (isWeb) return null;
   // ⚠️ On NE require PAS expo-store-review tant que son module natif n'est pas dans
@@ -59,73 +60,53 @@ function nativeStoreReview() {
   } catch { return null; }
 }
 
-// Conditions de déclenchement. L'OS throttle DÉJÀ agressivement `requestReview`
-// (Apple ~3/an, Google idem) ; ce garde-fou applicatif évite juste d'appeler
-// l'API trop tôt ou trop souvent, et cible un VRAI moment positif.
-const MIN_POSITIVE_MOMENTS = 3;                        // au moins 3 bons moments avant de demander
-const COOLDOWN_MS = 120 * 24 * 60 * 60 * 1000;         // 120 jours entre deux demandes
-const DEFAULT_MIN_SCORE_RATIO = 0.6;                   // quiz « réussi » = ≥ 60 %
+// Quand demander : après de vrais bons moments, et rarement.
+const MIN_POSITIVE_MOMENTS = 2;
+const COOLDOWN_MS = 60 * 24 * 60 * 60 * 1000; // 60 jours entre deux demandes
+const DEFAULT_MIN_SCORE_RATIO = 0.6;          // quiz « réussi » = ≥ 60 %
+const SHOW_DELAY_MS = 1800;                   // laisse vivre l'écran de résultat
 
-// ── Pré-prompt en deux temps ────────────────────────────────────────────────
-// On N'ouvre PAS la feuille native directement : d'abord un petit sheet maison
-// « Tu aimes Jiayou ? ». Seuls les gens CONTENTS (😍) déclenchent la vraie
-// notation store → on ne gaspille pas le quota rare (Apple ~3/an) sur des avis
-// tièdes, et on intercepte le mécontentement en privé (mailto support). C'est le
-// standard du secteur pour maximiser les notes 4-5★.
-//
-// App.js enregistre un handler via setReviewPromptHandler ; quand les conditions
-// sont réunies, registerPositiveMoment appelle ce handler qui affiche le sheet.
-let _showPrePrompt = null;
-export function setReviewPromptHandler(fn) { _showPrePrompt = typeof fn === 'function' ? fn : null; }
+// App.js enregistre l'affichage du sheet Android.
+let _showPrompt = null;
+export function setReviewPromptHandler(fn) { _showPrompt = typeof fn === 'function' ? fn : null; }
 
-// Ouvre la VRAIE feuille de notation in-app native (chemin 😍 du sheet). No-op
-// silencieux si le module/OS ne la propose pas. Renvoie true si on l'a ouverte.
-export async function requestNativeReview() {
-  try {
-    const SR = nativeStoreReview();
-    if (!SR) return false;
-    await SR.requestReview();
-    return true;
-  } catch { return false; }
+// Ouvre la fiche du store sur les avis. Renvoie true si un lien s'est ouvert.
+export async function openStoreReview() {
+  for (const url of STORE_URLS) {
+    try {
+      await Linking.openURL(url);
+      writeFlag(RATED_KEY, '1');
+      return true;
+    } catch { /* lien refusé → suivant */ }
+  }
+  return false;
 }
 
-// À appeler sur un MOMENT POSITIF (quiz réussi, duel gagné…). Incrémente un
-// compteur et, une fois les conditions réunies, AFFICHE le pré-prompt (pas la
-// feuille native directement). `scoreRatio` (0..1) qualifie la positivité du
-// moment ; en dessous du seuil on ne compte même pas l'évènement (jamais d'avis
-// après un échec).
+// À appeler sur un MOMENT POSITIF (quiz réussi, duel gagné). Au bout de quelques-uns :
+// feuille native sur iOS, sheet maison → fiche du store sur Android.
 export async function registerPositiveMoment({ scoreRatio = 1, minScoreRatio = DEFAULT_MIN_SCORE_RATIO } = {}) {
   try {
-    if (!REVIEW_PROMPT_ENABLED) return;                // interrupteur maître OFF → dormant
-    if (!(scoreRatio >= minScoreRatio)) return;        // moment pas assez positif
-    const SR = nativeStoreReview();
-    if (!SR) return;                                    // build sans le module → dormant
+    if (!REVIEW_PROMPT_ENABLED || isWeb) return;
+    if (!(scoreRatio >= minScoreRatio)) return; // jamais après un échec
 
-    // Déjà demandé récemment ? (throttle applicatif en plus de celui de l'OS)
-    const askedAt = parseInt((await readFlag(ASKED_AT_KEY)) || '0', 10);
-    if (askedAt && Date.now() - askedAt < COOLDOWN_MS) return;
-
-    // Assez de bons moments cumulés ?
     const positive = parseInt((await readFlag(POSITIVE_KEY)) || '0', 10) + 1;
     await writeFlag(POSITIVE_KEY, String(positive));
     if (positive < MIN_POSITIVE_MOMENTS) return;
+    if (await readFlag(RATED_KEY)) return;
+    const askedAt = parseInt((await readFlag(ASKED_AT_KEY)) || '0', 10);
+    if (askedAt && Date.now() - askedAt < COOLDOWN_MS) return;
 
-    // L'API in-app review est-elle réellement disponible sur cet appareil/OS ?
-    // Inutile de demander « tu aimes ? » si on n'a rien à ouvrir derrière.
-    let available = true;
-    try {
-      if (typeof SR.isAvailableAsync === 'function') available = await SR.isAvailableAsync();
-      else if (typeof SR.hasAction === 'function') available = await SR.hasAction();
-    } catch { available = false; }
-    if (!available) return;
-
-    // On marque la demande MAINTENANT : même si l'utilisateur ferme le pré-prompt,
-    // on ne le re-sollicitera pas avant le cooldown (pas de harcèlement).
+    let ask = _showPrompt;
+    if (Platform.OS === 'ios') {
+      const SR = nativeStoreReview();
+      if (!SR || !(await SR.isAvailableAsync())) return;
+      ask = () => SR.requestReview().catch(() => {});
+    }
+    if (!ask) return;
+    // Daté AVANT d'afficher : fermer la demande vaut réponse, on ne harcèle pas.
     await writeFlag(ASKED_AT_KEY, String(Date.now()));
-
-    if (_showPrePrompt) _showPrePrompt();              // → App.js affiche le sheet
-    else await SR.requestReview();                     // repli : pas de handler → feuille native directe
+    setTimeout(ask, SHOW_DELAY_MS);
   } catch {
-    /* silencieux : la revue est un bonus, elle ne doit JAMAIS bloquer ni crasher */
+    /* silencieux : l'avis est un bonus, il ne doit jamais bloquer ni crasher */
   }
 }

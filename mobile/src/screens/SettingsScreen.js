@@ -6,6 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import SettingsGroup from '../components/settings/SettingsGroup';
 import SettingsRow from '../components/settings/SettingsRow';
+import { openStoreReview } from '../reviewPrompt';
 import Toggle from '../ui/Toggle';
 import { ErrorRetry } from '../components/ErrorRetry';
 // Design-system : Modal (= Popup), Button, Badge.
@@ -382,6 +383,7 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
 
           {/* ── Legal & Support ── */}
           <SettingsGroup title={t('set_grp_legal_support')}>
+            {Platform.OS !== 'web' ? <SettingsRow icon="star" iconColor="#f5b301" iconBg="#fff7e6" label={t('set_rate')} sub={t('set_rate_sub')} onPress={openStoreReview} /> : null}
             <SettingsRow icon="document-text" iconColor="#555" iconBg="#f0f0f0" label={t('set_terms')} onPress={() => onOpen?.('terms')} />
             <SettingsRow icon="shield-checkmark" iconColor="#555" iconBg="#f0f0f0" label={t('set_privacy_policy')} onPress={() => onOpen?.('privacy')} />
             <SettingsRow icon="help-buoy" iconColor="#555" iconBg="#f0f0f0" label={t('set_support')} onPress={() => onOpen?.('support')} />

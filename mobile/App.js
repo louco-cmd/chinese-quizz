@@ -98,7 +98,7 @@ function App() {
   const [needCoins, setNeedCoins] = useState(false); // solde insuffisant → popup « gagner des pièces »
   const [trophyQueue, setTrophyQueue] = useState([]); // trophées fraîchement débloqués → drawer
   const [showIg, setShowIg] = useState(false); // drawer « suivez-nous sur Instagram » (1×/user)
-  const [showReview, setShowReview] = useState(false); // pré-prompt « note l'app » (deux temps)
+  const [showReview, setShowReview] = useState(false); // sheet « note l'app »
   const igHandledRef = useRef(false);
   const [updateUrl, setUpdateUrl] = useState(null); // build store plus récent → popup incitative
   const [lang, setLang] = useState('en'); // langue de l'interface (en | zh | fr)
@@ -212,8 +212,7 @@ function App() {
     return () => sub.remove();
   }, [authed, refreshBalance, checkEnvelopes]);
 
-  // Pré-prompt « note l'app » : reviewPrompt.js délègue l'affichage ici quand un
-  // moment positif réunit les conditions (3 bons moments, cooldown 120 j, dispo OS).
+  // Demande d'avis (Android) : reviewPrompt.js décide du moment, App affiche le sheet.
   useEffect(() => {
     setReviewPromptHandler(() => setShowReview(true));
     return () => setReviewPromptHandler(null);
@@ -608,7 +607,8 @@ function App() {
           onViewAll={() => { setTrophyQueue([]); setBankReturn(tab); setTab('trophies'); }}
         />
         <InstagramPromoSheet visible={showIg} onClose={dismissIg} onFollow={dismissIg} />
-        <ReviewPromptSheet visible={showReview} onClose={() => setShowReview(false)} />
+        {/* Attend son tour : jamais par-dessus un tutoriel ou un autre popup. */}
+        <ReviewPromptSheet visible={showReview && !flow && !showCoachmarks && !showIg && !trophyQueue.length && !envelopes.length && !paywall && !needCoins && !updateUrl} onClose={() => setShowReview(false)} />
       </SafeAreaProvider>
     </LangContext.Provider>
   );

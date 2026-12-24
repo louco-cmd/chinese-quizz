@@ -173,8 +173,7 @@ export default function DuelPlayScreen({ duelId, onExit, onOpenDetail, onRematch
         } catch { /* garde la réponse minimale */ }
       }
       setResult(enriched);
-      // Duel GAGNÉ = fort moment positif → éventuelle demande d'avis in-app
-      // (dormant tant que le build n'embarque pas expo-store-review ; gated).
+      // Duel GAGNÉ = fort moment positif → éventuelle demande d'avis.
       if (r && r.duel_completed && r.you_won) {
         try { registerPositiveMoment({ scoreRatio: 1 }); } catch { /* noop */ }
       }
