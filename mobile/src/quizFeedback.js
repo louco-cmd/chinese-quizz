@@ -11,10 +11,22 @@ function getHaptics() {
   return _Haptics;
 }
 
-export async function feedbackSuccess() {
+// `big` : palier de série atteint.
+export async function feedbackSuccess(big = false) {
   if (Platform.OS === 'web') return;
   const Haptics = getHaptics();
-  if (Haptics) { try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch { /* noop */ } }
+  if (!Haptics) return;
+  try {
+    if (big) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  } catch { /* noop */ }
+}
+
+// Simple rappel à l'ordre (case vide, réponse demandée) : pas une erreur.
+export async function feedbackNudge() {
+  if (Platform.OS === 'web') return;
+  const Haptics = getHaptics();
+  if (Haptics) { try { Haptics.selectionAsync(); } catch { /* noop */ } }
 }
 
 export async function feedbackError() {

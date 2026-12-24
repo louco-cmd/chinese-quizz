@@ -1,7 +1,7 @@
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { speak as ttsspeak } from '../tts';
-import { COLORS, SHADOW_CARD } from '../theme';
+import { COLORS, SHADOW_CARD_FLAT } from '../theme';
 import { isZhLearning, ttsFor } from '../langs';
 
 // Carte horizontale montrant la réponse après une erreur (quiz + duel). La ligne
@@ -32,7 +32,7 @@ export default function RevealAnswerCard({ word, learningLang = 'zh', type, emph
   const note = (word.description || '').trim();
 
   return (
-    <View style={{ backgroundColor: '#fff', borderRadius: 16, paddingVertical: 14, paddingHorizontal: 18, marginBottom: 16, ...SHADOW_CARD }}>
+    <View style={{ backgroundColor: '#fff', borderRadius: 16, paddingVertical: 14, paddingHorizontal: 18, marginBottom: 16, ...SHADOW_CARD_FLAT }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}>
           {readingBase ? (
