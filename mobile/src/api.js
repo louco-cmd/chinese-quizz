@@ -29,20 +29,42 @@ const isWeb = Platform.OS === 'web';
 
 // Stockage du token : SecureStore en natif, localStorage sur web
 // (SecureStore n'existe pas dans le navigateur).
+//
+// Le token est gardé en mémoire dès qu'il est connu : le coffre du téléphone peut échouer ou ne
+// pas répondre (clés Android réinitialisées, téléphone encore verrouillé), et l'app ne doit ni
+// rester bloquée au démarrage, ni déconnecter la personne pour ça.
+const STORE_TIMEOUT_MS = 4000;
+let memToken; // undefined = pas encore lu
+export const bounded = (p) => {
+  let timer;
+  return Promise.race([p, new Promise((_, no) => { timer = setTimeout(() => no(new Error('storage timeout')), STORE_TIMEOUT_MS); })])
+    .finally(() => clearTimeout(timer));
+};
+
 export async function getToken() {
-  if (isWeb) return typeof localStorage !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null;
-  return SecureStore.getItemAsync(TOKEN_KEY);
+  if (memToken !== undefined) return memToken;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const t = isWeb
+        ? (typeof localStorage !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null)
+        : await bounded(SecureStore.getItemAsync(TOKEN_KEY));
+      if (memToken === undefined) memToken = t || null; // une connexion a pu se faire entre-temps
+      return memToken;
+    } catch { /* un 2e essai, puis écran de connexion */ }
+  }
+  return memToken ?? null; // illisible : on n'efface rien, le prochain lancement réessaiera
 }
 
 export async function setToken(token) {
-  if (isWeb) {
-    if (typeof localStorage === 'undefined') return;
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-    return;
-  }
-  if (token) await SecureStore.setItemAsync(TOKEN_KEY, token);
-  else await SecureStore.deleteItemAsync(TOKEN_KEY);
+  memToken = token || null;
+  try {
+    if (isWeb) {
+      if (typeof localStorage === 'undefined') return;
+      if (token) localStorage.setItem(TOKEN_KEY, token);
+      else localStorage.removeItem(TOKEN_KEY);
+    } else if (token) await bounded(SecureStore.setItemAsync(TOKEN_KEY, token));
+    else await bounded(SecureStore.deleteItemAsync(TOKEN_KEY));
+  } catch { /* la session tient en mémoire jusqu'à la fermeture de l'app */ }
 }
 
 // Code de parrainage capté depuis l'URL (?ref=) à la première visite. On le
@@ -106,6 +128,7 @@ export function setUnauthorizedHandler(fn) { unauthorizedHandler = fn; }
 // Timeout dur par requête : sans lui, `fetch` peut pendre indéfiniment sur un
 // réseau lent/instable (ex. Chine) → l'app paraît figée. On coupe à 15 s.
 const REQUEST_TIMEOUT_MS = 15000;
+const BODY_TIMEOUT_MS = 30000; // puis pour recevoir le contenu (grosses listes sur réseau lent)
 
 // Normalise un échec de couche réseau (offline / timeout / abort) en une erreur
 // propre : plus de message brut Expo (« …offline. (at ExpoModulesCore/Promise.swift:56) »)
@@ -120,43 +143,50 @@ function offlineError(orig) {
 
 async function request(path, { method = 'GET', body, auth = true } = {}) {
   const headers = { 'Content-Type': 'application/json' };
+  let token = null;
   if (auth) {
-    const token = await getToken();
+    token = await getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
   // Un fetch borné par un AbortController (timeout). `finally` nettoie le timer.
   const doFetch = async () => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
-      return await fetch(`${API_BASE}${path}`, {
+      const r = await fetch(`${API_BASE}${path}`, {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
         signal: controller.signal,
       });
+      clearTimeout(timer);
+      timer = setTimeout(() => controller.abort(), BODY_TIMEOUT_MS);
+      // Contenu illisible → {} ; coupure en pleine lecture d'un GET → échec réseau (réessayé).
+      const data = await r.json().catch((e) => { if (method === 'GET' && e?.name !== 'SyntaxError') throw e; return {}; });
+      return { res: r, data };
     } finally {
       clearTimeout(timer);
     }
   };
-  let res;
+  let res; let data;
   try {
-    res = await doFetch();
+    ({ res, data } = await doFetch());
   } catch (e) {
     // Échec réseau / timeout : UN seul réessai, et UNIQUEMENT pour les GET
     // (idempotents). On ne rejoue jamais un POST/PUT/DELETE → pas de double envoi
     // (achat, création de pack, envoi de coins…).
     if (method === 'GET') {
-      try { res = await doFetch(); } catch (e2) { throw offlineError(e2); }
+      try { ({ res, data } = await doFetch()); } catch (e2) { throw offlineError(e2); }
     } else throw offlineError(e);
   }
-  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     // Token mort sur une requête authentifiée → purge + logout global. Les
     // endpoints de login/register passent `auth:false` : leurs 401 (mauvais
     // identifiants) ne déclenchent donc PAS de déconnexion.
-    if (res.status === 401 && auth) {
-      try { await setToken(null); } catch { /* noop */ }
+    // Seulement si c'est bien le token courant : la réponse tardive d'une ancienne session
+    // ne doit pas couper celle qui vient de s'ouvrir.
+    if (res.status === 401 && auth && token === (await getToken())) {
+      if (token) await setToken(null);
       if (unauthorizedHandler) { try { unauthorizedHandler(); } catch { /* noop */ } }
     }
     // Limite du plan gratuit → paywall global (avant de throw, pour qu'il

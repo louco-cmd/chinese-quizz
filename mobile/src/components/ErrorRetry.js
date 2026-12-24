@@ -16,7 +16,7 @@ export function Loading() {
 // Empty state formaté pour les erreurs de chargement (500, réseau…).
 // On n'affiche plus le message technique brut en rouge : icône + titre +
 // sous-titre neutre + bouton Réessayer. `title`/`subtitle` restent surchargeables.
-export function ErrorRetry({ error, onRetry, title, subtitle }) {
+export function ErrorRetry({ error, onRetry, title, subtitle, children }) {
   const { t } = useT();
   return (
     <View className="flex-1 items-center justify-center px-8">
@@ -39,6 +39,7 @@ export function ErrorRetry({ error, onRetry, title, subtitle }) {
           <Text className="text-white font-semibold">{t('common_retry')}</Text>
         </Pressable>
       ) : null}
+      {children}
     </View>
   );
 }

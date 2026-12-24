@@ -53,6 +53,8 @@ import InstagramPromoSheet from './src/components/InstagramPromoSheet';
 import ReviewPromptSheet from './src/components/ReviewPromptSheet';
 import { setReviewPromptHandler } from './src/reviewPrompt';
 import { checkStoreUpdate } from './src/appUpdate';
+import { readProfile, saveProfile, clearProfile } from './src/profileCache';
+import { ErrorRetry } from './src/components/ErrorRetry';
 import CatLoader from './src/components/CatLoader';
 import NotifAsk from './src/components/NotifAsk';
 import BottomSheet from './src/ui/BottomSheet';
@@ -86,7 +88,7 @@ function App() {
 
   // Profil + aiguillage onboarding/tutoriel.
   const [profile, setProfile] = useState(null);
-  const [profileLoading, setProfileLoading] = useState(false);
+  const [slowStart, setSlowStart] = useState(false); // profil introuvable : écran « réessayer » au lieu du chat
   const [flow, setFlow] = useState(null); // null | 'onboarding' | 'tutorial'
   const [flowFromSettings, setFlowFromSettings] = useState(false);
   const [duelDefeat, setDuelDefeat] = useState(false); // duel perdu → header + fond rouge
@@ -144,12 +146,20 @@ function App() {
 
   // Charge le profil et calcule l'aiguillage initial (sauf si `route:false`,
   // p.ex. quand on rejoue un flow depuis les réglages).
+  // Au démarrage (`route`), un échec réseau est réessayé tout seul jusqu'à réussir : sans
+  // profil frais, un nouvel inscrit sautait l'onboarding et le solde restait à « … ».
+  const boot = useRef({ session: 0, fresh: false, tries: 0, timer: null }).current;
   const loadProfile = useCallback(async ({ route = true } = {}) => {
-    setProfileLoading(true);
+    const session = boot.session;
+    clearTimeout(boot.timer);
     try {
       const me = await getMe();
+      if (!me?.id) throw new Error('bad profile'); // Wi-Fi public : une page de connexion répond à la place du serveur
+      if (session !== boot.session) return null; // déconnecté ou changé de compte entre-temps
+      boot.fresh = true; boot.tries = 0;
+      setSlowStart(false);
       setProfile(me);
-      configurePurchases(me.id); // lie les achats in-app (RevenueCat) au compte
+      try { configurePurchases(me.id); } catch { /* achats indisponibles : ne bloque pas l'app */ } // lie RevenueCat au compte
       // Enregistre le token si les notifications sont déjà autorisées. Ne demande rien ici :
       // la question se pose après le 1er quiz, puis à intervalles (src/notifAsk.js).
       registerForPush().then((tok) => { if (tok) savePushToken(tok).catch(() => {}); }).catch(() => {});
@@ -158,7 +168,7 @@ function App() {
         // (completeOnboarding) à sa 1re étape. Le prof garde l'onboarding dédié.
         if (!me.onboarding_done) setFlow(me.role === 'teacher' ? 'onboarding' : 'tutorial');
         else if (!me.has_seen_tutorial) setFlow(me.role === 'teacher' ? 'teacher-tutorial' : 'tutorial');
-        else setFlow(null);
+        // Sinon on ne touche à rien : l'app a pu s'ouvrir sur le profil gardé en mémoire.
         // Red envelopes reçues à révéler (utilisateur déjà onboardé).
         if (me.onboarding_done) {
           getUnseenEnvelopes()
@@ -167,19 +177,40 @@ function App() {
         }
       }
       return me;
-    } catch {
-      return null; // échec réseau → pas de flow imposé, l'app reste utilisable
-    } finally {
-      setProfileLoading(false);
+    } catch (e) {
+      if (session !== boot.session) return null;
+      if (e?.status === 404 && e.data?.error === 'Not found') { logout(); return null; } // compte supprimé
+      if (route && !boot.fresh && e?.status !== 401) {
+        setSlowStart(true);
+        clearTimeout(boot.timer);
+        boot.timer = setTimeout(() => loadProfile(), [2000, 4000, 8000, 15000][Math.min(boot.tries++, 3)]);
+      }
+      return null;
     }
   }, []);
+  useEffect(() => () => clearTimeout(boot.timer), []);
+
+  // Garde le dernier profil pour la prochaine ouverture.
+  useEffect(() => {
+    if (!profile || !boot.fresh) return;
+    const session = boot.session;
+    getToken().then((t) => { if (t && session === boot.session) saveProfile(t, profile); });
+  }, [profile]);
+
+  // Pas de profil après 8 s : on le dit, avec un bouton, pendant que ça continue d'essayer.
+  useEffect(() => {
+    if (!authed || profile || slowStart) return undefined;
+    const id = setTimeout(() => setSlowStart(true), 8000);
+    return () => clearTimeout(id);
+  }, [authed, profile, slowStart]);
 
   // Rafraîchit UNIQUEMENT le solde/plan (léger), sans la logique de routage de
   // loadProfile. Le solde change depuis beaucoup d'endroits (quiz, duel, capture,
   // achat pack, enveloppe) → sinon le header reste souvent en retard.
   const refreshBalance = useCallback(() => {
+    const session = boot.session;
     getMe()
-      .then((me) => setProfile((p) => (p ? { ...p, balance: me.balance, plan: me.plan, isPremium: me.isPremium } : p)))
+      .then((me) => setProfile((p) => (p && me?.id && session === boot.session ? { ...p, balance: me.balance, plan: me.plan, isPremium: me.isPremium } : p)))
       .catch(() => {});
   }, []);
 
@@ -226,9 +257,9 @@ function App() {
     setShowIg(true);
   }, [authed, flow, profile, trophyQueue, envelopes, showWelcome]);
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active' && authed) { refreshBalance(); checkEnvelopes(); } });
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active' && authed) { if (boot.fresh) refreshBalance(); else loadProfile(); checkEnvelopes(); } });
     return () => sub.remove();
-  }, [authed, refreshBalance, checkEnvelopes]);
+  }, [authed, refreshBalance, checkEnvelopes, loadProfile]);
 
   // Demande d'avis (Android) : reviewPrompt.js décide du moment, App affiche le sheet.
   useEffect(() => {
@@ -311,11 +342,15 @@ function App() {
   }, [checkEnvelopes]);
 
   useEffect(() => {
-    getToken().then((t) => {
+    (async () => {
+      const t = await getToken(); // ne rejette jamais, et répond en 8 s au pire
+      // Compte déjà passé par l'onboarding : on ouvre tout de suite sur le dernier profil connu.
+      const last = t ? await readProfile(t) : null;
+      if (last?.onboarding_done && last.has_seen_tutorial) setProfile((p) => p || last);
       setAuthed(!!t);
       setReady(true);
       if (t) loadProfile();
-    });
+    })();
   }, [loadProfile]);
 
   // Langue de l'interface = interface_lang du profil. Dépendance sur la VALEUR
@@ -326,18 +361,28 @@ function App() {
     if (['en', 'zh', 'fr'].includes(profile?.interface_lang)) setLang(profile.interface_lang);
   }, [profile?.interface_lang]);
 
+  // Nouvelle session : les réponses et réessais de la précédente sont ignorés.
+  function resetSession() {
+    clearTimeout(boot.timer);
+    boot.session += 1; boot.fresh = false; boot.tries = 0;
+    setSlowStart(false);
+    setProfile(null);
+    setFlow(null);
+    setFlowFromSettings(false);
+  }
+
   async function onLoggedIn() {
+    resetSession();
     setAuthed(true);
     setTab('add');
     await loadProfile();
   }
 
   async function logout() {
-    await setToken(null);
+    resetSession();
     setAuthed(false);
-    setProfile(null);
-    setFlow(null);
-    setFlowFromSettings(false);
+    await setToken(null);
+    clearProfile();
     setTab('add');
   }
 
@@ -531,7 +576,19 @@ function App() {
         />
       );
     }
-    if (profileLoading && !profile) return spinner;
+    if (!profile) {
+      if (!slowStart) return spinner;
+      const t = makeT(lang);
+      return (
+        <View style={{ flex: 1, backgroundColor: '#fff' }}>
+          <ErrorRetry onRetry={() => { setSlowStart(false); boot.tries = 0; loadProfile(); }}>
+            <Pressable onPress={logout} hitSlop={10} accessibilityRole="button" style={{ marginTop: 22 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#6c757d' }}>{t('set_logout')}</Text>
+            </Pressable>
+          </ErrorRetry>
+        </View>
+      );
+    }
 
     // Professeur : plateforme dédiée (onglets Classes/Students/Profile).
     if (profile?.role === 'teacher') {

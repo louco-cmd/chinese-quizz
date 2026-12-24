@@ -50,7 +50,13 @@
           "iosUrlScheme": "com.googleusercontent.apps.722514557052-iu88tafpkm7tef0a1njda1053bf8dtg2"
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#1a6ff7"
+        }
+      ],
       "expo-apple-authentication",
       [
         "expo-build-properties",

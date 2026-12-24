@@ -449,7 +449,7 @@ router.get('/api/m/me', requireToken, async (req, res) => {
       `SELECT u.id, u.email, u.name, u.balance, u.role,
               u.quiz_direction, u.interface_lang, u.learning_lang, u.native_lang, u.special_guest,
               u.onboarding_done, u.has_seen_tutorial, u.email_verified, u.provider,
-              u.avatar_icon, u.avatar_color,
+              u.avatar_icon, u.avatar_color, u.country, u.tagline,
               (u.created_at <= NOW() - INTERVAL '3 days' AND COALESCE(u.ig_promo_seen, FALSE) = FALSE) AS show_ig_promo,
               u.rc_expires_at, u.rc_will_renew,
               u.teacher_pro_expires_at, u.teacher_pro_will_renew,
@@ -496,6 +496,9 @@ router.get('/api/m/me', requireToken, async (req, res) => {
       provider: row.provider,
       avatar_icon: row.avatar_icon,
       avatar_color: row.avatar_color,
+      // Pré-remplissent l'onboarding : sans eux, le repasser les effaçait.
+      country: row.country,
+      tagline: row.tagline,
       isPremium,
       isSpecialGuest,
       plan, // 'premium' | 'guest' | 'free'
