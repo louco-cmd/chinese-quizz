@@ -15,6 +15,9 @@ import { COLORS } from '../theme';
 import Feet from '../components/Feet';
 import { searchWords, captureWord, createWord, getPinyin, getTranslation, getMe } from '../api';
 import { langMeta, isZhLearning } from '../langs';
+import CaptureFly from '../components/CaptureFly';
+import { centerIn } from '../measureNode';
+import { feedbackSuccess } from '../quizFeedback';
 
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
 const BAR_H = 62; // hauteur de la barre = diamètre du bouton rond
@@ -64,9 +67,12 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
   const isZh = isZhLearning(learningLang);
   const learnMeta = langMeta(learningLang);
   const natMeta = langMeta(nativeLang);
-  // Overlay de succès de capture (check vert qui pop) avant fermeture + reset.
-  const [showSuccess, setShowSuccess] = useState(false);
-  const successAnim = useRef(new Animated.Value(0)).current;
+  // Capture réussie : { word, from, to } pendant que la carte s'envole (cf. runCaptureSuccess).
+  const [fly, setFly] = useState(null);
+  const veil = useRef(new Animated.Value(1)).current; // opacité du calque de résultats
+  const overlayRef = useRef(null);
+  const overlaySize = useRef({ width: screenW, height: 0 });
+  const cardRefs = useRef({});
 
   // Bouton loupe qui "se détache" du corps de la barre au focus (ressort organique).
   const detach = useRef(new Animated.Value(0)).current;
@@ -191,6 +197,7 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
         rows = (only.length ? only : rows).slice(0, 1);
       }
       setResults(rows);
+      veil.setValue(1);
       setShowResults(true);
       scrollX.setValue(0);
     } catch (e) {
@@ -216,7 +223,8 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
       await captureWord(id, meaningId);
       setCaptured((c) => ({ ...c, [key]: true }));
       onBalanceChanged?.(); // capturer coûte 3 coins → rafraîchir le solde du header
-      if (onboarding) onboardingExit(); else runCaptureSuccess();
+      if (onboarding) onboardingExit();
+      else runCaptureSuccess(results.find((r) => r.id === id && r.meaning_id === meaningId), cardRefs.current[key]);
     } catch (e) {
       // En onboarding, capturer est la PORTE DE SORTIE : on avance même si le mot est
       // déjà possédé (le backend renvoie une erreur) → on simule le succès + solde.
@@ -235,20 +243,26 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
     }
   }
 
-  // Petite animation de succès, puis fermeture de la popup + reset de la recherche.
-  function runCaptureSuccess() {
-    setShowSuccess(true);
-    successAnim.setValue(0);
-    Animated.spring(successAnim, { toValue: 1, friction: 5, tension: 90, useNativeDriver: true }).start();
-    setTimeout(() => {
-      setShowResults(false);
-      setShowSuccess(false);
-      setQ('');
-      setResults([]);
-      setCaptured({});
-      setError('');
-      Keyboard.dismiss();
-    }, 850);
+  // Mot capturé : la carte plonge dans l'onglet Collection pendant que le calque s'efface
+  // (CaptureFly), puis on repart sur une recherche vide.
+  async function runCaptureSuccess(word, card) {
+    Keyboard.dismiss();
+    feedbackSuccess(true);
+    const { width: w, height: h } = overlaySize.current;
+    const from = (await centerIn(overlayRef.current, card)) || { x: w / 2, y: h * 0.48 };
+    // Onglet Collection : 2e sur 5 (cf. TabBar : marge 6, icône à ~34 px au-dessus du bas).
+    const bar = w >= 992 ? 560 : w;
+    const to = { x: (w - bar) / 2 + 6 + 1.5 * (bar - 12) / 5, y: h - ((insets.bottom > 0 ? insets.bottom + 6 : 12) + 34) };
+    setFly({ word, from, to });
+  }
+  function onFlyLanded() {
+    onCaptured?.(fly.word);
+    setShowResults(false);
+    setFly(null);
+    setQ('');
+    setResults([]);
+    setCaptured({});
+    setError('');
   }
 
   // ── Popup New word ─────────────────────────────────────────────────────────
@@ -320,7 +334,7 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
       if (d.word) setCaptured((c) => ({ ...c, [d.word.id]: true }));
       onBalanceChanged?.(); // création coûte 3 coins → rafraîchir le solde
       setEditor(null);
-      runCaptureSuccess(); // même animation de succès + fermeture + reset que la capture directe
+      runCaptureSuccess({ chinese, pinyin, english }); // même envol que la capture directe
     } catch (e) {
       // Solde insuffisant : popup « gagner des pièces » déjà déclenchée par api.js
       // → on ferme l'éditeur + la popup résultats (un seul modal à la fois).
@@ -475,8 +489,10 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
         transparent
         animationType="fade"
         statusBarTranslucent
-        onRequestClose={() => (editor ? setEditor(null) : setShowResults(false))}
+        onRequestClose={() => { if (!fly) (editor ? setEditor(null) : setShowResults(false)); }}
       >
+        <View ref={overlayRef} collapsable={false} pointerEvents={fly ? 'none' : 'auto'} onLayout={(e) => { overlaySize.current = e.nativeEvent.layout; }} style={{ flex: 1 }}>
+        <Animated.View style={{ flex: 1, opacity: veil }}>
         <BlurView
           intensity={100}
           tint="dark"
@@ -575,7 +591,7 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
                     // on garde un fort contraste, seule la taille distingue la carte active.
                     const opacity = scrollX.interpolate({ inputRange, outputRange: [0.9, 1, 0.9], extrapolate: 'clamp' });
                     return (
-                      <Animated.View key={key} style={{ transform: [{ scale }], opacity }}>
+                      <Animated.View key={key} ref={(el) => { cardRefs.current[key] = el; }} collapsable={false} style={{ transform: [{ scale }], opacity: fly?.word === w ? 0 : opacity }}>
                         <BoosterCard
                           w={w}
                           exact={!onboarding && isExact(w, term)}
@@ -643,18 +659,18 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
             </View>
           )}
 
-          {/* Overlay de succès : check vert qui pop, avant la fermeture auto. */}
-          {showSuccess ? (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,18,42,0.72)', alignItems: 'center', justifyContent: 'center' }]}>
-              <Animated.View style={{ alignItems: 'center', opacity: successAnim, transform: [{ scale: successAnim.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }}>
-                <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: '#198754', alignItems: 'center', justifyContent: 'center', shadowColor: '#198754', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 16, elevation: 6 }}>
-                  <Ionicons name="checkmark" size={58} color="#fff" />
-                </View>
-                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 18, marginTop: 14 }}>Captured!</Text>
-              </Animated.View>
-            </View>
-          ) : null}
         </BlurView>
+        </Animated.View>
+        {fly ? (
+          <CaptureFly
+            {...fly}
+            isZh={isZh}
+            size={{ w: CARD_W, h: CARD_H }}
+            onDive={() => Animated.timing(veil, { toValue: 0, duration: 380, useNativeDriver: true }).start()}
+            onLand={onFlyLanded}
+          />
+        ) : null}
+        </View>
       </RNModal>
     </View>
   );

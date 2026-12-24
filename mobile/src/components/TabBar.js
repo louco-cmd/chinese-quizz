@@ -1,4 +1,5 @@
-import { View, Text, Pressable, useWindowDimensions } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { View, Text, Pressable, Animated, Easing, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { COLORS } from '../theme';
@@ -20,7 +21,31 @@ const INACTIVE = COLORS.muted;    // #6c757d
 // Barre d'onglets classique : aplat blanc PLEINE LARGEUR collé en bas, avec un
 // simple filet de séparation en haut. Sur les écrans à safe-area (indicateur home,
 // coins très arrondis) on ajoute un peu de respiration au-dessus de l'indicateur.
-export default function TabBar({ active, onChange, showChar = false }) {
+// Un mot vient d'atterrir : l'icône rebondit et un « +1 » s'envole.
+function Landing({ tick, children }) {
+  const hop = useRef(new Animated.Value(0)).current;
+  const plus = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!tick) return;
+    hop.setValue(1);
+    Animated.spring(hop, { toValue: 0, friction: 3.5, tension: 130, useNativeDriver: true }).start();
+    plus.setValue(0);
+    Animated.timing(plus, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  }, [tick]);
+  return (
+    <View>
+      <Animated.View style={{ transform: [{ scale: hop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) }] }}>{children}</Animated.View>
+      {tick ? (
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -14, right: -14, top: -14, alignItems: 'center', opacity: plus.interpolate({ inputRange: [0, 0.1, 0.65, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: plus.interpolate({ inputRange: [0, 1], outputRange: [4, -26] }) }] }}>
+          <Text style={{ fontSize: 13, fontWeight: '800', color: '#fff', backgroundColor: COLORS.success, borderRadius: 10, overflow: 'hidden', paddingHorizontal: 7, paddingVertical: 2 }}>+1</Text>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+// `captured` : compteur, augmente à chaque mot capturé depuis l'accueil.
+export default function TabBar({ active, onChange, showChar = false, captured = 0 }) {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -68,7 +93,9 @@ export default function TabBar({ active, onChange, showChar = false }) {
               onPress={() => onChange(tab.key)}
               style={{ flex: 1, height: 52, alignItems: 'center', justifyContent: 'center', gap: 3 }}
             >
-              <Icon name={tab.icon} size={22} color={on ? ACTIVE : INACTIVE} />
+              {tab.key === 'collection'
+                ? <Landing tick={captured}><Icon name={tab.icon} size={22} color={on ? ACTIVE : INACTIVE} /></Landing>
+                : <Icon name={tab.icon} size={22} color={on ? ACTIVE : INACTIVE} />}
               <Text style={{ fontSize: 10.5, fontWeight: on ? '700' : '500', color: on ? ACTIVE : INACTIVE }}>
                 {t(tab.tkey)}
               </Text>

@@ -87,6 +87,7 @@ function App() {
   const [flow, setFlow] = useState(null); // null | 'onboarding' | 'tutorial'
   const [flowFromSettings, setFlowFromSettings] = useState(false);
   const [duelDefeat, setDuelDefeat] = useState(false); // duel perdu → header + fond rouge
+  const [capturedCount, setCapturedCount] = useState(0); // mots capturés depuis l'accueil → rebond de l'onglet Collection
   const [showCoachmarks, setShowCoachmarks] = useState(false); // coachmarks post-onboarding (stats + duels)
 
   // Flux d'auth hors connexion + entrées par URL (web) : reset password, retour Stripe.
@@ -432,7 +433,7 @@ function App() {
       case 'myteacher': return <MyTeacherScreen teacherId={teacherView?.teacher_id || teacherView?.id} teacherName={teacherView?.name} onBack={() => setTab('settings')} onVideoCall={setVideoCallLesson} />;
       case 'messages': return <MessagesScreen onBack={() => setTab('settings')} initialConvId={msgConvId} onInitialConsumed={() => setMsgConvId(null)} underTabBar />;
       case 'collection': return <CollectionScreen onNavigate={setTab} onOpenCredits={() => { setBankReturn('collection'); setTab('credits'); }} />;
-      case 'add': return <AddWordScreen onBalanceChanged={refreshBalance} />;
+      case 'add': return <AddWordScreen onBalanceChanged={refreshBalance} onCaptured={() => setCapturedCount((n) => n + 1)} />;
       case 'quiz': return <QuizScreen onOpenStore={() => { setBankReturn('quiz'); setTab('store'); }} onCapture={() => setTab('add')} initialPack={quizPack} onInitialConsumed={() => setQuizPack(null)} initialQuizIds={dailyQuizIds} onInitialQuizConsumed={() => setDailyQuizIds(null)} onBalanceChanged={refreshBalance} onNavigate={setTab} onActivityDone={checkTrophies} />;
       case 'duels': return <DuelsScreen onDefeat={setDuelDefeat} emailVerified={profile?.emailVerified} onCapture={() => setTab('add')} onOpenStore={() => { setBankReturn('duels'); setTab('store'); }} initialDetailDuelId={duelDeepLink} onDeepLinkConsumed={() => setDuelDeepLink(null)} onActivityDone={checkTrophies} />;
       case 'account': return <AccountScreen onLogout={logout} onNavigate={setTab} onStartQuiz={startPackQuiz} onOpenTrophies={() => { setBankReturn('account'); setTab('trophies'); }} onVideoCall={setVideoCallLesson} />;
@@ -565,7 +566,7 @@ function App() {
           // On garde la nav-bar sur Add Word même clavier ouvert, mais on masque
           // le CHAT (showChar) tant que le clavier est là : sinon il chevauche le
           // champ de recherche (surtout en web mobile) et gêne la saisie.
-          <TabBar active={tab} onChange={setTab} showChar={tab === 'add' && !kbOpen} />
+          <TabBar active={tab} onChange={setTab} showChar={tab === 'add' && !kbOpen} captured={capturedCount} />
         )}
         {/* Coachmarks post-onboarding : bulles directionnelles pointant l'icône
             compte (stats) puis l'onglet Duels (amis). Home uniquement. */}
