@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { View, Text, Image, Pressable, FlatList, Animated, Easing, RefreshControl, useWindowDimensions } from 'react-native';
+import { useEffect, useState, useCallback } from 'react';
+import { View, Text, Image, Pressable, ActivityIndicator, FlatList, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getMe, getMarketPacks } from '../api';
 import { useT } from '../i18n';
@@ -8,31 +8,13 @@ import PackDetailPopup, { glyphOf, COVER_BG, COVER_FG, OwnedProgress, isPremiumP
 import Feet from './Feet';
 import CatLoader from './CatLoader';
 import { ErrorRetry } from './ErrorRetry';
-import { fxTap } from '../onboardingFx';
-
-// Carte qui s'enfonce sous le doigt, et arrive à son tour (`index`) quand la liste change.
-function Lift({ onPress, disabled, index = null, style, children }) {
-  const press = useRef(new Animated.Value(1)).current;
-  const enter = useRef(new Animated.Value(index == null ? 1 : 0)).current;
-  useEffect(() => {
-    if (index != null) Animated.timing(enter, { toValue: 1, duration: 320, delay: Math.min(index, 7) * 45, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, []);
-  const to = (toValue) => Animated.spring(press, { toValue, speed: 40, bounciness: toValue === 1 ? 9 : 0, useNativeDriver: true }).start();
-  return (
-    <Pressable disabled={disabled} onPress={() => { fxTap(); onPress(); }} onPressIn={() => to(0.96)} onPressOut={() => to(1)} accessibilityRole="button" style={style}>
-      <Animated.View style={{ flexGrow: 1, opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }, { scale: press }] }}>
-        {children}
-      </Animated.View>
-    </Pressable>
-  );
-}
 
 // flat : sans elevation, pour les écrans qui apparaissent en fondu (sinon contour gris Android).
-export function PackCard({ pack, onPress, fill = false, flat = false, index = null }) {
+export function PackCard({ pack, onPress, fill = false, flat = false }) {
   const { t } = useT();
   const soon = (pack.word_count || 0) === 0;
   return (
-    <Lift disabled={soon} index={index} onPress={() => onPress(pack)} style={{ flex: 1, marginBottom: 18, opacity: soon ? 0.75 : 1 }}>
+    <Pressable onPress={soon ? undefined : () => onPress(pack)} style={{ flex: 1, marginBottom: 18, opacity: soon ? 0.75 : 1 }}>
       {/* fill : la carte remplit la hauteur de la rangée (grille à hauteurs égales). */}
       <View style={{ backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden', ...(flat ? SHADOW_CARD_FLAT : SHADOW_CARD), ...(fill ? { flex: 1 } : null) }}>
         {(() => {
@@ -104,7 +86,7 @@ export function PackCard({ pack, onPress, fill = false, flat = false, index = nu
           )}
         </View>
       </View>
-    </Lift>
+    </Pressable>
   );
 }
 
@@ -113,8 +95,8 @@ export function PackCard({ pack, onPress, fill = false, flat = false, index = nu
 function FeaturedPackCard({ pack, onPress }) {
   const { t } = useT();
   return (
-    <Lift index={0} onPress={() => onPress(pack)} style={{ marginBottom: 14 }}>
-      <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 14, ...SHADOW_CARD_FLAT }}>
+    <Pressable onPress={() => onPress(pack)} style={{ marginBottom: 14 }}>
+      <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 14, ...SHADOW_CARD }}>
         <View style={{ position: 'absolute', top: 10, right: 12, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#fff7e6', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
           <Ionicons name="megaphone" size={10} color="#b3820a" />
           <Text style={{ color: '#b3820a', fontSize: 10, fontWeight: '800' }}>{t('st_sponsored')}</Text>
@@ -153,7 +135,7 @@ function FeaturedPackCard({ pack, onPress }) {
           </View>
         </View>
       </View>
-    </Lift>
+    </Pressable>
   );
 }
 
@@ -179,7 +161,6 @@ export default function PackMarket({
   mineOnly = false, // n'affiche que MES packs (créés ou possédés)
   learningLang = null, // langue apprise (override du profil, ex. onboarding)
   baseLang = null,     // langue de base / native (override du profil)
-  onScrollDirection,   // (versLeBas) => void : le parent range ses boutons flottants
 }) {
   const { t } = useT();
   const [me, setMe] = useState(null);
@@ -187,26 +168,13 @@ export default function PackMarket({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null); // résumé du pack ouvert
-  const [refreshing, setRefreshing] = useState(false);
-  const [batch, setBatch] = useState(0); // change à chaque nouvelle liste → les cartes ré-entrent
-  const listRef = useRef(null);
-  const veil = useRef(new Animated.Value(1)).current; // la liste pâlit pendant qu'on cherche
-  const asked = useRef(0); // ignore une réponse dépassée par une demande plus récente
 
   const fetchPacks = useCallback(async () => {
     setError('');
-    const mine = (asked.current += 1);
     try {
       const d = await getMarketPacks({ q: search, sort, learning: learningLang || '', native: baseLang || '' });
-      if (mine !== asked.current) return;
-      setPacks(d.packs || []); setBatch(mine);
-      listRef.current?.scrollToOffset({ offset: 0, animated: false });
-    } catch (e) { if (mine === asked.current) setError(e.message); } finally {
-      if (mine === asked.current) {
-        setLoading(false); setRefreshing(false);
-        Animated.timing(veil, { toValue: 1, duration: 160, useNativeDriver: true }).start();
-      }
-    }
+      setPacks(d.packs || []);
+    } catch (e) { setError(e.message); } finally { setLoading(false); }
   }, [search, sort, learningLang, baseLang]);
 
   // Solde : une seule fois au montage.
@@ -218,7 +186,6 @@ export default function PackMarket({
   // On ne remet PAS loading à true ici → les résultats actuels restent affichés
   // jusqu'à l'arrivée des nouveaux (pas de clignotement du loader en tapant).
   useEffect(() => {
-    Animated.timing(veil, { toValue: 0.45, duration: 160, useNativeDriver: true }).start();
     const timer = setTimeout(fetchPacks, 250);
     return () => clearTimeout(timer);
   }, [fetchPacks]);
@@ -230,15 +197,6 @@ export default function PackMarket({
     setPacks((list) => list.map((p) => (p.id === id ? { ...p, owned: true, sales_count: (p.sales_count || 0) + 1 } : p)));
     setSelected((s) => (s ? { ...s, owned: true } : s));
   }
-
-  // Sens du défilement, au-delà d'un petit seuil (ignore les tremblements et le rebond iOS).
-  const lastY = useRef(0);
-  const onScroll = (e) => {
-    const y = Math.max(0, e.nativeEvent.contentOffset.y);
-    if (Math.abs(y - lastY.current) < 12) return;
-    onScrollDirection?.(y > lastY.current && y > 40);
-    lastY.current = y;
-  };
 
   // 3 colonnes en desktop, 2 sinon. La grille se réajuste avec la fenêtre.
   const { width } = useWindowDimensions();
@@ -270,16 +228,9 @@ export default function PackMarket({
 
   return (
     <View style={{ flex: 1 }}>
-      <Animated.View style={{ flex: 1, opacity: veil }}>
       <FlatList
-        ref={listRef}
         data={gridData}
-        onScroll={onScroll}
-        scrollEventThrottle={32}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchPacks(); }} tintColor={COLORS.jiayou} />}
-        keyExtractor={(p) => `${batch}:${p.id}`}
+        keyExtractor={(p) => String(p.id)}
         // `key` force le remontage quand le nombre de colonnes change (contrainte RN).
         key={numColumns}
         numColumns={numColumns}
@@ -289,12 +240,12 @@ export default function PackMarket({
           <>
             {ListHeaderComponent}
             {featured.length && !loading ? (
-              <View>{featured.map((p) => <FeaturedPackCard key={`feat-${batch}:${p.id}`} pack={p} onPress={setSelected} />)}</View>
+              <View>{featured.map((p) => <FeaturedPackCard key={`feat-${p.id}`} pack={p} onPress={setSelected} />)}</View>
             ) : null}
           </>
         )}
         ListFooterComponent={ListFooterComponent}
-        renderItem={({ item, index }) =>
+        renderItem={({ item }) =>
           item._spacer ? <View style={{ flex: 1 }} />
             : item._extra ? extraTile
               : item._nopacks ? (
@@ -304,7 +255,7 @@ export default function PackMarket({
                   <Text style={{ fontSize: 11.5, color: COLORS.muted, marginTop: 4, textAlign: 'center', lineHeight: 16 }}>{t('pm_no_packs_sub')}</Text>
                 </View>
               )
-                : <PackCard pack={item} onPress={setSelected} fill flat index={index} />
+                : <PackCard pack={item} onPress={setSelected} />
         }
         ListEmptyComponent={
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 }}>
@@ -332,7 +283,6 @@ export default function PackMarket({
           </View>
         }
       />
-      </Animated.View>
 
       <PackDetailPopup
         pack={selected}

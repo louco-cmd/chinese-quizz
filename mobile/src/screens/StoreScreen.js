@@ -1,27 +1,23 @@
-import { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, TextInput, ScrollView, Animated, useWindowDimensions } from 'react-native';
+import { useState, useEffect } from 'react';
+import { View, Text, Pressable, TextInput, ScrollView, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import PackMarket from '../components/PackMarket';
 import { useT } from '../i18n';
 import { Chip } from '../ui';
 import { COLORS } from '../theme';
-import { fxTap } from '../onboardingFx';
 
 // JiaStore : barre recherche/tri en haut + marketplace de packs (PackMarket).
 // Bouton "Sell a pack" en FAB sticky (bas-droite).
 // `navOverlaps` : true si la nav bar est en position absolute et recouvre le
 // contenu (côté étudiant) → le FAB doit la franchir. False si la nav est un frère
 // flex sous le contenu (côté prof) → le FAB n'a besoin que d'un petit écart.
-export default function StoreScreen({ onBack, onCreate, canCreate = true, onStartQuiz, onEditPack, onUpgrade, navOverlaps = true, initialSort, onSortConsumed, onBalance }) {
+export default function StoreScreen({ onBack, onCreate, canCreate = true, onStartQuiz, onEditPack, onUpgrade, navOverlaps = true, initialSort, onSortConsumed }) {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState(initialSort || 'featured');
-  // Le bouton « vendre » s'efface quand on descend, pour ne pas cacher les packs.
-  const fab = useRef(new Animated.Value(0)).current;
-  const hideFab = (hide) => Animated.spring(fab, { toValue: hide ? 1 : 0, friction: 9, tension: 80, useNativeDriver: true }).start();
   const [mineOnly, setMineOnly] = useState(false); // filtre « My packs » (créés ou possédés)
   // Tri imposé à l'ouverture (ex. notif « nouveau pack » → tri `recent`). On
   // l'applique même si l'écran est déjà monté, puis on le « consomme » (App le
@@ -85,9 +81,9 @@ export default function StoreScreen({ onBack, onCreate, canCreate = true, onStar
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ gap: 8, paddingTop: 10, paddingRight: 8, alignItems: 'center' }}
         >
-          <Chip variant="solid" label={t('st_my_packs')} selected={mineOnly} onPress={() => { fxTap(); hideFab(false); setMineOnly(true); }} />
+          <Chip variant="solid" label={t('st_my_packs')} selected={mineOnly} onPress={() => setMineOnly(true)} />
           {SORTS.map((s) => (
-            <Chip key={s.value} variant="solid" label={s.label} selected={!mineOnly && sort === s.value} onPress={() => { fxTap(); hideFab(false); setMineOnly(false); setSort(s.value); }} />
+            <Chip key={s.value} variant="solid" label={s.label} selected={!mineOnly && sort === s.value} onPress={() => { setMineOnly(false); setSort(s.value); }} />
           ))}
         </ScrollView>
       </View>
@@ -100,8 +96,6 @@ export default function StoreScreen({ onBack, onCreate, canCreate = true, onStar
         onStartQuiz={onStartQuiz}
         onEditPack={onEditPack}
         onUpgrade={onUpgrade}
-        onBalance={onBalance}
-        onScrollDirection={hideFab}
         extraBottomPad={72}
       />
 
@@ -110,9 +104,9 @@ export default function StoreScreen({ onBack, onCreate, canCreate = true, onStar
           Si le profil n'a pas le chinois (ni direction ni interface), la création
           est encore en chantier → on masque le FAB et on affiche un bandeau info. ── */}
       {onCreate && canCreate ? (
-        <Animated.View
+        <View
           pointerEvents="box-none"
-          style={{ position: 'absolute', left: 0, right: 0, bottom: fabBottom, alignItems: 'center', transform: [{ translateY: fab.interpolate({ inputRange: [0, 1], outputRange: [0, fabBottom + 80] }) }] }}
+          style={{ position: 'absolute', left: 0, right: 0, bottom: fabBottom, alignItems: 'center' }}
         >
           <View
             pointerEvents="box-none"
@@ -130,7 +124,7 @@ export default function StoreScreen({ onBack, onCreate, canCreate = true, onStar
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{t('st_sell_pack')}</Text>
             </Pressable>
           </View>
-        </Animated.View>
+        </View>
       ) : onCreate && !canCreate ? (
         <View
           pointerEvents="box-none"

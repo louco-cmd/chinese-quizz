@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import { View, Text, Image, Pressable, ActivityIndicator, Modal, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, Image, Pressable, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Popup from '../ui/Popup';
 import { getMarketPack, buyMarketPack, notifyNeedCoins, forgetPack, notifyUpgrade, promotePack } from '../api';
@@ -8,12 +7,6 @@ import { useT } from '../i18n';
 import { COLORS } from '../theme';
 import CatLoader from './CatLoader';
 import Feet from './Feet';
-import PackOpening from './PackOpening';
-import { CountUp } from './quizJuice';
-import { Button } from '../ui';
-import { speak } from '../tts';
-import { ttsFor } from '../langs';
-import { fxTap, fxImpact } from '../onboardingFx';
 
 // Tarif de promotion (miroir du backend) : 15 ₵/h, dégressif selon la durée.
 const PROMOTE_PER_HOUR = 10;
@@ -110,13 +103,12 @@ const scriptStyle = (s) => (CJK_RE.test(s || '')
   ? { fontSize: 18, fontWeight: '700', lineHeight: 24 }
   : { fontSize: 14.5, fontWeight: '500', lineHeight: 20 });
 
-export function WordRow({ w, last, onPress }) {
+export function WordRow({ w, last }) {
   // Verrouillé : on montre le mot proposé (gauche) mais la traduction est masquée
   // (floutée sur web) — teaser avant achat.
   const locked = !!w.locked || (w.english == null);
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderBottomWidth: last ? 0 : 1, borderColor: '#eceef1' }}>
-      {onPress ? <Ionicons name="volume-medium" size={17} color={COLORS.jiayou} /> : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderBottomWidth: last ? 0 : 1, borderColor: '#eceef1' }}>
       <View style={{ flex: 1 }}>
         <Text style={{ color: '#1a1a2e', ...scriptStyle(w.chinese) }}>{w.chinese}</Text>
         {w.pinyin ? <Text style={{ fontSize: 11.5, color: COLORS.muted, marginTop: 1 }}>{w.pinyin}</Text> : null}
@@ -127,7 +119,7 @@ export function WordRow({ w, last, onPress }) {
       ) : (
         <Text style={{ flex: 1, textAlign: 'right', color: '#1a1a2e', ...scriptStyle(w.english) }} numberOfLines={2}>{w.english}</Text>
       )}
-    </Pressable>
+    </View>
   );
 }
 
@@ -140,9 +132,7 @@ export function WordRow({ w, last, onPress }) {
 //   onBought    : (packId, { newBalance, wordsAdded }) => void — après achat
 export default function PackDetailPopup({ pack, balance, isPremium = false, onClose, onStartQuiz, onBought, onEditPack, onUpgrade, onForgotten, onPromoted }) {
   const { t } = useT();
-  const { width: screenW, height: screenH } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const [opening, setOpening] = useState(null); // achat réussi : { pack, words, added, live }
+  const { height: screenH } = useWindowDimensions();
   const [detail, setDetail] = useState(null); // { pack, words?, preview? }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -165,7 +155,7 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
       .catch((e) => { if (alive) setError(e.message); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [pack?.id]); // pas `pack` : l'achat met à jour le résumé, ce n'est pas un nouveau pack
+  }, [pack]);
 
   const p = detail?.pack || pack || {};
   const words = detail?.words;
@@ -201,15 +191,9 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
     setBuying(true); setError('');
     try {
       const d = await buyMarketPack(pack.id);
-      let fresh = null;
-      try { fresh = await getMarketPack(pack.id); setDetail(fresh); } catch { /* noop */ }
+      setMsg(t('st_added').replace('{n}', d.wordsAdded));
+      try { setDetail(await getMarketPack(pack.id)); } catch { /* noop */ }
       onBought?.(pack.id, d);
-      const list = (fresh?.words || []).filter((w) => w.chinese);
-      if (!list.length) { setMsg(t('st_added').replace('{n}', d.wordsAdded)); return; }
-      // Le pack s'ouvre en grand. iOS n'affiche pas deux modals à la fois : on laisse la
-      // popup se fermer avant de monter l'ouverture.
-      setOpening({ pack: fresh.pack, added: d.wordsAdded, total: list.length, words: list.slice(0, 8).map((w) => ({ ...w, chinese: w.chinese.split('/')[0].trim() })) });
-      setTimeout(() => setOpening((o) => (o ? { ...o, live: true } : o)), 380);
     } catch (e) { setError(e.message); } finally { setBuying(false); }
   }
 
@@ -262,12 +246,6 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
       <Text style={{ color: '#b3820a', fontWeight: '700', fontSize: 15 }}>{p.boosted ? t('st_boost_extend') : t('st_boost_pack')}</Text>
     </Pressable>
   );
-
-  // Écoute d'un mot de l'aperçu. Le texte affiché est dans la langue apprise.
-  const say = (w) => {
-    fxTap();
-    speak(w.chinese.split('/')[0], ttsFor(CJK_RE.test(w.chinese) ? 'zh' : p.lang === 'zh' ? p.native_lang : p.lang), { rate: 0.9 })?.catch?.(() => {});
-  };
 
   const bodyLoading = loading && !detail;
   // Feedback + actions = FOOTER collé en bas du Popup (bouton d'achat toujours
@@ -354,23 +332,16 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
           {/* Créateur d'un pack non encore possédé (parcours miroir) : il peut
               toujours l'éditer (lien dans l'encart mots) et l'acquérir gratuitement. */}
           {isMine ? promoteBtn : null}
-          {balance != null && !acquireFree && effPrice > 0 ? (
-            <Text style={{ textAlign: 'center', fontSize: 13, fontWeight: '600', color: COLORS.muted }}>
-              {affordable
-                ? <>{t('st_balance_after').replace('{a}', balance).replace('{b}', balance - effPrice)} <Feet size={12} /></>
-                : <>{t('st_missing').replace('{n}', effPrice - balance)} <Feet size={12} /></>}
-            </Text>
-          ) : null}
           <Pressable
-            onPress={() => { fxImpact(); buyPress(); }}
+            onPress={buyPress}
             disabled={buying || !canBuy}
-            style={{ borderRadius: 999, paddingVertical: 14, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8, backgroundColor: affordable ? COLORS.jiayou : '#fff3cd' }}
+            style={{ borderRadius: 999, paddingVertical: 14, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8, backgroundColor: affordable ? COLORS.jiayou : '#e9ecef' }}
           >
             {buying ? <ActivityIndicator color="#fff" size="small" /> : (
               <>
-                <Ionicons name={acquireFree ? 'add-circle' : (affordable ? 'cart' : 'wallet-outline')} size={16} color={affordable ? '#fff' : '#856404'} />
-                <Text style={{ color: affordable ? '#fff' : '#856404', fontWeight: '700', fontSize: 15 }}>
-                  {acquireFree ? t('st_add_free') : (affordable ? <>{t('st_buy_for').replace('{price}', effPrice)} <Feet size={14} color="#fff" /></> : t('st_earn_coins'))}
+                <Ionicons name={acquireFree ? 'add-circle' : (affordable ? 'cart' : 'wallet-outline')} size={16} color={affordable ? '#fff' : COLORS.muted} />
+                <Text style={{ color: affordable ? '#fff' : COLORS.muted, fontWeight: '700', fontSize: 15 }}>
+                  {acquireFree ? t('st_add_free') : (affordable ? <>{t('st_buy_for').replace('{price}', effPrice)} <Feet size={14} color="#fff" /></> : t('st_not_enough'))}
                 </Text>
               </>
             )}
@@ -380,40 +351,8 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
     </View>
   );
 
-  const openedPal = packPalette(opening?.pack);
-  const openedGlyph = packGlyph(opening?.pack);
   return (
-    <>
-    <Modal visible={!!opening?.live} transparent animationType="none" statusBarTranslucent onRequestClose={() => { setOpening(null); onClose?.(); }}>
-      {opening?.live ? (
-        <PackOpening
-          words={opening.words}
-          total={opening.total}
-          title={opening.pack.title}
-          coverBg={openedPal.bg}
-          cover={openedGlyph.type === 'icon' ? <Ionicons name={openedGlyph.name} size={36} color={openedPal.fg} />
-            : openedGlyph.type === 'logo' ? <Image source={{ uri: openedGlyph.uri }} style={{ width: 40, height: 40 }} resizeMode="contain" />
-            : <Text allowFontScaling={false} style={{ fontSize: 36, fontWeight: '700', color: openedPal.fg }}>{openedGlyph.char}</Text>}
-          skipLabel={t('st_tap_skip')}
-          from={{ x: screenW / 2, y: screenH * 0.36, w: 240 }}
-          to={{ x: 6 + 1.5 * (screenW - 12) / 5, y: screenH - ((insets.bottom > 0 ? insets.bottom + 6 : 12) + 32) }}
-          finale={(close) => {
-            const leave = (then) => close(() => { setOpening(null); then?.(); });
-            return (
-              <>
-                <CountUp to={opening.added} format={(n) => `+${n}`} style={{ fontSize: 50, fontWeight: '900', color: COLORS.success, letterSpacing: -1 }} />
-                <Text style={{ fontSize: 16, fontWeight: '700', color: '#1a1a2e', textAlign: 'center', marginBottom: 18 }}>{t('st_words_yours')}</Text>
-                {onStartQuiz ? <Button title={t('st_start_quiz')} icon="play" fullWidth onPress={() => { const q = opening.pack; leave(() => onStartQuiz(q)); }} /> : null}
-                <Pressable onPress={() => leave(onClose)} hitSlop={8} accessibilityRole="button" style={{ paddingVertical: 12 }}>
-                  <Text style={{ fontSize: 14.5, fontWeight: '700', color: COLORS.muted }}>{t('st_later')}</Text>
-                </Pressable>
-              </>
-            );
-          }}
-        />
-      ) : null}
-    </Modal>
-    <Popup visible={!!pack && !opening} onClose={onClose} maxWidth={420} maxHeight={Math.round(screenH * 0.72)} footer={footerNode}>
+    <Popup visible={!!pack} onClose={onClose} maxWidth={420} maxHeight={Math.round(screenH * 0.72)} footer={footerNode}>
       {loading && !detail ? (
         <View style={{ marginVertical: 30, alignItems: 'center' }}><CatLoader size={90} /></View>
       ) : promoteOpen ? (
@@ -550,12 +489,12 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
             return words?.length ? (
               <View style={{ marginTop: 14, backgroundColor: '#f8f9fa', borderRadius: 12, padding: 10 }}>
                 {head(`${t('st_words_head')} · ${words.length}`)}
-                {words.map((w, i) => <WordRow key={w.id} w={w} last={i === words.length - 1} onPress={w.chinese ? () => say(w) : undefined} />)}
+                {words.map((w, i) => <WordRow key={w.id} w={w} last={i === words.length - 1} />)}
               </View>
             ) : preview?.length ? (
               <View style={{ marginTop: 14, backgroundColor: '#f8f9fa', borderRadius: 12, padding: 10 }}>
                 {head(t('st_preview'))}
-                {preview.map((w, i) => <WordRow key={w.id} w={w} last={i === preview.length - 1} onPress={w.chinese ? () => say(w) : undefined} />)}
+                {preview.map((w, i) => <WordRow key={w.id} w={w} last={i === preview.length - 1} />)}
               </View>
             ) : null;
           })()}
@@ -563,6 +502,5 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
         </View>
       )}
     </Popup>
-    </>
   );
 }

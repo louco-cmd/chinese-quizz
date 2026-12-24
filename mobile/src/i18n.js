@@ -348,7 +348,7 @@ export const TRANSLATIONS = {
     st_added: 'Added to your collection — {n} new words!',
     st_start_quiz: 'Start a quiz', st_edit_pack: 'Edit pack',
     st_your_pack: 'Your pack', st_in_collection: '✓ In your collection',
-    st_coming_soon: 'Coming soon', st_buy_for: 'Buy for {price}', st_add_free: 'Add to my collection (free)', st_not_enough: 'Not enough feet', st_earn_coins: 'Earn coins', st_missing: 'You are {n} short', st_balance_after: 'Your balance: {a} → {b}', st_words_yours: 'words in your collection', st_later: 'Later', st_tap_skip: 'Tap to skip',
+    st_coming_soon: 'Coming soon', st_buy_for: 'Buy for {price}', st_add_free: 'Add to my collection (free)', st_not_enough: 'Not enough feet',
     // ── Leaderboard ──
     lb_leaderboard: 'Leaderboard', lb_players: 'players', lb_none: 'No ranked players yet.', lb_ratio: 'Ratio',
     // ── Account ──
@@ -881,7 +881,7 @@ export const TRANSLATIONS = {
     st_added: 'Ajouté à ta collection — {n} nouveaux mots !',
     st_start_quiz: 'Lancer un quiz', st_edit_pack: 'Modifier le pack',
     st_your_pack: 'Ton pack', st_in_collection: '✓ Dans ta collection',
-    st_coming_soon: 'Bientôt', st_buy_for: 'Acheter pour {price}', st_add_free: 'Ajouter à ma collection (gratuit)', st_not_enough: 'Pas assez de pattes', st_earn_coins: 'Gagner des pièces', st_missing: 'Il te manque {n}', st_balance_after: 'Ton solde : {a} → {b}', st_words_yours: 'mots dans ta collection', st_later: 'Plus tard', st_tap_skip: 'Touche pour passer',
+    st_coming_soon: 'Bientôt', st_buy_for: 'Acheter pour {price}', st_add_free: 'Ajouter à ma collection (gratuit)', st_not_enough: 'Pas assez de pattes',
     // ── Leaderboard ──
     lb_leaderboard: 'Classement', lb_players: 'joueurs', lb_none: 'Aucun joueur classé pour l’instant.', lb_ratio: 'Ratio',
     // ── Account ──
@@ -1412,7 +1412,7 @@ export const TRANSLATIONS = {
     st_added: '已加入你的词库 — {n} 个新词！',
     st_start_quiz: '开始测验', st_edit_pack: '编辑词包',
     st_your_pack: '你的词包', st_in_collection: '✓ 已在你的词库',
-    st_coming_soon: '即将推出', st_buy_for: '花 {price} 购买', st_add_free: '免费加入我的词库', st_not_enough: '鸡爪不足', st_earn_coins: '赚取金币', st_missing: '还差 {n}', st_balance_after: '余额：{a} → {b}', st_words_yours: '个词加入了你的词库', st_later: '稍后', st_tap_skip: '点击跳过',
+    st_coming_soon: '即将推出', st_buy_for: '花 {price} 购买', st_add_free: '免费加入我的词库', st_not_enough: '鸡爪不足',
     // ── 排行榜 ──
     lb_leaderboard: '排行榜', lb_players: '名玩家', lb_none: '还没有上榜的玩家。', lb_ratio: '胜率',
     // ── 账户 ──
