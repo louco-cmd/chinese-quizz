@@ -22,6 +22,7 @@ function shuffle(a) { const b = [...a]; for (let i = b.length - 1; i > 0; i--) {
 export default function DuelPlayScreen({ duelId, onExit, onOpenDetail, onRematch }) {
   const { t: tr } = useT();
   const [learningLang, setLearningLang] = useState('zh');
+  const [nativeLang, setNativeLang] = useState('en');
   const [duel, setDuel] = useState(null);
   const [words, setWords] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -40,11 +41,14 @@ export default function DuelPlayScreen({ duelId, onExit, onOpenDetail, onRematch
   // du pinyin, comme le mode pinyin (seul le prompt change : hanzi au lieu de trad).
   const isReading = isZh && type === 'reading';
   const isPinyin = isZh && (type === 'pinyin' || type === 'reading');
+  // Reading (autres langues) : on montre le mot appris et on répond la traduction, comme au quiz.
+  const readingBase = !isZh && type === 'reading';
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
       const [me, d] = await Promise.all([getMe().catch(() => ({})), getDuel(duelId)]);
       if (me.learning_lang) setLearningLang(me.learning_lang);
+      if (me.native_lang) setNativeLang(me.native_lang);
       setDuel(d);
       // Duel expiré (forfait J+8) → non jouable : message clair, pas de partie.
       if (d.status === 'expired') { setWords([]); setError(tr('dp_expired')); return; }
@@ -249,16 +253,17 @@ export default function DuelPlayScreen({ duelId, onExit, onOpenDetail, onRematch
   const promptLine = isReading
     ? tr('qp_how_reading_line')
     : isPinyin ? tr('qp_how_pinyin_line')
+    : readingBase ? tr('qp_how_read_word_line')
     : isZh ? tr('qp_how_chinese_line') : tr('qp_how_word_line');
   return (
     <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
       <TopBar onExit={requestExit} label={`${tr('dp_vs')} ${duel.opponent_name}`} />
       <PlayBoard
         words={words}
-        type={isReading ? 'reading' : type === 'reading' ? 'word' : type}
-        kind={isPinyin ? 'pinyin' : 'term'}
-        hanzi={isZh && !isPinyin}
-        showTerm={isReading}
+        type={type}
+        kind={isPinyin ? 'pinyin' : readingBase ? 'base' : 'term'}
+        hanzi={readingBase ? isZhLearning(nativeLang) : isZh && !isPinyin}
+        showTerm={isReading || readingBase}
         promptLine={promptLine}
         learningLang={learningLang}
         onAnswer={(_, ok) => { if (ok) correctRef.current += 1; }}

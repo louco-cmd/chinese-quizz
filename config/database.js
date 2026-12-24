@@ -163,6 +163,17 @@ const pool = new Pool({
     await pool.query(`ALTER TABLE user_mots ADD COLUMN IF NOT EXISTS score_reading INTEGER DEFAULT 0`);
     console.log("✅ Colonne 'score_reading' vérifiée ou créée sur 'user_mots'.");
 
+    // ── Migration: duels en mode lecture ── La contrainte d'origine ne connaissait que
+    // pinyin/character/mixed et refusait la création. Élargie une seule fois.
+    await pool.query(`
+      DO $$ BEGIN
+        IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'duels'::regclass AND conname = 'valid_quiz_type'
+                     AND pg_get_constraintdef(oid) NOT LIKE '%reading%') THEN
+          ALTER TABLE duels DROP CONSTRAINT valid_quiz_type,
+            ADD CONSTRAINT valid_quiz_type CHECK (quiz_type IN ('pinyin', 'reading', 'character', 'mixed'));
+        END IF;
+      END $$`);
+
     // ── Migration: ghost_mode sur users ──────────────────────────────────────
     await pool.query(`
       ALTER TABLE users
