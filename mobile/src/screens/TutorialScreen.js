@@ -18,6 +18,7 @@ import WordCapturePopup from '../components/WordCapturePopup';
 import Header from '../components/Header';
 import QuizPlayScreen from './QuizPlayScreen';
 import AddWordScreen from './AddWordScreen';
+import CollectionScreen from './CollectionScreen';
 import NavBarLottie from '../components/NavBarLottie';
 import WordCountSlider from '../components/quiz/WordCountSlider';
 import { COLORS, SHADOW_CARD } from '../theme';
@@ -26,7 +27,7 @@ import { useT } from '../i18n';
 // ════════════════════════════════════════════════════════════════════════════
 //  ONBOARDING + TUTORIEL ÉLÈVE FUSIONNÉS — une seule histoire interactive.
 //  Étapes (clé) : profile (nom, optionnelle) → welcome (solde) → search (capture
-//  你好, -3 ₵) → packs (communauté) → quiz (vrai moteur sur 10 mots) → celebrate.
+//  你好, -3 ₵) → collection (la carte du mot) → packs (communauté) → quiz (vrai moteur sur 10 mots) → celebrate.
 //  Quand `collectProfile`, l'étape 1 saisit le nom et appelle completeOnboarding.
 //  Copie trilingue locale (EN/FR/ZH).
 // ════════════════════════════════════════════════════════════════════════════
@@ -57,6 +58,10 @@ const STRINGS = {
     s2_none: 'Try another spelling, e.g. “nihao”.',
     s2_example: 'Try “nihao” — it becomes 你好 ✨',
     s2_reopen: 'Review {word}',
+    sc_title: 'Your collection',
+    sc_body: 'Every word you capture lives here. Tap a character to explore it.',
+    sc_body_latin: 'Every word you capture lives here. Listen to it, or hide the translation to test yourself.',
+    sc_next: 'Next step',
     s3_title: 'Our JiaStore',
     s3_body: 'Share and receive word packs with the community.',
     s3_packs: 'Most popular packs',
@@ -102,6 +107,10 @@ const STRINGS = {
     s2_none: 'Essaie une autre orthographe, ex. « nihao ».',
     s2_example: 'Essaie « nihao » — ça devient 你好 ✨',
     s2_reopen: 'Revoir {word}',
+    sc_title: 'Ta collection',
+    sc_body: 'Chaque mot capturé arrive ici. Touche un caractère pour l’explorer.',
+    sc_body_latin: 'Chaque mot capturé arrive ici. Écoute-le, ou masque la traduction pour te tester.',
+    sc_next: 'Étape suivante',
     s3_title: 'Notre JiaStore',
     s3_body: 'Partage et reçois des packs de mots avec la communauté.',
     s3_packs: 'Les packs les plus populaires',
@@ -147,6 +156,10 @@ const STRINGS = {
     s2_none: '换个拼写试试，例如 “nihao”。',
     s2_example: '试试 “nihao” — 会变成 你好 ✨',
     s2_reopen: '查看 {word}',
+    sc_title: '你的词库',
+    sc_body: '你收集的词都在这里。点一个汉字，了解更多。',
+    sc_body_latin: '你收集的词都在这里。听一听，或隐藏翻译来测试自己。',
+    sc_next: '下一步',
     s3_title: '我们的 JiaStore',
     s3_body: '与社区分享和接收词包。',
     s3_packs: '最受欢迎的词包',
@@ -170,7 +183,7 @@ const STRINGS = {
 };
 
 // Ordre canonique (pour la révélation de la barre, indépendant de collectProfile).
-const FLOW_ORDER = ['profile', 'welcome', 'search', 'packs', 'quiz', 'celebrate'];
+const FLOW_ORDER = ['profile', 'welcome', 'search', 'collection', 'packs', 'quiz', 'celebrate'];
 const orank = (k) => FLOW_ORDER.indexOf(k);
 
 // L'onboarding est vu par tous → on écarte les packs non « grand public »
@@ -225,8 +238,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   // collectProfile figé au montage (évite tout changement d'étapes en cours de route).
   const [withProfile] = useState(collectProfile);
   const STEP_KEYS = withProfile
-    ? ['profile', 'welcome', 'search', 'packs', 'quiz', 'celebrate']
-    : ['welcome', 'search', 'packs', 'quiz', 'celebrate'];
+    ? ['profile', 'welcome', 'search', 'collection', 'packs', 'quiz', 'celebrate']
+    : ['welcome', 'search', 'collection', 'packs', 'quiz', 'celebrate'];
 
   const [stepIdx, setStepIdx] = useState(0);
   const cur = STEP_KEYS[stepIdx];
@@ -347,7 +360,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   // Charge les packs populaires dès l'étape capture → la grille est prête à l'arrivée.
   const packsAsked = useRef(false);
   useEffect(() => {
-    if (packsAsked.current || !(cur === 'packs' || (cur === 'search' && me))) return;
+    if (packsAsked.current || !(cur === 'packs' || ((cur === 'search' || cur === 'collection') && me))) return;
     packsAsked.current = true;
     getMarketPacks({ sort: 'popular', learning: me?.learning_lang || '', native: me?.native_lang || '' })
       .then((d) => setPacks((d.packs || []).filter(isOnboardingPack).slice(0, 8)))
@@ -414,7 +427,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
   // Étape capture = la VRAIE home (AddWordScreen) embarquée → mêmes interactions.
   // Capture du 1er mot : la carte GLISSE vers l'emplacement de l'onglet Collection
-  // (qui apparaît alors), puis on bascule sur le JiaStore (étape packs).
+  // (qui apparaît alors), puis on ouvre la page Collection sur ce mot.
   const capturedOnceRef = useRef(false);
   // Onglets « forcés visibles » en avance de phase (le tag apparaît dans le menu
   // AVANT que la page correspondante ne charge → transition lisible en 2 temps).
@@ -426,18 +439,22 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   // Avance en 2 temps : (1) le(s) onglet(s) de l'étape suivante apparaît/apparaissent
   // dans le menu ; (2) après une pause, la page charge. tabsFor = clés d'onglets dont
   // le revealKey == étape suivante.
+  const stagingRef = useRef(false); // anti double-tap pendant la pause
   function stagedGoNext(delay = 820) {
+    if (stagingRef.current) return;
     const nextKey = STEP_KEYS[stepIdx + 1];
     const keys = PREVIEW_TABS.filter((tb) => tb.revealKey === nextKey).map((tb) => tb.key);
     if (!keys.length) { goNext(); return; }
     fxTap();
     revealTab(...keys);
-    after(delay, () => goNext());
+    stagingRef.current = true;
+    after(delay, () => { stagingRef.current = false; goNext(); });
   }
 
   // Capture du 1er mot : la carte apparaît, se laisse lire, plonge dans l'onglet
-  // Collection (qui rebondit), puis l'onglet JiaStore apparaît et la page packs charge.
+  // Collection (qui rebondit), puis la page Collection s'ouvre sur ce mot.
   const tabRefs = useRef({});
+  const [capturedWord, setCapturedWord] = useState(null);
   const [bumpedTab, setBumpedTab] = useState(null);
   const cardPop = useRef(new Animated.Value(0)).current;
   const cardX = useRef(new Animated.Value(0)).current;
@@ -447,6 +464,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     refreshBalance();
     if (capturedOnceRef.current) return;
     capturedOnceRef.current = true;
+    setCapturedWord(w);
     Keyboard.dismiss();
     fxSuccess();
     revealTab('collection');
@@ -471,7 +489,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       setFlyCard(null);
       setBumpedTab('collection');
       fxImpact();
-      after(600, () => stagedGoNext());
+      after(600, () => goNext());
     });
   }
 
@@ -575,6 +593,18 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
               hint={tr('s2_hint')}
             />
           </View>
+        ) : cur === 'collection' ? (
+          // La VRAIE carte de la collection, sur le mot capturé ; flèche gauche = suite.
+          <CollectionScreen
+            onboarding={{
+              word: capturedWord || {},
+              learningLang: me?.learning_lang,
+              title: tr('sc_title'),
+              body: tr(learningZh ? 'sc_body' : 'sc_body_latin'),
+              nextLabel: tr('sc_next'),
+              onNext: () => stagedGoNext(),
+            }}
+          />
         ) : cur === 'packs' ? (
           // Grille 2 colonnes (comme avant) avec fondu au blanc, sans scroll.
           // Seul le pack de démarrage a un bouton « capture to continue ».
@@ -836,7 +866,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       {/* Gerbe de pièces de l'encart vers le solde du header (étape coins). */}
       {burst ? <CoinBurst from={burst.from} to={burst.to} onLand={onCoinLand} onDone={onCoinsDone} /> : null}
 
-      {/* Carte capturée qui glisse vers l'onglet Collection (2e sur 5) avant le JiaStore. */}
+      {/* Carte capturée qui glisse vers l'onglet Collection (2e sur 5). */}
       {flyCard ? (
           <Animated.View
             pointerEvents="none"
@@ -934,12 +964,12 @@ function CountryPicker({ visible, selected, query, setQuery, onPick, onClose, t,
 // son étape (revealKey) ; l'onglet introduit à l'étape courante est mis en avant.
 const PREVIEW_TABS = [
   { key: 'store', tkey: 'nav_store', lib: Ionicons, icon: 'storefront', revealKey: 'packs' },
-  { key: 'collection', tkey: 'nav_collection', lib: MaterialCommunityIcons, icon: 'notebook', revealKey: 'celebrate' },
+  { key: 'collection', tkey: 'nav_collection', lib: MaterialCommunityIcons, icon: 'notebook', revealKey: 'collection' },
   { key: 'add', char: '加', label: 'Jiayou', revealKey: 'search' },
   { key: 'quiz', tkey: 'nav_quiz', lib: MaterialCommunityIcons, icon: 'pencil-box', revealKey: 'quiz' },
   { key: 'duels', tkey: 'nav_duels', lib: Ionicons, icon: 'game-controller', revealKey: 'celebrate' },
 ];
-const ACTIVE_BY_CUR = { search: 'add', packs: 'store', quiz: 'quiz', celebrate: 'duels' };
+const ACTIVE_BY_CUR = { search: 'add', collection: 'collection', packs: 'store', quiz: 'quiz', celebrate: 'duels' };
 
 // fresh : onglet introduit par l'étape en cours → il « pop » même si la barre vient
 // d'être montée. bump : rebond quand la carte capturée y atterrit.

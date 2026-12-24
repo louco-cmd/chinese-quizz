@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import {
-  View, Text, TextInput, Pressable, Animated, PanResponder, FlatList,
+  View, Text, TextInput, Pressable, Animated, PanResponder, FlatList, Easing,
   useWindowDimensions, Platform, ActivityIndicator, ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -66,19 +66,22 @@ const circleBtn = {
   shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.07, shadowRadius: 12,
 };
 
-export default function CollectionScreen({ onNavigate, onOpenCredits }) {
+// `onboarding` = { word, learningLang, title, body, nextLabel, onNext } : étape du tutoriel.
+// Même carte et mêmes interactions, mais sur LE mot capturé seulement (rien n'est chargé),
+// sans filtre / liste / réglages, et la flèche gauche mène à l'étape suivante.
+export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding = null }) {
   const { t: tr } = useT();
   const { width, height } = useWindowDimensions();
   const cardW = Math.min(width * 0.86, 340);
-  const cardH = Math.min(height * 0.62, 500);
+  const cardH = onboarding ? Math.min(height * 0.5, 430) : Math.min(height * 0.62, 500);
   // Carrousel pleine largeur : chaque item = carte + gap ; inset latéral pour
   // centrer la carte courante (les voisines débordent jusqu'aux bords de l'écran).
   const CARD_GAP = 28;
   const itemW = cardW + CARD_GAP;
   const cardSide = (width - itemW) / 2;
 
-  const [words, setWords] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [words, setWords] = useState(onboarding ? [onboarding.word] : []);
+  const [loading, setLoading] = useState(!onboarding);
   const [error, setError] = useState('');
   const [wrappedOpen, setWrappedOpen] = useState(false); // drawer récap annuel (bannière Home)
   const [idx, setIdx] = useState(0);
@@ -102,7 +105,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   const [menuOpen, setMenuOpen] = useState(false);
   // Multi-sélection (vue liste, PREMIUM) : suppression en masse.
   const [isPremium, setIsPremium] = useState(false);
-  const [learningLang, setLearningLang] = useState('zh'); // langue apprise (masque HSK/pinyin hors zh)
+  const [learningLang, setLearningLang] = useState(onboarding?.learningLang || 'zh'); // langue apprise (masque HSK/pinyin hors zh)
   const [nativeLang, setNativeLang] = useState('en'); // langue de la traduction (labels)
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState([]); // ids sélectionnés
@@ -315,10 +318,11 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
       setLoading(false);
     }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (!onboarding) load(); }, [load]);
 
   // Packs achetés ET créés → alimentent le menu déroulant du filtre (dédupliqués).
   useEffect(() => {
+    if (onboarding) return;
     Promise.all([
       getMyPacks().catch(() => ({ packs: [] })),
       getPurchasedPacks().catch(() => ({ packs: [] })),
@@ -336,7 +340,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
 
   // Bascule carte ↔ liste avec fondu (disparition puis apparition)
   const switchView = useCallback((next) => {
-    if (switchingRef.current || next === viewRef.current) return;
+    if (onboarding || switchingRef.current || next === viewRef.current) return;
     switchingRef.current = true;
     Animated.timing(screenFade, { toValue: 0, duration: 130, useNativeDriver: true }).start(() => {
       setView(next);
@@ -771,7 +775,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
                 allowFontScaling={false}
                 style={{ fontSize: 14.5, lineHeight: 20, color: descriptionText ? COLORS.mutedLight : '#d3d7de', fontStyle: 'italic', alignSelf: 'stretch', textAlign: (descriptionText || '').length > 64 ? 'left' : 'center', marginTop: 8, includeFontPadding: false }}
               >
-                {descriptionText || tr('co_no_description')}
+                {descriptionText || (onboarding ? '' : tr('co_no_description'))}
               </Text>
             </>
           )}
@@ -793,9 +797,11 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
               {hideTranslation ? tr('co_show_btn') : tr('co_hide_btn')}
             </Text>
           </Pressable>
-          <Pressable onPress={() => setMenuOpen(true)} style={circleBtn}>
-            <Ionicons name="settings-outline" size={20} color={COLORS.muted} />
-          </Pressable>
+          {onboarding ? <View style={{ width: 44 }} /> : (
+            <Pressable onPress={() => setMenuOpen(true)} style={circleBtn}>
+              <Ionicons name="settings-outline" size={20} color={COLORS.muted} />
+            </Pressable>
+          )}
         </View>
       </View>
     );
@@ -810,7 +816,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
   return (
     <Animated.View style={{ flex: 1, backgroundColor: COLORS.page, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 16, opacity: screenFade, transform: [{ scale: screenScale }] }}>
       {/* Bannière saisonnière "Jiayou Wrap Up" (flag OTA) — ouvre le drawer récap. */}
-      {wrappedBannerVisible() && (
+      {!onboarding && wrappedBannerVisible() && (
         <View style={{ width: cardW, marginBottom: 10 }}>
           <Banner
             tone="primary"
@@ -823,9 +829,16 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
       )}
 
       {/* Gélule filtre posée au-dessus de la carte, alignée à droite. */}
-      <View style={{ width: cardW, flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 10 }}>
-        {filterPill}
-      </View>
+      {onboarding ? (
+        <View style={{ width: cardW, alignItems: 'center', marginBottom: 14 }}>
+          <Text style={{ fontSize: 24, fontWeight: '900', color: '#1a1a2e', textAlign: 'center', letterSpacing: -0.5, marginBottom: 6 }}>{onboarding.title}</Text>
+          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: '#4b5565', textAlign: 'center' }}>{onboarding.body}</Text>
+        </View>
+      ) : (
+        <View style={{ width: cardW, flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 10 }}>
+          {filterPill}
+        </View>
+      )}
 
       <WrappedShareDrawer visible={wrappedOpen} onClose={() => setWrappedOpen(false)} t={tr} />
 
@@ -875,13 +888,15 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
 
       {/* contrôles nav : ‹  compteur  › — flèches aux bords, compteur centré entre elles. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: cardW, marginTop: 20 }}>
+        {onboarding ? <NextStepArrow label={onboarding.nextLabel} onPress={onboarding.onNext} /> : (
         <Pressable onPress={() => scrollToIdx(idx - 1)} style={{ width: 46, height: 46, borderRadius: 999, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="chevron-back" size={22} color="#fff" />
         </Pressable>
+        )}
         <Text numberOfLines={1} style={{ flex: 1, textAlign: 'center', marginHorizontal: 8, color: COLORS.mutedLight, fontSize: 12 }}>
-          {(idx % len) + 1} / {len} · {tr('co_swipe_list')}
+          {(idx % len) + 1} / {len}{onboarding ? '' : ` · ${tr('co_swipe_list')}`}
         </Text>
-        <Pressable onPress={() => scrollToIdx(idx + 1)} style={{ width: 46, height: 46, borderRadius: 999, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable disabled={!!onboarding} onPress={() => scrollToIdx(idx + 1)} style={{ opacity: onboarding ? 0.3 : 1, width: 46, height: 46, borderRadius: 999, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="chevron-forward" size={22} color="#fff" />
         </Pressable>
       </View>
@@ -996,7 +1011,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
               })()}
 
               {/* Attribution discrète des sources (makemeahanzi, etc.) → page Credits. */}
-              {(charInfo.data.etym_note || charInfo.data.radical || (charInfo.data.components || []).length) ? (
+              {!onboarding && (charInfo.data.etym_note || charInfo.data.radical || (charInfo.data.components || []).length) ? (
                 <Pressable onPress={() => { setCharInfo(null); onOpenCredits?.(); }} hitSlop={6} style={{ marginTop: 18 }}>
                   <Text style={{ fontSize: 11.5, color: COLORS.mutedLight, textAlign: 'center' }}>{tr('co_credits_link')}</Text>
                 </Pressable>
@@ -1126,6 +1141,27 @@ export default function CollectionScreen({ onNavigate, onOpenCredits }) {
           <Button title={tr('common_delete')} variant="danger" loading={busy} onPress={doDelete} style={{ flex: 1, justifyContent: 'center' }} />
         </View>
       </Modal>
+    </Animated.View>
+  );
+}
+
+// Flèche gauche du tutoriel : élargie avec un libellé, elle respire pour inviter au tap.
+function NextStepArrow({ label, onPress }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const half = (toValue) => Animated.timing(v, { toValue, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+    const loop = Animated.loop(Animated.sequence([Animated.delay(500), half(1), half(0)]));
+    loop.start();
+    return () => loop.stop();
+  }, []);
+  return (
+    <Animated.View style={{ transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] }}>
+      <Pressable accessibilityRole="button" onPress={onPress} style={{ height: 46, borderRadius: 999, backgroundColor: COLORS.jiayou, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 18 }}>
+        <Animated.View style={{ transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) }] }}>
+          <Ionicons name="chevron-back" size={22} color="#fff" />
+        </Animated.View>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{label}</Text>
+      </Pressable>
     </Animated.View>
   );
 }
