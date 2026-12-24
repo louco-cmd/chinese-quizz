@@ -172,16 +172,25 @@ router.get('/api/m/admin/edit-activity', requireToken, async (req, res) => {
 // "Actif" = a FAIT quelque chose (révision de mot, duel, mouvement de coins) —
 // il n'y a pas d'événement "ouverture d'app" loggé, et last_login ne bouge pas
 // (JWT persistant). Rétention W = actifs en W qui l'étaient déjà en W-1.
+// Les événements SUBIS ne comptent pas : recevoir des coins (vente de pack, enveloppe,
+// parrainage, règlement d'un pari) ou être défié en duel n'est pas une action.
+//   daily   : 180 jours { d, active, signups, quizzes } (jours sans rien inclus)
+//   periods : 7/30/90 jours, chaque mesure avec sa valeur sur la période précédente
 router.get('/api/m/admin/stats', requireToken, async (req, res) => {
   if (!isAdminReq(req)) return res.status(403).json({ error: 'Forbidden' });
   try {
     const ACTIVITY = `
       SELECT user_id, last_seen::timestamp AS ts FROM user_mots WHERE last_seen IS NOT NULL
+      UNION ALL SELECT user_id, date_completed FROM quiz_history
       UNION ALL SELECT challenger_id, created_at FROM duels
-      UNION ALL SELECT opponent_id, created_at FROM duels
-      UNION ALL SELECT user_id, created_at FROM transactions`;
+      UNION ALL SELECT user_id, created_at FROM transactions
+        WHERE type NOT IN ('pack_sale','red_envelope_received','referral','bet','bet_reward','bet_refund')`;
+    // Comptes d'une table datée sur la période (n jours, aujourd'hui inclus) et la précédente.
+    const counts = (name, table, col, where = 'TRUE') => `
+      (SELECT COUNT(*)::int FROM ${table} WHERE ${where} AND ${col}::date > current_date - p.n) AS ${name},
+      (SELECT COUNT(*)::int FROM ${table} WHERE ${where} AND ${col}::date > current_date - 2 * p.n AND ${col}::date <= current_date - p.n) AS ${name}_prev`;
 
-    const [summary, weeks] = await Promise.all([
+    const [summary, weeks, daily, periods] = await Promise.all([
       pool.query(`
         WITH last_act AS (
           SELECT user_id, MAX(ts) AS last_active FROM (${ACTIVITY}) a GROUP BY user_id
@@ -219,11 +228,32 @@ router.get('/api/m/admin/stats', requireToken, async (req, res) => {
         LEFT JOIN retained r  ON r.wk  = a.wk
         LEFT JOIN wk_active pa ON pa.wk = a.wk - interval '1 week'
         ORDER BY a.wk`),
+      pool.query(`
+        WITH days AS (SELECT generate_series(current_date - 179, current_date, interval '1 day')::date AS d),
+        act AS (SELECT ts::date AS d, COUNT(DISTINCT user_id)::int AS n FROM (${ACTIVITY}) a WHERE ts >= current_date - 179 GROUP BY 1),
+        sig AS (SELECT created_at::date AS d, COUNT(*)::int AS n FROM users WHERE created_at >= current_date - 179 GROUP BY 1),
+        qz  AS (SELECT date_completed::date AS d, COUNT(*)::int AS n FROM quiz_history WHERE date_completed >= current_date - 179 GROUP BY 1)
+        SELECT to_char(days.d,'YYYY-MM-DD') AS d, COALESCE(act.n,0) AS active, COALESCE(sig.n,0) AS signups, COALESCE(qz.n,0) AS quizzes
+        FROM days LEFT JOIN act ON act.d = days.d LEFT JOIN sig ON sig.d = days.d LEFT JOIN qz ON qz.d = days.d
+        ORDER BY days.d`),
+      pool.query(`
+        WITH ev AS MATERIALIZED (SELECT DISTINCT user_id, ts::date AS d FROM (${ACTIVITY}) a WHERE ts >= current_date - 179)
+        SELECT p.n AS days,
+          (SELECT COUNT(DISTINCT user_id)::int FROM ev WHERE d > current_date - p.n) AS active,
+          (SELECT COUNT(DISTINCT user_id)::int FROM ev WHERE d > current_date - 2 * p.n AND d <= current_date - p.n) AS active_prev,
+          ${counts('signups', 'users', 'created_at')},
+          ${counts('quizzes', 'quiz_history', 'date_completed')},
+          ${counts('captures', 'transactions', 'created_at', "type = 'capture_word'")},
+          ${counts('duels', 'duels', 'created_at')},
+          ${counts('packs', 'transactions', 'created_at', "type = 'pack_purchase'")}
+        FROM (VALUES (7),(30),(90)) p(n)`),
     ]);
 
     res.json({
       at: new Date().toISOString(),
       summary: summary.rows[0],
+      daily: daily.rows,
+      periods: Object.fromEntries(periods.rows.map((x) => [x.days, x])),
       weeks: weeks.rows.map((w) => ({
         ...w,
         churn_pct: w.retention_pct == null ? null : Math.round((100 - w.retention_pct) * 10) / 10,
