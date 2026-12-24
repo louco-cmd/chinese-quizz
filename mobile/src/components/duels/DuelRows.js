@@ -60,13 +60,17 @@ export function RecentDuelRow({ duel, last, onPress }) {
     won: { color: COLORS.success, label: t('du_won'), bg: '#e8f5e9' },
     lost: { color: COLORS.danger, label: t('du_lost'), bg: '#fff0f0' },
     draw: { color: COLORS.muted, label: t('du_draw'), bg: '#f1f3f5' },
+    // Forfait : quelqu'un n'a pas joué dans les 8 jours.
+    forfeit_won: { color: COLORS.success, label: t('du_forfeit_won'), bg: '#e8f5e9' },
+    forfeit_lost: { color: COLORS.danger, label: t('du_forfeit_lost'), bg: '#fff0f0' },
+    forfeit_none: { color: COLORS.muted, label: t('du_forfeit_none'), bg: '#f1f3f5' },
   }[duel.result] || { color: COLORS.muted, label: '—', bg: '#f1f3f5' };
   const inner = (
     <>
       <Avatar icon={duel.opponent_avatar_icon} color={duel.opponent_avatar_color} name={duel.opponent_name} size={38} />
       <View style={{ flex: 1 }}>
         <Text style={{ fontWeight: '600', color: '#1a1a2e', fontSize: 14 }}>{duel.opponent_name}</Text>
-        <Text style={{ fontSize: 12, color: '#999', marginTop: 1 }}>{duel.my_score} – {duel.opp_score}</Text>
+        <Text style={{ fontSize: 12, color: '#999', marginTop: 1 }}>{duel.my_score ?? '—'} – {duel.opp_score ?? '—'}</Text>
       </View>
       <View style={{ backgroundColor: cfg.bg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
         <Text style={{ color: cfg.color, fontWeight: '700', fontSize: 12 }}>{cfg.label}</Text>

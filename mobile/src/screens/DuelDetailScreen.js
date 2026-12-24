@@ -190,15 +190,19 @@ export default function DuelDetailScreen({ duelId, onBack, onRematch, onDefeat }
   const iWon = duel.result === 'won';
   const theyWon = duel.result === 'lost';
   const isTie = duel.result === 'draw';
+  const forfeit = (duel.result || '').startsWith('forfeit');
+  // Mise rendue à celui qui a joué ; perdue pour l'absent (et pour les deux si personne n'a joué).
+  const gotBack = duel.result === 'forfeit_won' && duel.bet_refunded;
   const chip = iWon ? { bg: 'rgba(255,255,255,0.28)', fg: '#fff', label: `🏆 ${t('du_won')}` }
     : theyWon ? { bg: 'rgba(0,0,0,0.25)', fg: 'rgba(255,255,255,0.85)', label: `😵 ${t('du_lost')}` }
     : isTie ? { bg: 'rgba(255,255,255,0.2)', fg: '#fff', label: `🤝 ${t('du_draw')}` }
+    : forfeit ? { bg: 'rgba(255,255,255,0.22)', fg: '#fff', label: `🏳️ ${t(`du_${duel.result}`)}` }
     : { bg: '#ffc107', fg: '#333', label: (duel.status || 'pending').replace('_', ' ') };
 
-  const heroBg = theyWon ? DEFEAT : COLORS.jiayou;
+  const heroBg = theyWon ? DEFEAT : forfeit && duel.result !== 'forfeit_won' ? '#5b6475' : COLORS.jiayou;
   const pageBg = theyWon ? DEFEAT_BG : COLORS.page;
   const words = duel.words || [];
-  const completed = duel.status === 'completed' && onRematch;
+  const completed = (duel.status === 'completed' || forfeit) && onRematch;
   // Capture possible depuis les résultats d'un duel ALÉATOIRE (mots venant des
   // collections des deux joueurs → on peut rencontrer un mot qu'on ne possède pas).
   const canCapture = duel.duel_type === 'classic';
@@ -277,6 +281,18 @@ export default function DuelDetailScreen({ duelId, onBack, onRematch, onDefeat }
               <Text style={{ paddingHorizontal: 16, fontSize: 12, fontWeight: '700', color: '#fff', opacity: 0.5, letterSpacing: 1 }}>VS</Text>
               <VsPlayer name={duel.opponent_name} icon={duel.opponent_avatar_icon} color={duel.opponent_avatar_color} score={duel.opp_score} winner={theyWon} loser={iWon} />
             </View>
+            {forfeit ? (
+              <View style={{ alignItems: 'center', marginTop: 18, gap: 4 }}>
+                <Text style={{ fontSize: 14.5, fontWeight: '600', color: '#fff', textAlign: 'center' }}>
+                  {t({ forfeit_won: 'dd_ff_won', forfeit_lost: 'dd_ff_lost', forfeit_none: 'dd_ff_none' }[duel.result]).replace('{name}', duel.opponent_name)}
+                </Text>
+                {duel.bet_amount > 0 ? (
+                  <Text style={{ fontSize: 14.5, fontWeight: '700', color: '#fff', textAlign: 'center' }}>
+                    {t(gotBack ? 'dd_ff_back' : 'dd_ff_gone')} {duel.bet_amount} <Feet size={14} color="#fff" />
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
           </View>
         </View>
 

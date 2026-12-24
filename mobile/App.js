@@ -265,7 +265,7 @@ function App() {
   useEffect(() => {
     const cleanup = addNotificationResponseListener((data) => {
       const type = data?.type;
-      if ((type === 'duel_result' || type === 'duel_reminder') && data.duelId) {
+      if ((type === 'duel_result' || type === 'duel_reminder' || type === 'duel_expired') && data.duelId) {
         setDuelDeepLink(Number(data.duelId)); // ouvre le détail du duel (résultat ou à jouer)
         setTab('duels');
       } else if (type === 'duel_new' || type === 'duel_expired') {
@@ -414,7 +414,7 @@ function App() {
     if (type === 'message') {
       if (data.conversationId) setMsgConvId(Number(data.conversationId));
       setTab('messages');
-    } else if ((type === 'duel_result' || type === 'duel_reminder') && data.duelId) {
+    } else if ((type === 'duel_result' || type === 'duel_reminder' || type === 'duel_expired') && data.duelId) {
       setDuelDeepLink(Number(data.duelId)); setTab('duels');
     } else if (type === 'duel_new' || type === 'duel_expired') {
       setTab('duels');

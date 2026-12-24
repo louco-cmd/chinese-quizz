@@ -7,6 +7,7 @@
 const crypto = require('crypto');
 const { pool } = require('../../config/database');
 const { generateDuelQuiz, addTransaction } = require('../../middleware/index');
+const { duelResultFor } = require('../../lib/duelForfeit');
 
 module.exports = function registerSocialRoutes(router, deps) {
   const { requireToken, notify, getUserLangs, isUserPremium, FREE_LIMITS, countToday, creditReferralByCode } = deps;
@@ -30,8 +31,7 @@ router.get('/api/m/duels', requireToken, async (req, res) => {
          JOIN users u1 ON d.challenger_id = u1.id
          JOIN users u2 ON d.opponent_id = u2.id
          WHERE (d.challenger_id = $1 OR d.opponent_id = $1) AND d.status = 'pending'
-           -- Un duel en attente > 7 jours est considéré périmé : on ne l'affiche pas.
-           AND d.created_at > NOW() - INTERVAL '7 days'
+           -- Affiché jusqu'au forfait (8e jour) : sinon la « dernière chance » est introuvable.
          ORDER BY d.created_at DESC`, [uid]),
       pool.query(
         `SELECT
@@ -42,19 +42,17 @@ router.get('/api/m/duels', requireToken, async (req, res) => {
          WHERE (challenger_id = $1 OR opponent_id = $1) AND status = 'completed'`, [uid]),
       // Duels récents terminés (avec scores + issue vue par l'utilisateur)
       pool.query(
-        `SELECT d.id, d.bet_amount, d.created_at,
+        `SELECT d.id, d.bet_amount, d.created_at, d.status, d.winner_id,
+                d.challenger_id, d.opponent_id, d.challenger_score, d.opponent_score,
                 CASE WHEN d.challenger_id = $1 THEN u2.name ELSE u1.name END AS opponent_name,
                 CASE WHEN d.challenger_id = $1 THEN u2.avatar_icon ELSE u1.avatar_icon END AS opponent_avatar_icon,
                 CASE WHEN d.challenger_id = $1 THEN u2.avatar_color ELSE u1.avatar_color END AS opponent_avatar_color,
                 CASE WHEN d.challenger_id = $1 THEN d.challenger_score ELSE d.opponent_score END AS my_score,
-                CASE WHEN d.challenger_id = $1 THEN d.opponent_score ELSE d.challenger_score END AS opp_score,
-                CASE WHEN d.winner_id = $1 THEN 'won'
-                     WHEN d.winner_id IS NULL THEN 'draw'
-                     ELSE 'lost' END AS result
+                CASE WHEN d.challenger_id = $1 THEN d.opponent_score ELSE d.challenger_score END AS opp_score
          FROM duels d
          JOIN users u1 ON d.challenger_id = u1.id
          JOIN users u2 ON d.opponent_id = u2.id
-         WHERE (d.challenger_id = $1 OR d.opponent_id = $1) AND d.status = 'completed'
+         WHERE (d.challenger_id = $1 OR d.opponent_id = $1) AND d.status IN ('completed', 'expired')
          ORDER BY d.created_at DESC LIMIT 5`, [uid]),
       // Rivaux : bilan net des paris face à chaque adversaire (comme /api/duels/bullies)
       pool.query(
@@ -85,7 +83,11 @@ router.get('/api/m/duels', requireToken, async (req, res) => {
       pending: pending.rows,
       wins: stats.rows[0]?.wins || 0,
       losses: stats.rows[0]?.losses || 0,
-      recent: recent.rows,
+      recent: recent.rows.map((d) => ({
+        id: d.id, bet_amount: d.bet_amount, created_at: d.created_at, opponent_name: d.opponent_name,
+        opponent_avatar_icon: d.opponent_avatar_icon, opponent_avatar_color: d.opponent_avatar_color,
+        my_score: d.my_score, opp_score: d.opp_score, result: duelResultFor(d, uid),
+      })),
       bullies: bullies.rows,
       words: wordsRow.rows[0]?.words || 0,
     });
@@ -434,13 +436,6 @@ router.get('/api/m/duels/:id', requireToken, async (req, res) => {
         // Sinon (ni native ni anglais) : on garde la valeur du snapshot.
       });
     }
-    // Issue vue par l'utilisateur (uniquement quand le duel est terminé).
-    let result = null;
-    if (d.status === 'completed') {
-      if (d.winner_id === uid) result = 'won';
-      else if (d.winner_id === null) result = 'draw';
-      else result = 'lost';
-    }
     res.json({
       id: d.id,
       quiz_type: d.quiz_type || 'pinyin',
@@ -457,7 +452,9 @@ router.get('/api/m/duels/:id', requireToken, async (req, res) => {
       words: wordsSnap,
       my_score: myScore,
       opp_score: oppScore,
-      result,
+      result: duelResultFor(d, uid),
+      // Mise rendue par forfait (les anciens forfaits, sans completed_at, ne l'ont pas été).
+      bet_refunded: d.status === 'expired' && !!d.completed_at,
       created_at: d.created_at,
       already_played: myScore !== null,
     });
@@ -476,7 +473,7 @@ router.post('/api/m/duels/:id/submit', requireToken, async (req, res) => {
   try {
     await client.query('BEGIN');
     const check = await client.query(
-      `SELECT * FROM duels WHERE id = $1 AND (challenger_id = $2 OR opponent_id = $2) AND status = 'pending'`,
+      `SELECT * FROM duels WHERE id = $1 AND (challenger_id = $2 OR opponent_id = $2) AND status = 'pending' FOR UPDATE`,
       [id, uid]
     );
     if (!check.rows.length) {
