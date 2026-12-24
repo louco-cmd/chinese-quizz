@@ -490,16 +490,15 @@ function App() {
       );
     }
     if (flow === 'tutorial') {
-      // collectProfile : le tutoriel saisit le nom et appelle completeOnboarding à
-      // sa 1re étape (flux onboarding + tutoriel fusionné). Actif pour un nouvel
-      // élève pas encore onboardé ET pour la relecture depuis les réglages (qui
-      // remplace l'ancien « Refaire l'onboarding »).
-      const needsProfile = !profile?.onboarding_done || flowFromSettings;
+      // Onboarding + tutoriel fusionnés : toujours depuis le début (logo, puis les champs,
+      // pré-remplis si le compte les a déjà). Sinon quelqu'un qui quitte après avoir donné
+      // son nom, ou has_seen_tutorial = false seul, démarrait directement aux pièces.
       return (
         <TutorialScreen
           onDone={onTutorialDone}
           onClose={flowFromSettings ? backToSettings : undefined}
-          collectProfile={needsProfile}
+          collectProfile
+          initialProfile={profile}
           refCode={refCode}
           initialName={profile?.name || ''}
           onOnboarded={() => { clearPendingRef(); setRefCode(null); }}

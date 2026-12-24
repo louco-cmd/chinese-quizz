@@ -193,7 +193,7 @@ function isOnboardingPack(p) {
   return !PACK_BLOCKLIST.test(`${p.title || ''} ${p.description || ''}`);
 }
 
-export default function TutorialScreen({ onDone, onClose, collectProfile = false, refCode = null, initialName = '', onOnboarded }) {
+export default function TutorialScreen({ onDone, onClose, collectProfile = false, refCode = null, initialName = '', initialProfile = null, onOnboarded }) {
   const { lang, t } = useT();
   const insets = useSafeAreaInsets();
   const { width: screenW, height: screenH } = useWindowDimensions();
@@ -267,7 +267,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     transition(() => { apply?.(); setStepIdx(stepIdx + 1); });
   }
 
-  const [me, setMe] = useState(null);
+  // Profil déjà chargé par App : sans lui, un réseau coupé ferait enregistrer les langues par
+  // défaut (zh/en) à la place de celles du compte.
+  const [me, setMe] = useState(initialProfile);
   const [balance, setBalance] = useState(null);
   const [finishing, setFinishing] = useState(false);
 
@@ -306,8 +308,8 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
   // Étape profile (nom + pays + accroche, comme l'ancien onboarding).
   const [name, setName] = useState(initialName || '');
-  const [country, setCountry] = useState(null);
-  const [tagline, setTagline] = useState('');
+  const [country, setCountry] = useState(initialProfile?.country || null);
+  const [tagline, setTagline] = useState(initialProfile?.tagline || '');
   const [picking, setPicking] = useState(false);
   const [countryQuery, setCountryQuery] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
