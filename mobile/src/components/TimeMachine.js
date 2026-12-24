@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Image, Pressable, Animated, Easing, PanResponder } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, Image, Animated, Easing, PanResponder } from 'react-native';
 import { API_BASE } from '../api';
 import { useT } from '../i18n';
 import { COLORS } from '../theme';
@@ -10,20 +9,21 @@ import HanziStroke from './HanziStroke';
 // « Time machine » d'un caractère (images EVOBC) : une frise des formes anciennes au
 // caractère d'aujourd'hui. Chaque époque a sa matière (fond) et son encre. À l'ouverture
 // elle se joue toute seule ; on reprend la main sur la frise ou en glissant sur le glyphe.
+// Tout tient dans un seul encart : le glyphe, son époque, la frise.
 //
 // `pos` (0 → N−1) pilote tout en animation native : seul un changement d'époque re-rend.
 const TRAD = 98;   // forme traditionnelle, seulement si elle diffère de la simplifiée
 const MODERN = 99; // caractère actuel, tracé trait par trait
 
 const ERAS = {
-  0: { zh: '甲骨文', bg: '#f3e4c9', ink: '#4a2f1b' },
-  1: { zh: '金文', bg: '#cfe1d6', ink: '#1f4a3c' },
-  2: { zh: '春秋', bg: '#dde4cd', ink: '#3b4623' },
-  3: { zh: '战国', bg: '#eee0b0', ink: '#4b3a12' },
-  4: { zh: '篆书', bg: '#f6dad4', ink: '#8c1f17' },
-  5: { zh: '隶书', bg: '#efe7da', ink: '#2b2622' },
-  98: { zh: '繁体', bg: '#e6eaf4', ink: '#1a1a2e' },
-  99: { zh: '楷书', bg: '#e8f0ff', ink: '#1a1a2e' },
+  0: { bg: '#f3e4c9', ink: '#4a2f1b' },
+  1: { bg: '#cfe1d6', ink: '#1f4a3c' },
+  2: { bg: '#dde4cd', ink: '#3b4623' },
+  3: { bg: '#eee0b0', ink: '#4b3a12' },
+  4: { bg: '#f6dad4', ink: '#8c1f17' },
+  5: { bg: '#efe7da', ink: '#2b2622' },
+  98: { bg: '#e6eaf4', ink: '#1a1a2e' },
+  99: { bg: '#e8f0ff', ink: '#1a1a2e' },
 };
 
 const TEXT = {
@@ -36,7 +36,6 @@ const TEXT = {
     5: ['Clerical script', '206 BC – 220 AD', 'Officials write faster: curves become straight strokes.'],
     98: ['Traditional form', 'still used today', 'Written this way in Taiwan, Hong Kong and Macau.'],
     99: ['Today', '', 'Tap the character to see its strokes again.'],
-    play: 'Travel through time', back: 'Pause',
   },
   fr: {
     0: ['Écriture sur os', 'vers 1200 av. J.-C.', 'Gravée sur des carapaces et des os, pour interroger les esprits.'],
@@ -47,7 +46,6 @@ const TEXT = {
     5: ['Style des scribes', '206 av. – 220 ap. J.-C.', 'Les fonctionnaires écrivent plus vite : les courbes deviennent des traits.'],
     98: ['Forme traditionnelle', 'encore utilisée', 'On l’écrit ainsi à Taïwan, Hong Kong et Macao.'],
     99: ['Aujourd’hui', '', 'Touche le caractère pour revoir ses traits.'],
-    play: 'Remonter le temps', back: 'Pause',
   },
   zh: {
     0: ['甲骨文', '约公元前1200年', '刻在龟甲和兽骨上，用来占卜。'],
@@ -58,15 +56,13 @@ const TEXT = {
     5: ['隶书', '公元前206–公元220年', '官吏为了写得更快，把曲线变成了直线。'],
     98: ['繁体字', '至今仍在使用', '台湾、香港和澳门这样书写。'],
     99: ['今天', '', '点一下汉字，再看一遍笔顺。'],
-    play: '穿越时间', back: '暂停',
   },
 };
 
-const HERO = 196;
-const GLYPH = 158;
+const GLYPH = 150;
 const KNOB = 26;
 
-export default function TimeMachine({ char, trad, eras, badge }) {
+export default function TimeMachine({ char, trad, eras }) {
   const { lang } = useT();
   const L = TEXT[lang] || TEXT.en;
   const stops = useMemo(() => [...[...(eras || [])].filter((e) => ERAS[e]).sort((a, b) => a - b), ...(trad ? [TRAD] : []), MODERN], [char]);
@@ -78,7 +74,6 @@ export default function TimeMachine({ char, trad, eras, badge }) {
   const caption = useRef(new Animated.Value(1)).current;
   const at = useRef(0);
   const [cur, setCur] = useState(0);
-  const [playing, setPlaying] = useState(false);
   const [strokes, setStrokes] = useState(0); // incrémenté → les traits se rejouent
   const [trackW, setTrackW] = useState(0);
   const anim = useRef(null);
@@ -97,12 +92,11 @@ export default function TimeMachine({ char, trad, eras, badge }) {
     return () => { pos.removeListener(id); anim.current?.stop(); };
   }, []);
 
-  const stop = () => { anim.current?.stop(); anim.current = null; setPlaying(false); };
+  const stop = () => { anim.current?.stop(); anim.current = null; };
   function play() {
     if (N < 2) return;
     stop();
     pos.setValue(0);
-    setPlaying(true);
     const steps = [Animated.delay(550)];
     for (let i = 1; i < N; i += 1) {
       steps.push(Animated.timing(pos, { toValue: i, duration: 480, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }));
@@ -110,7 +104,7 @@ export default function TimeMachine({ char, trad, eras, badge }) {
     }
     const a = Animated.sequence(steps);
     anim.current = a;
-    a.start(({ finished }) => { if (finished) { anim.current = null; setPlaying(false); } });
+    a.start();
   }
 
   // Départ automatique quand toutes les images sont là (ou après 1,8 s si le réseau traîne).
@@ -168,13 +162,13 @@ export default function TimeMachine({ char, trad, eras, badge }) {
   const [name, date, story] = L[stops[cur]];
 
   return (
-    <View style={{ width: '100%' }}>
-      <View {...hero.panHandlers} style={{ height: HERO, borderRadius: 22, overflow: 'hidden', backgroundColor: ERAS[stops[0]].bg, alignItems: 'center', justifyContent: 'center' }}>
-        {/* Matières empilées : chacune recouvre la précédente en arrivant. */}
-        {stops.map((e, i) => (i ? (
-          <Animated.View key={`bg${e}`} pointerEvents="none" style={[fill, { backgroundColor: ERAS[e].bg, opacity: pos.interpolate({ inputRange: [i - 0.65, i - 0.35], outputRange: [0, 1], extrapolate: 'clamp' }) }]} />
-        ) : null))}
+    <View style={{ width: '100%', borderRadius: 22, overflow: 'hidden', backgroundColor: ERAS[stops[0]].bg }}>
+      {/* Matières empilées : chacune recouvre la précédente en arrivant. */}
+      {stops.map((e, i) => (i ? (
+        <Animated.View key={`bg${e}`} pointerEvents="none" style={[fill, { backgroundColor: ERAS[e].bg, opacity: pos.interpolate({ inputRange: [i - 0.65, i - 0.35], outputRange: [0, 1], extrapolate: 'clamp' }) }]} />
+      ) : null))}
 
+      <View {...hero.panHandlers} style={{ height: GLYPH + 28, alignItems: 'center', justifyContent: 'center' }}>
         {stops.map((e, i) => (
           <Animated.View key={e} pointerEvents={i === cur ? 'auto' : 'none'} style={{ position: 'absolute', width: GLYPH, height: GLYPH, alignItems: 'center', justifyContent: 'center', opacity: near(i, 0, 1), transform: [{ scale: near(i, 0.86, 1) }] }}>
             {e === MODERN ? <HanziStroke char={char} size={GLYPH} replayKey={strokes} />
@@ -182,34 +176,22 @@ export default function TimeMachine({ char, trad, eras, badge }) {
               : <Image source={{ uri: `${API_BASE}/api/m/evolution/${encodeURIComponent(char)}/${e}` }} onLoadEnd={loaded} fadeDuration={0} resizeMode="contain" style={{ width: GLYPH, height: GLYPH, tintColor: ERAS[e].ink }} />}
           </Animated.View>
         ))}
-
-        <View pointerEvents="none" style={{ position: 'absolute', top: 12, right: 12 }}>{badge}</View>
-        {N > 1 ? (
-          <Pressable onPress={playing ? stop : play} hitSlop={10} accessibilityRole="button" accessibilityLabel={playing ? L.back : L.play}
-            style={{ position: 'absolute', left: 12, bottom: 12, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name={playing ? 'pause' : 'play'} size={19} color="#1a1a2e" style={{ marginLeft: playing ? 0 : 2 }} />
-          </Pressable>
-        ) : null}
       </View>
 
       {N > 1 ? (
-        <>
-          <View {...track.panHandlers} style={{ height: 44, marginTop: 6, justifyContent: 'center' }}>
-            <View pointerEvents="none" onLayout={(e) => setTrackW(e.nativeEvent.layout.width)} style={{ marginHorizontal: KNOB / 2, height: 6, borderRadius: 3, backgroundColor: '#e6e9ef', overflow: 'hidden' }}>
-              <Animated.View style={{ width: trackW, height: 6, marginLeft: -trackW, backgroundColor: COLORS.jiayou, transform: [{ translateX: slideX(trackW) }] }} />
-            </View>
-            {stops.map((e, i) => (
-              <View key={e} pointerEvents="none" style={{ position: 'absolute', left: KNOB / 2 + (i / last) * trackW - 5, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: '#fff', backgroundColor: i <= cur ? COLORS.jiayou : '#c4c9d2' }} />
-            ))}
-            <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: COLORS.jiayou, borderWidth: 4, borderColor: '#fff', shadowColor: '#0b1a40', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 5, elevation: 4, transform: [{ translateX: slideX(trackW) }, { scale: grab.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] }) }] }} />
-          </View>
-          {/* Hauteur fixe : la fiche ne bouge pas d'une époque à l'autre. */}
-          <Animated.View style={{ minHeight: 82, alignItems: 'center', opacity: caption, transform: [{ translateY: caption.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }}>
-            <Text style={{ fontSize: 15.5, fontWeight: '800', color: '#1a1a2e', textAlign: 'center' }}>{lang === 'zh' ? name : `${name} · ${ERAS[stops[cur]].zh}`}</Text>
-            {date ? <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.jiayou, marginTop: 2 }}>{date}</Text> : null}
-            <Text style={{ fontSize: 13.5, lineHeight: 19, color: '#4b5565', textAlign: 'center', marginTop: 4, maxWidth: 290 }}>{story}</Text>
+        <View style={{ paddingHorizontal: 16, paddingBottom: 6 }}>
+          {/* Hauteur fixe (2 lignes d'histoire) : l'encart ne bouge pas d'une époque à l'autre. */}
+          <Animated.View style={{ minHeight: 60, alignItems: 'center', opacity: caption }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 14, fontWeight: '800', color: '#1a1a2e', textAlign: 'center' }}>{name}{date ? <Text style={{ fontWeight: '500' }}>{`  ·  ${date}`}</Text> : null}</Text>
+            <Text style={{ fontSize: 13, lineHeight: 18, color: '#3f4654', textAlign: 'center', marginTop: 3 }}>{story}</Text>
           </Animated.View>
-        </>
+          <View {...track.panHandlers} style={{ height: 44, justifyContent: 'center' }}>
+            <View pointerEvents="none" onLayout={(e) => setTrackW(e.nativeEvent.layout.width)} style={{ marginHorizontal: KNOB / 2, height: 4, borderRadius: 2, backgroundColor: 'rgba(26,26,46,0.14)', overflow: 'hidden' }}>
+              <Animated.View style={{ width: trackW, height: 4, marginLeft: -trackW, backgroundColor: COLORS.jiayou, transform: [{ translateX: slideX(trackW) }] }} />
+            </View>
+            <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: COLORS.jiayou, borderWidth: 4, borderColor: '#fff', transform: [{ translateX: slideX(trackW) }, { scale: grab.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] }) }] }} />
+          </View>
+        </View>
       ) : null}
     </View>
   );

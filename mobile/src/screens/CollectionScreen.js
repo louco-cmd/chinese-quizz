@@ -695,12 +695,6 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
               {word.chinese}
             </Text>
           )}
-          {isZh && interactive ? (
-            <Pressable onPress={() => { fxTap(); setOpenChar(chars.find(isChinese) || chars[0]); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={tr('co_time_machine')}
-              style={{ position: 'absolute', top: 8, right: 8, width: 30, height: 30, borderRadius: 15, backgroundColor: '#fff3e0', alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="hourglass-outline" size={16} color="#c2410c" />
-            </Pressable>
-          ) : null}
         </View>
 
         {/* Réponse (masquable) = traduction native + description. */}
