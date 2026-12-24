@@ -27,25 +27,32 @@ function StepBtn({ icon, onPress }) {
   );
 }
 
-// Bouton « joueur au hasard » : les dés roulent pendant la recherche.
-function MatchButton({ label, busy, onPress }) {
+// Chip joueur : pastille ronde (initiale ou dé) + libellé.
+function Chip({ badge, label, onPress, disabled }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#f0f5ff', borderWidth: 1, borderColor: '#dbe4f7', borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12 }}>
+      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>{badge}</View>
+      <Text style={{ fontSize: 14, color: '#1a1a2e', fontWeight: '500' }} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// Chip « joueur au hasard » : le dé roule pendant la recherche.
+function RandomChip({ label, busy, onPress }) {
   const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!busy) return undefined;
-    spin.setValue(0);
     const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 600, easing: Easing.linear, useNativeDriver: true }));
     loop.start();
     return () => { loop.stop(); spin.setValue(0); };
   }, [busy]);
-  return (
-    <Pressable onPress={onPress} disabled={busy} accessibilityRole="button"
-      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#ffe8d9', borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, marginTop: 10 }}>
-      <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
-        <Ionicons name="dice" size={20} color="#c2410c" />
-      </Animated.View>
-      <Text style={{ color: '#c2410c', fontWeight: '700', fontSize: 14.5 }}>{label}</Text>
-    </Pressable>
+  const dice = (
+    <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+      <Ionicons name="dice" size={14} color="#fff" />
+    </Animated.View>
   );
+  return <Chip badge={dice} label={label} disabled={busy} onPress={onPress} />;
 }
 
 // Popup "Start a duel" : recherche d'adversaire + type + nombre de mots + mise.
@@ -190,40 +197,18 @@ export default function StartDuelPopup({ visible, presetOpponent, onClose, onCre
             </Pressable>
           ))}
 
-          {/* Adversaires précédents : tags directement sous le champ (sans titre). */}
-          {!query.trim() && !searching && recent.length > 0 ? (
-            <View style={{ marginTop: 8 }}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 8, paddingRight: 4 }}
-              >
-                {recent.map((p) => (
-                  <Pressable
-                    key={p.id}
-                    onPress={() => { setOpponent(p); setResults([]); setQuery(''); }}
-                    style={{
-                      flexDirection: 'row', alignItems: 'center', gap: 7,
-                      backgroundColor: '#f0f5ff',
-                      borderWidth: 1, borderColor: '#dbe4f7', borderRadius: 999,
-                      paddingVertical: 7, paddingHorizontal: 12,
-                    }}
-                  >
-                    <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: COLORS.jiayou, alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{(p.name || '?').charAt(0).toUpperCase()}</Text>
-                    </View>
-                    <Text style={{ fontSize: 14, color: '#1a1a2e', fontWeight: '500' }} numberOfLines={1}>{p.name}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </View>
-          ) : null}
         </View>
       )}
 
-      <View style={{ marginBottom: 16 }}>
-        <MatchButton busy={matching} onPress={pickRandom} label={opponent ? t('du_match_again') : t('du_match')} />
-      </View>
+      {/* « Au hasard » toujours visible, puis les adversaires précédents. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+        style={{ marginTop: 8, marginBottom: 16, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingRight: 4 }}>
+        <RandomChip busy={matching} onPress={pickRandom} label={opponent ? t('du_match_again') : t('du_match')} />
+        {!opponent && !query.trim() ? recent.map((p) => (
+          <Chip key={p.id} label={p.name} onPress={() => { setOpponent(p); setResults([]); setQuery(''); }}
+            badge={<Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{(p.name || '?').charAt(0).toUpperCase()}</Text>} />
+        )) : null}
+      </ScrollView>
 
       {/* Type de duel */}
       <Label>{t('du_duel_type')}</Label>
