@@ -38,18 +38,15 @@ const STRINGS = {
     profile_welcome: 'Welcome to Jiayou',
     profile_meaning: '加油 means “Keep going!”',
     profile_hello: 'First, let’s get to know each other.',
-    profile_hello_name: 'Nice to meet you, {name}!',
     profile_name_label: 'What’s your name?',
     profile_name_ph: 'Your name…',
     profile_country_label: 'Where are you from?',
     profile_why_label: 'Why are you learning?',
     profile_cta: 'Continue',
     profile_name_required: 'Please enter your name.',
-    s1_title: 'A gift for you, {name}!',
+    s1_title: 'A gift for you!',
     s1_body: 'In Jiayou, you use coins to collect words. Here are your first ones.',
     s1_balance: 'Your coins',
-    s1_rule_capture: 'Capture a word',
-    s1_rule_quiz: 'Do a quiz',
     s1_cta: 'Collect my coins',
     s1_disclaimer: 'Coins are never related to real money',
     s2_title: 'Capture your first word',
@@ -68,13 +65,13 @@ const STRINGS = {
     s3_starter_cta: 'Open it',
     s3_starter_free: 'Free',
     s3_skip: 'Tap to skip',
-    s4_title: 'Now, make them stick! 🧠',
+    s4_title: 'Now, make them stick!',
     s4_body: 'A short quiz helps you remember your words, and wins you coins.',
     s4_body_tap: 'A short quiz helps you remember them, and wins you coins. Tap a word to hear it first.',
     s4_win: 'Coins to win',
     s4_cta: 'Start my first quiz',
     s4_loading: 'Preparing your words…',
-    s5_title: 'You’re ready, {name}! 🎉',
+    s5_title: 'You’re ready!',
     s5_body: 'That’s all there is to it. A little every day, and your collection will grow.',
     s5_step_capture: 'Capture words',
     s5_step_quiz: 'Do quizzes',
@@ -82,24 +79,20 @@ const STRINGS = {
     s5_cta: 'Enter Jiayou',
     s5_score_label: 'correct answers',
     words: 'words',
-    friend: 'friend',
   },
   fr: {
     profile_welcome: 'Bienvenue sur Jiayou',
     profile_meaning: '加油 veut dire « Allez, courage ! »',
     profile_hello: 'D’abord, faisons connaissance.',
-    profile_hello_name: 'Enchanté, {name} !',
     profile_name_label: 'Comment tu t’appelles ?',
     profile_name_ph: 'Ton nom…',
     profile_country_label: 'D’où viens-tu ?',
     profile_why_label: 'Pourquoi apprends-tu ?',
     profile_cta: 'Continuer',
     profile_name_required: 'Entre ton nom.',
-    s1_title: 'Un cadeau pour toi, {name} !',
+    s1_title: 'Un cadeau pour toi !',
     s1_body: 'Sur Jiayou, les pièces servent à collectionner des mots. Voici tes premières.',
     s1_balance: 'Tes pièces',
-    s1_rule_capture: 'Capturer un mot',
-    s1_rule_quiz: 'Faire un quiz',
     s1_cta: 'Récupérer mes pièces',
     s1_disclaimer: 'Les pièces ne sont jamais liées à de l’argent réel',
     s2_title: 'Capture ton premier mot',
@@ -118,13 +111,13 @@ const STRINGS = {
     s3_starter_cta: 'Ouvrir',
     s3_starter_free: 'Offert',
     s3_skip: 'Touche pour passer',
-    s4_title: 'Maintenant, retiens-les ! 🧠',
+    s4_title: 'Maintenant, retiens-les !',
     s4_body: 'Un petit quiz t’aide à retenir tes mots, et te fait gagner des pièces.',
     s4_body_tap: 'Un petit quiz t’aide à les retenir, et te fait gagner des pièces. Touche un mot pour l’écouter avant.',
     s4_win: 'Pièces à gagner',
     s4_cta: 'Lancer mon premier quiz',
     s4_loading: 'Préparation de tes mots…',
-    s5_title: 'C’est tout bon, {name} ! 🎉',
+    s5_title: 'C’est tout bon !',
     s5_body: 'Tu connais l’essentiel. Un peu chaque jour, et ta collection grandira.',
     s5_step_capture: 'Capture des mots',
     s5_step_quiz: 'Fais des quiz',
@@ -132,24 +125,20 @@ const STRINGS = {
     s5_cta: 'Entrer sur Jiayou',
     s5_score_label: 'bonnes réponses',
     words: 'mots',
-    friend: 'toi',
   },
   zh: {
     profile_welcome: '欢迎来到加油',
     profile_meaning: '加油，一起坚持学下去！',
     profile_hello: '先来认识一下吧。',
-    profile_hello_name: '很高兴认识你，{name}！',
     profile_name_label: '你叫什么名字？',
     profile_name_ph: '你的名字…',
     profile_country_label: '你来自哪里？',
     profile_why_label: '你为什么学习？',
     profile_cta: '继续',
     profile_name_required: '请输入你的名字。',
-    s1_title: '{name}，送你一份礼物！',
+    s1_title: '送你一份礼物！',
     s1_body: '在 Jiayou，你用金币收集词语。这是你的第一笔金币。',
     s1_balance: '你的金币',
-    s1_rule_capture: '收集一个词',
-    s1_rule_quiz: '做一次测验',
     s1_cta: '收下金币',
     s1_disclaimer: '金币与真实货币无关',
     s2_title: '收集你的第一个词',
@@ -168,13 +157,13 @@ const STRINGS = {
     s3_starter_cta: '打开',
     s3_starter_free: '免费',
     s3_skip: '点击跳过',
-    s4_title: '现在，把它们记牢！🧠',
+    s4_title: '现在，把它们记牢！',
     s4_body: '小测验帮你记住这些词，还能赢取金币。',
     s4_body_tap: '小测验帮你记住它们，还能赢取金币。先点一个词听听发音吧。',
     s4_win: '赢取金币',
     s4_cta: '开始我的第一个测验',
     s4_loading: '正在准备你的词…',
-    s5_title: '{name}，准备好了！🎉',
+    s5_title: '准备好了！',
     s5_body: '就是这么简单。每天学一点，你的词库会越来越大。',
     s5_step_capture: '收集词语',
     s5_step_quiz: '做测验',
@@ -182,7 +171,6 @@ const STRINGS = {
     s5_cta: '进入 Jiayou',
     s5_score_label: '答对',
     words: '词',
-    friend: '朋友',
   },
 };
 
@@ -375,7 +363,6 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       .catch(() => setPacks([]));
   }, [cur, me]);
 
-  const displayName = (name || me?.name || '').trim() || tr('friend');
   const firstWord = FIRST_WORD[me?.learning_lang || 'zh'] || '';
   const learningZh = (me?.learning_lang || 'zh') === 'zh';
 
@@ -700,9 +687,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
             <View style={{ alignItems: 'center' }}>
               <Image ref={formLogoRef} source={require('../../assets/logo-jiayou.png')} style={{ width: 72, height: 72, marginTop: 4, marginBottom: 6, opacity: introPlaying ? 0 : 1 }} resizeMode="contain" />
               <Animated.View style={{ width: '100%', alignItems: 'center', opacity: introAnim, transform: [{ translateY: introAnim.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>
-              {/* Une phrase d'accueil, qui répond dès que le nom est donné. */}
+              {/* Une phrase d'accueil. */}
               <Text style={[bodyStyle, { fontSize: 18, fontWeight: '700', color: '#1a1a2e', marginTop: 4 }]}>
-                {name.trim() && focused !== 'name' ? tr('profile_hello_name', { name: name.trim() }) : tr('profile_hello')}
+                {tr('profile_hello')}
               </Text>
               <View style={{ width: '100%', maxWidth: 420, marginTop: 20 }}>
                 <Text style={fieldLabel}>{tr('profile_name_label')}</Text>
@@ -758,7 +745,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
 
           {cur === 'welcome' && (
             <View style={{ alignItems: 'center' }}>
-              <Text style={titleStyle}>{tr('s1_title', { name: displayName })}</Text>
+              <Text style={titleStyle}>{tr('s1_title')}</Text>
               <Text style={bodyStyle}>{tr('s1_body')}</Text>
 
               {/* Encart solde facon hero Bank : carte en dégradé bleu, grosse pièce +
@@ -782,12 +769,6 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   </LinearGradient>
                 </View>
               </EntranceView>
-
-              {/* À quoi servent les pièces : la règle du jeu en deux lignes. */}
-              <View style={{ width: '100%', maxWidth: 340, marginTop: 20, gap: 8 }}>
-                <CoinRule delay={450} icon="add-circle" text={tr('s1_rule_capture')} amount="−3" color="#1a1a2e" />
-                <CoinRule delay={650} icon="school" text={tr('s1_rule_quiz')} amount="+" color="#1b7f45" />
-              </View>
 
               <Button title={tr('s1_cta')} size="lg" disabled={accepting} onPress={acceptCoins} style={{ marginTop: 24, alignSelf: 'center' }} />
             </View>
@@ -843,7 +824,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   <BouncyIcon name="trophy" size={48} color="#f5b301" delay={220} />
                 </View>
               </EntranceView>
-              <Text style={titleStyle}>{tr('s5_title', { name: displayName })}</Text>
+              <Text style={titleStyle}>{tr('s5_title')}</Text>
               <Text style={bodyStyle}>{tr('s5_body')}</Text>
 
               {/* La boucle du jeu, résumée : ce que l'élève vient de faire. */}
@@ -1081,18 +1062,6 @@ function PreviewTabBar({ cur, insets, t, extraRevealed = [], tabRefs, bumped }) 
         })}
       </View>
     </Animated.View>
-  );
-}
-
-// Une ligne « action → effet sur les pièces » (étape coins).
-function CoinRule({ delay, icon, text, amount, color }) {
-  return (
-    <EntranceView delay={delay} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#f4f7fc', borderRadius: 16, paddingVertical: 11, paddingHorizontal: 14 }}>
-      <Ionicons name={icon} size={20} color={COLORS.jiayou} />
-      <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: '#1a1a2e' }}>{text}</Text>
-      <Text style={{ fontSize: 16, fontWeight: '800', color }}>{amount}</Text>
-      <Feet size={18} />
-    </EntranceView>
   );
 }
 
