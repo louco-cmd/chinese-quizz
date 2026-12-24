@@ -6,11 +6,10 @@ import { getMe, getQuizPlayWords, saveQuiz, saveTaskResult } from '../api';
 import { useT } from '../i18n';
 import useAndroidBack from '../useAndroidBack';
 import { Button } from '../ui';
-import { COLORS } from '../theme';
+import { COLORS, TAB_CLEARANCE } from '../theme';
 import CatLoader from '../components/CatLoader';
 import PlayBoard from '../components/quiz/PlayBoard';
-import { speak } from '../tts';
-import { isZhLearning, ttsFor } from '../langs';
+import { isZhLearning } from '../langs';
 import { registerPositiveMoment } from '../reviewPrompt';
 import Feet from '../components/Feet';
 import { EntranceView, CountUp, ScoreBar, Confetti } from '../components/quizJuice';
@@ -165,7 +164,7 @@ export default function QuizPlayScreen({ config, onExit, onComplete, hideTopBar 
     const total = words.length;
     const right = correctRef.current;
     const pct = total > 0 ? Math.round((right / total) * 100) : 0;
-    const missed = words.filter((_, i) => results.current[i]?.correct === false).slice(0, 8);
+    const missed = words.filter((_, i) => results.current[i]?.correct === false);
     const motivation = pct >= 80 ? tr('qp_motiv_80')
       : pct >= 60 ? tr('qp_motiv_60')
       : pct >= 40 ? tr('qp_motiv_40')
@@ -175,7 +174,7 @@ export default function QuizPlayScreen({ config, onExit, onComplete, hideTopBar 
       <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
         {!hideTopBar && <TopBar onExit={onExit} />}
         {/* Contenu centré verticalement, sans carte */}
-        <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 24 }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingTop: 24, paddingBottom: TAB_CLEARANCE }}>
           <EntranceView style={{ width: '100%', maxWidth: 420, alignItems: 'center' }}>
             <CountUp to={right} style={{ fontSize: 52, fontWeight: '900', color: '#1a1a2e' }} format={(n) => `${n}/${total}`} />
             <Text style={{ fontSize: 16, color: COLORS.jiayou, fontWeight: '700', marginTop: 4 }}>{pct}% {tr('qp_pct_correct')}</Text>
@@ -190,19 +189,18 @@ export default function QuizPlayScreen({ config, onExit, onComplete, hideTopBar 
                 <Text style={{ fontSize: 14, color: COLORS.muted, fontWeight: '600', marginTop: 6 }}>{tr('qp_feet_earned')}</Text>
               </View>
             )}
-            {/* Mots ratés : un tap les prononce. */}
+            {/* Mots ratés : une ligne qui défile sur toute la largeur de l'écran. */}
             {missed.length ? (
-              <EntranceView delay={350} style={{ alignItems: 'center', marginTop: 24 }}>
-                <Text style={{ fontSize: 13.5, fontWeight: '700', color: COLORS.muted, marginBottom: 10 }}>{tr('qp_to_review')}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+              <EntranceView delay={350} style={{ alignSelf: 'stretch', marginHorizontal: -32, marginTop: 24 }}>
+                <Text style={{ fontSize: 13.5, fontWeight: '700', color: COLORS.muted, marginBottom: 10, textAlign: 'center' }}>{tr('qp_to_review')}</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: 8, paddingHorizontal: 32 }}>
                   {missed.map((x) => (
-                    <Pressable key={`${x.id}:${x.meaning_id ?? ''}`} accessibilityRole="button" onPress={() => speak(x.chinese, ttsFor(learningLang), { rate: 0.9 })?.catch?.(() => {})}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e3e8f7', borderRadius: 999, paddingVertical: 7, paddingHorizontal: 13 }}>
-                      <Text style={{ fontSize: 15, fontWeight: '700', color: '#1a1a2e' }}>{x.chinese}</Text>
-                      <Ionicons name="volume-medium" size={15} color={COLORS.jiayou} />
-                    </Pressable>
+                    <View key={`${x.id}:${x.meaning_id ?? ''}`} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e3e8f7', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 15 }}>
+                      <Text style={{ fontSize: 16, fontWeight: '700', color: '#1a1a2e' }}>{x.chinese}</Text>
+                      {isZh && x.pinyin ? <Text style={{ fontSize: 14, fontWeight: '500', color: COLORS.muted }}>{x.pinyin}</Text> : null}
+                    </View>
                   ))}
-                </View>
+                </ScrollView>
               </EntranceView>
             ) : null}
             {/* Boutons empilés */}
