@@ -27,6 +27,7 @@ const {
   updateWordScore,
   addTransaction
 } = require('./middleware/index');
+const { COUNTRY_TZ, DEFAULT_TZ } = require('./lib/countryTimezones');
 const { forfeitDuel } = require('./lib/duelForfeit');
 const { sendPasswordResetEmail, sendVerificationEmail, sendReengagementEmail } = require('./middleware/mail.service');
 const { initVapid, sendPushToUser, sendExpoPush } = require('./middleware/push.service');
@@ -2408,26 +2409,27 @@ function dailyQuizCopy(mode, lang) {
 cron.schedule('0 * * * *', async () => {
   try {
     // Candidats : il est 20h chez EUX, pas de connexion aujourd'hui, token + notifs
-    // activées, assez de mots, pas déjà poussé aujourd'hui.
+    // activées, assez de mots, pas déjà poussé aujourd'hui. Fuseau : celui de l'appareil,
+    // sinon celui du pays, sinon DEFAULT_TZ. Au-delà de 14 j d'absence on arrête : un rappel
+    // quotidien ignoré finit par faire couper les notifications.
     const { rows: users } = await pool.query(`
       SELECT id, interface_lang,
              (SELECT COUNT(*) FROM user_mots um WHERE um.user_id = u.id
                 AND um.nb_quiz > 0 AND um.last_seen >= NOW() - INTERVAL '14 days') AS recent_words
-      FROM users u
+      FROM (SELECT *, COALESCE(NULLIF(timezone, ''), $1::jsonb ->> UPPER(country), $2) AS tz FROM users) u
       WHERE expo_push_token IS NOT NULL
         AND notifications_enabled IS NOT FALSE
         AND notif_reminders IS NOT FALSE
-        AND timezone IS NOT NULL
-        AND EXTRACT(HOUR FROM (NOW() AT TIME ZONE timezone)) = 20
-        AND last_login IS NOT NULL
+        AND EXTRACT(HOUR FROM (NOW() AT TIME ZONE tz)) = 20
+        AND last_login >= NOW() - INTERVAL '14 days'
         -- last_login est en UTC (timestamp sans fuseau) → on le ramène en heure
         -- locale et on vérifie « avant minuit local aujourd'hui » (pas de connexion).
-        AND ((last_login AT TIME ZONE 'UTC') AT TIME ZONE timezone) < date_trunc('day', (NOW() AT TIME ZONE timezone))
+        AND ((last_login AT TIME ZONE 'UTC') AT TIME ZONE tz) < date_trunc('day', (NOW() AT TIME ZONE tz))
         AND (daily_quiz_pushed_at IS NULL
-             OR (daily_quiz_pushed_at AT TIME ZONE timezone) < date_trunc('day', (NOW() AT TIME ZONE timezone)))
+             OR (daily_quiz_pushed_at AT TIME ZONE tz) < date_trunc('day', (NOW() AT TIME ZONE tz)))
         AND (SELECT COUNT(*) FROM user_mots um WHERE um.user_id = u.id) >= 10
       LIMIT 500
-    `);
+    `, [JSON.stringify(COUNTRY_TZ), DEFAULT_TZ]);
     let sent = 0;
     for (const u of users) {
       const mode = (u.recent_words || 0) >= 10 ? 'recurring' : 'new';
