@@ -98,6 +98,26 @@ const TYPE_CATEGORY = {
 // notifs événementielles (duels, red envelopes) ne sont PAS concernées.
 const REMINDER_TYPES = new Set(['reengage', 'daily_quiz']);
 
+// Journal (table push_log) : une ligne par destinataire, dont l'id part dans data.pushId pour
+// que l'app signale le tap. Ne bloque jamais l'envoi. `kind` précise le type (ex. palier).
+async function logPush(userIds, payload) {
+  try {
+    const { rows } = await pool.query(
+      'INSERT INTO push_log (user_id, type) SELECT unnest($1::int[]), $2 RETURNING id, user_id',
+      [userIds, payload.kind || payload.data?.type || 'other']);
+    return new Map(rows.map((r) => [r.user_id, Number(r.id)]));
+  } catch (e) { console.error('[ExpoPush] journal :', e.message); return new Map(); }
+}
+// Verdict d'Expo, un « ticket » par message dans l'ordre : ok, ou erreur (ex. appareil désinscrit).
+async function logTickets(ids, res) {
+  try {
+    const body = await res.json();
+    const tickets = Array.isArray(body?.data) ? body.data : [body?.data];
+    const by = (ok) => ids.filter((id, i) => id && (tickets[i]?.status === 'ok') === ok);
+    await pool.query('UPDATE push_log SET ok = (id = ANY($1::bigint[])) WHERE id = ANY($2::bigint[])', [by(true), [...by(true), ...by(false)]]);
+  } catch (e) { console.error('[ExpoPush] tickets :', e.message); }
+}
+
 async function sendExpoPush(userId, payload) {
   let u;
   try {
@@ -126,19 +146,21 @@ async function sendExpoPush(userId, payload) {
   if (typeof fetch !== 'function') return;              // Node < 18 : pas de fetch global
 
   try {
-    await fetch('https://exp.host/--/api/v2/push/send', {
+    const pushId = (await logPush([userId], payload)).get(Number(userId));
+    const res = await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         to: u.expo_push_token,
         title: payload.title || 'Jiayou',
         body: payload.body || '',
-        data: payload.data || {},
+        data: { ...(payload.data || {}), pushId },
         sound: 'default',
         channelId: 'default',
         priority: 'high',
       }),
     });
+    await logTickets([pushId], res);
     if (isReminder) {
       // Horodate pour appliquer le plafond « 1 rappel / jour » au prochain cron.
       try { await pool.query('UPDATE users SET last_reminder_push_at = NOW() WHERE id = $1', [userId]); }
@@ -151,28 +173,30 @@ async function sendExpoPush(userId, payload) {
 
 /**
  * Envoi push NATIF groupé (broadcast) via l'API Expo Push, par lots de 100.
- * @param {string[]} tokens - tokens Expo déjà filtrés (notifs activées + non nuls)
+ * @param {{id:number, token:string}[]} recipients - déjà filtrés (notifs activées)
  * @param {object} payload  - { title, body, data }
  */
-async function sendExpoPushBulk(tokens, payload) {
-  const list = [...new Set((tokens || []).filter(Boolean))];
+async function sendExpoPushBulk(recipients, payload) {
+  const list = [...new Map((recipients || []).filter((r) => r.token).map((r) => [r.token, r])).values()]; // 1 par appareil
   if (!list.length || typeof fetch !== 'function') return;
   const base = {
     title: payload.title || 'Jiayou',
     body: payload.body || '',
-    data: payload.data || {},
     sound: 'default',
     channelId: 'default',
     priority: 'high',
   };
+  const ids = await logPush(list.map((r) => r.id), payload);
   for (let i = 0; i < list.length; i += 100) {
-    const messages = list.slice(i, i + 100).map((to) => ({ to, ...base }));
+    const lot = list.slice(i, i + 100);
+    const messages = lot.map((r) => ({ to: r.token, ...base, data: { ...(payload.data || {}), pushId: ids.get(r.id) } }));
     try {
-      await fetch('https://exp.host/--/api/v2/push/send', {
+      const res = await fetch('https://exp.host/--/api/v2/push/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(messages),
       });
+      await logTickets(lot.map((r) => ids.get(r.id)), res);
     } catch (e) {
       console.error('[ExpoPushBulk] envoi :', e.message);
     }

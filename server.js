@@ -2373,7 +2373,7 @@ cron.schedule('0 18 * * *', async () => {
       const stage = freshAbsence ? 1 : 2;
       const copy = reengagePushCopy(stage, u.interface_lang || 'en');
       try {
-        await sendExpoPush(u.id, { title: copy.title, body: copy.body, data: { type: 'reengage' } });
+        await sendExpoPush(u.id, { title: copy.title, body: copy.body, kind: `reengage_${stage}`, data: { type: 'reengage' } });
         await pool.query(
           'UPDATE users SET reengage_pushed_at = NOW(), reengage_push_stage = $2 WHERE id = $1',
           [u.id, stage]);

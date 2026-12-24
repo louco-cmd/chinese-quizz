@@ -35,6 +35,20 @@ router.post('/api/m/push-token', requireToken, async (req, res) => {
   }
 });
 
+// ── POST /api/m/push-opened : la personne a touché une notification ───────────
+// Idempotent : au lancement, le téléphone peut redonner la dernière notif touchée.
+router.post('/api/m/push-opened', requireToken, async (req, res) => {
+  try {
+    const id = Number(req.body?.pushId);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid pushId' });
+    await pool.query('UPDATE push_log SET opened_at = NOW() WHERE id = $1 AND user_id = $2 AND opened_at IS NULL', [id, req.tokenUser.id]);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('m/push-opened error:', e);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // ── GET /api/m/notifications : liste récente + nombre de non-lues ─────────────
 router.get('/api/m/notifications', requireToken, async (req, res) => {
   try {

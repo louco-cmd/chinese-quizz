@@ -655,6 +655,11 @@ export function savePushToken(token) {
   return request('/api/m/push-token', { method: 'POST', body: { token, timezone } });
 }
 
+// Signale au serveur qu'une notification a été touchée (taux de clic, page stats admin).
+export function markPushOpened(pushId) {
+  return request('/api/m/push-opened', { method: 'POST', body: { pushId } });
+}
+
 export function getQuizWords(count = 10) {
   return request(`/api/m/quiz?count=${count}`);
 }

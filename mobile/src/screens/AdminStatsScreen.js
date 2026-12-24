@@ -31,6 +31,21 @@ const ACTIONS = [
   { key: 'packs', icon: 'storefront', label: 'Packs bought' },
   { key: 'duels', icon: 'game-controller', label: 'Duels started' },
 ];
+// Notifications actives côté élève. `type` = celui du journal push_log.
+const NOTIFS = [
+  ['daily_quiz', 'moon', 'Evening quiz'],
+  ['reengage_1', 'time', 'Away for 2 days'],
+  ['reengage_2', 'hourglass', 'Away for 7 days'],
+  ['duel_new', 'flash', 'New duel'],
+  ['duel_result', 'trophy', 'Duel result'],
+  ['duel_reminder', 'alarm', 'Duel waiting for you'],
+  ['duel_expired', 'flag', 'Duel forfeited'],
+  ['pack_new', 'cube', 'New pack in the store'],
+  ['pack_sold', 'pricetag', 'Your pack was bought'],
+  ['red_envelope', 'gift', 'Red envelope'],
+  ['message', 'chatbubble', 'New message'],
+];
+const MIN_SENT = 10; // en dessous, un taux de clic ne veut rien dire
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const shortDate = (iso) => { const [, m, d] = iso.split('-'); return `${+d} ${MONTHS[+m - 1]}`; };
 const pctText = (v) => (v == null ? '—' : `${Math.round(v)}%`);
@@ -70,6 +85,50 @@ function GrowBar({ ratio }) {
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: 6, borderRadius: 3, backgroundColor: '#e8f0ff', overflow: 'hidden', marginTop: 7 }}>
       <Animated.View style={{ height: 6, width: w, borderRadius: 3, backgroundColor: KEPT, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-w, 0] }) }] }} />
     </View>
+  );
+}
+
+// Notifications : qui les a, combien les touchent, et lesquelles marchent le mieux.
+function Notifs({ n, total }) {
+  const rows = NOTIFS.map(([type, icon, label]) => {
+    const r = n.types.find((x) => x.type === type) || { sent: 0, opened: 0 };
+    return { type, icon, label, ...r, rate: r.sent >= MIN_SENT ? (100 * r.opened) / r.sent : null };
+  }).sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1) || b.sent - a.sent);
+  const sent = rows.reduce((a, r) => a + r.sent, 0);
+  const opened = rows.reduce((a, r) => a + r.opened, 0);
+  const top = Math.max(...rows.map((r) => r.rate ?? 0), 1);
+  const big = (value, label) => (
+    <View style={{ flex: 1 }}>
+      <Text style={{ fontSize: 30, fontWeight: '900', color: INK, letterSpacing: -1 }}>{value}</Text>
+      <Text style={{ fontSize: 12.5, lineHeight: 17, color: COLORS.muted, fontWeight: '600' }}>{label}</Text>
+    </View>
+  );
+  return (
+    <>
+      <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
+        {big(pctText(total ? (100 * n.on_total) / total : null), `have them on (${n.on_total} of ${total})`)}
+        {big(pctText(n.signups ? (100 * n.on_signups) / n.signups : null), `of new sign-ups (${n.on_signups} of ${n.signups})`)}
+        {big(pctText(sent ? (100 * opened) / sent : null), sent ? `click rate (${opened} of ${sent})` : 'click rate, nothing sent yet')}
+      </View>
+      {rows.map((r) => (
+        <View key={r.type} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16 }}>
+          <View style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: '#e8f0ff', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={r.icon} size={19} color={COLORS.jiayou} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: INK }}>{r.label}</Text>
+              <Text style={{ fontSize: 12.5, color: COLORS.muted, fontWeight: '600' }}>{r.sent ? `${r.opened} of ${r.sent}` : 'none sent'}</Text>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: r.rate == null ? COLORS.muted : INK, minWidth: 44, textAlign: 'right' }}>{pctText(r.rate)}</Text>
+            </View>
+            <GrowBar ratio={(r.rate ?? 0) / top} />
+          </View>
+        </View>
+      ))}
+      <Text style={{ fontSize: 12, color: COLORS.muted, marginTop: 16, lineHeight: 17 }}>
+        Counted since 24 Dec 2026. No rate under {MIN_SENT} sent.
+      </Text>
+    </>
   );
 }
 
@@ -260,6 +319,12 @@ export default function AdminStatsScreen({ onBack }) {
             </View>
           ))}
         </Card>
+
+        {data?.notifs?.[days] ? (
+          <Card title="Notifications" sub={`Last ${days} days, best click rate first`}>
+            <Notifs n={data.notifs[days]} total={total} />
+          </Card>
+        ) : null}
 
         <Card title="Do they come back?" sub={`Active users per week, last ${weeks.length} full weeks. Tap a bar.`}>
           {cur ? (

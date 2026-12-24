@@ -741,7 +741,7 @@ router.post('/api/m/market/packs', requireToken, async (req, res) => {
         .then(({ rows: won }) => {
           if (!won.length) return; // déjà notifié pour ce créateur aujourd'hui
           return pool.query(
-            `SELECT COALESCE(interface_lang, 'en') AS lang, expo_push_token
+            `SELECT id, COALESCE(interface_lang, 'en') AS lang, expo_push_token
              FROM users
              WHERE learning_lang = $1 AND id <> $2
                AND expo_push_token IS NOT NULL
@@ -749,10 +749,10 @@ router.post('/api/m/market/packs', requireToken, async (req, res) => {
             [content, uid])
             .then(({ rows }) => {
               const byLang = {};
-              for (const r of rows) (byLang[r.lang] = byLang[r.lang] || []).push(r.expo_push_token);
-              for (const [lang, tokens] of Object.entries(byLang)) {
+              for (const r of rows) (byLang[r.lang] = byLang[r.lang] || []).push({ id: r.id, token: r.expo_push_token });
+              for (const [lang, recipients] of Object.entries(byLang)) {
                 const copy = PACK_NEW[lang] || PACK_NEW.en;
-                sendExpoPushBulk(tokens, { title: copy.title, body: copy.body(title), data: { type: 'pack_new', packId } })
+                sendExpoPushBulk(recipients, { title: copy.title, body: copy.body(title), data: { type: 'pack_new', packId } })
                   .catch(() => {});
               }
             });

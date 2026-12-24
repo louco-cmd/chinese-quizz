@@ -190,7 +190,7 @@ router.get('/api/m/admin/stats', requireToken, async (req, res) => {
       (SELECT COUNT(*)::int FROM ${table} WHERE ${where} AND ${col}::date > current_date - p.n) AS ${name},
       (SELECT COUNT(*)::int FROM ${table} WHERE ${where} AND ${col}::date > current_date - 2 * p.n AND ${col}::date <= current_date - p.n) AS ${name}_prev`;
 
-    const [summary, weeks, daily, periods] = await Promise.all([
+    const [summary, weeks, daily, periods, notifUsers, notifTypes] = await Promise.all([
       pool.query(`
         WITH last_act AS (
           SELECT user_id, MAX(ts) AS last_active FROM (${ACTIVITY}) a GROUP BY user_id
@@ -247,6 +247,22 @@ router.get('/api/m/admin/stats', requireToken, async (req, res) => {
           ${counts('duels', 'duels', 'created_at')},
           ${counts('packs', 'transactions', 'created_at', "type = 'pack_purchase'")}
         FROM (VALUES (7),(30),(90)) p(n)`),
+      // Notifications : qui est joignable (total, puis parmi les inscrits de la période)…
+      pool.query(`
+        SELECT p.n AS days,
+          COUNT(*) FILTER (WHERE on_)::int AS on_total,
+          COUNT(*) FILTER (WHERE recent)::int AS signups,
+          COUNT(*) FILTER (WHERE recent AND on_)::int AS on_signups
+        FROM (VALUES (7),(30),(90)) p(n)
+        CROSS JOIN LATERAL (SELECT (expo_push_token IS NOT NULL AND notifications_enabled) AS on_,
+                                   created_at::date > current_date - p.n AS recent FROM users) u
+        GROUP BY p.n`),
+      // … et ce que donne chaque notification (envois refusés par Expo exclus).
+      pool.query(`
+        SELECT p.n AS days, l.type, COUNT(*)::int AS sent, COUNT(l.opened_at)::int AS opened
+        FROM (VALUES (7),(30),(90)) p(n)
+        JOIN push_log l ON l.sent_at::date > current_date - p.n AND l.ok IS NOT FALSE
+        GROUP BY p.n, l.type`),
     ]);
 
     res.json({
@@ -254,6 +270,9 @@ router.get('/api/m/admin/stats', requireToken, async (req, res) => {
       summary: summary.rows[0],
       daily: daily.rows,
       periods: Object.fromEntries(periods.rows.map((x) => [x.days, x])),
+      notifs: Object.fromEntries(notifUsers.rows.map((u) => [u.days, {
+        ...u, types: notifTypes.rows.filter((x) => x.days === u.days).map(({ type, sent, opened }) => ({ type, sent, opened })),
+      }])),
       weeks: weeks.rows.map((w) => ({
         ...w,
         churn_pct: w.retention_pct == null ? null : Math.round((100 - w.retention_pct) * 10) / 10,

@@ -1037,6 +1037,18 @@ const pool = new Pool({
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS rc_will_renew BOOLEAN`);
     // Token Expo Push (notifications natives Android/iOS).
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS expo_push_token TEXT`);
+    // Journal des push natifs : un envoi = une ligne, opened_at quand la personne la touche
+    // (POST /api/m/push-opened). Sert au taux de clic de la page stats admin.
+    await pool.query(`CREATE TABLE IF NOT EXISTS push_log (
+      id BIGSERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      type TEXT NOT NULL,
+      ok BOOLEAN,
+      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      opened_at TIMESTAMPTZ
+    )`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_push_log_sent ON push_log(sent_at)`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_push_log_user ON push_log(user_id)`);
     // Avatar : picto choisi (nom d'icône Ionicons) + couleur de fond (hex).
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_icon TEXT`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_color TEXT`);

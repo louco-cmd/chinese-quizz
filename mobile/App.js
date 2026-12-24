@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, Pressable, ActivityIndicator, AppState, BackHandler, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { getToken, setToken, getMe, getUnseenEnvelopes, markEnvelopesSeen, completeTutorial, savePushToken, getPendingRef, setPendingRef, clearPendingRef, setUpgradeHandler, setCoinsHandler, setUnauthorizedHandler, getTrophies, markIgPromoSeen, getDailyQuiz } from './src/api';
+import { getToken, setToken, getMe, getUnseenEnvelopes, markEnvelopesSeen, completeTutorial, savePushToken, getPendingRef, setPendingRef, clearPendingRef, setUpgradeHandler, setCoinsHandler, setUnauthorizedHandler, getTrophies, markIgPromoSeen, getDailyQuiz, markPushOpened } from './src/api';
 import { configurePurchases } from './src/purchases';
 import { registerForPush, configureNotificationHandler, addNotificationResponseListener } from './src/push';
 import { LangContext, makeT } from './src/i18n';
@@ -283,6 +283,7 @@ function App() {
   useEffect(() => {
     const cleanup = addNotificationResponseListener((data) => {
       const type = data?.type;
+      if (data?.pushId) markPushOpened(data.pushId).catch(() => {});
       if ((type === 'duel_result' || type === 'duel_reminder' || type === 'duel_expired') && data.duelId) {
         setDuelDeepLink(Number(data.duelId)); // ouvre le détail du duel (résultat ou à jouer)
         setTab('duels');
