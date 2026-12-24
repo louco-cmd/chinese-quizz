@@ -35,162 +35,159 @@ import { useT } from '../i18n';
 
 const STRINGS = {
   en: {
-    profile_title: 'Welcome to Jiayou!',
-    profile_body: 'Let’s get you set up. What should we call you?',
     profile_welcome: 'Welcome to Jiayou',
-    profile_name_label: 'Your name',
+    profile_meaning: '加油 means “Keep going!”',
+    profile_hello: 'First, let’s get to know each other.',
+    profile_hello_name: 'Nice to meet you, {name}!',
+    profile_name_label: 'What’s your name?',
     profile_name_ph: 'Your name…',
-    profile_cta: 'Let’s start',
+    profile_country_label: 'Where are you from?',
+    profile_why_label: 'Why are you learning?',
+    profile_cta: 'Continue',
     profile_name_required: 'Please enter your name.',
-    s1_title: 'Hello {name}',
-    s1_body: 'Here are some coins to start playing.',
-    s1_balance: 'You received a transfer',
-    s1_gift: 'Welcome gift 🎁',
-    s1_cta: 'Accept the coins',
+    s1_title: 'A gift for you, {name}!',
+    s1_body: 'In Jiayou, you use coins to collect words. Here are your first ones.',
+    s1_balance: 'Your coins',
+    s1_rule_capture: 'Capture a word',
+    s1_rule_quiz: 'Do a quiz',
+    s1_cta: 'Collect my coins',
     s1_disclaimer: 'Coins are never related to real money',
-    s2_title: 'Build your word collection',
-    s2_body: 'Jiayou helps you build your own word database. Search a word, capture it, and start collecting.',
-    s2_hint: 'Tap to search',
-    s2_search: 'Search',
-    s2_capture_title: 'Capture your first word!',
-    s2_hint: 'Search to continue',
-    s2_capture: 'Capture',
-    s2_searching: 'Searching…',
-    s2_none: 'Try another spelling, e.g. “nihao”.',
-    s2_example: 'Try “nihao” — it becomes 你好 ✨',
-    s2_reopen: 'Review {word}',
-    sc_title: 'Your collection',
-    sc_body: 'Every word you capture lives here. Tap a character to explore it.',
-    sc_body_latin: 'Every word you capture lives here. Listen to it, or hide the translation to test yourself.',
+    s2_title: 'Capture your first word',
+    s2_body: 'We typed “{q}” for you. Search it to find out what it means.',
+    s2_body_free: 'Type a word you would like to learn, then search it.',
+    s2_hint: 'Tap the magnifier',
+    s2_found: 'Here it is! Capture it to keep it.',
+    sc_title: 'Your first word is yours!',
+    sc_body: 'Every word you capture is kept here, in your collection. Tap a character to discover its story.',
+    sc_body_latin: 'Every word you capture is kept here, in your collection. Listen to it, or hide the translation to test yourself.',
     sc_next: 'Next step',
-    s3_title: 'Our JiaStore',
-    s3_body: 'Share and receive word packs with the community.',
-    s3_packs: 'Most popular packs',
-    s3_cta: 'Got it',
+    s3_title: 'Want more words?',
+    s3_body: 'In the JiaStore, the community shares ready-made packs of words. Open your first one, it’s free!',
     s3_starter_title: 'Your starter pack',
     s3_starter_sub: '10 essential words to begin',
-    s3_starter_cta: 'Capture it',
+    s3_starter_cta: 'Open it',
     s3_starter_free: 'Free',
     s3_skip: 'Tap to skip',
-    s4_title: 'Make them stick! 🧠',
-    s4_body: '10 words captured. Ace a quick quiz to lock them in.',
-    s4_body_tap: 'Your 10 words are ready. Tap one to hear it, then play!',
+    s4_title: 'Now, make them stick! 🧠',
+    s4_body: 'A short quiz helps you remember your words, and wins you coins.',
+    s4_body_tap: 'A short quiz helps you remember them, and wins you coins. Tap a word to hear it first.',
     s4_win: 'Coins to win',
     s4_cta: 'Start my first quiz',
     s4_loading: 'Preparing your words…',
-    s5_title: 'You\u2019re all set! 🎉',
-    s5_body: 'Your coins are growing. Keep learning!',
+    s5_title: 'You’re ready, {name}! 🎉',
+    s5_body: 'That’s all there is to it. A little every day, and your collection will grow.',
+    s5_step_capture: 'Capture words',
+    s5_step_quiz: 'Do quizzes',
+    s5_step_coins: 'Win coins',
     s5_cta: 'Enter Jiayou',
     s5_score_label: 'correct answers',
-    s5_earned: 'earned',
     words: 'words',
     friend: 'friend',
   },
   fr: {
-    profile_title: 'Bienvenue sur Jiayou !',
     profile_welcome: 'Bienvenue sur Jiayou',
-    profile_body: 'Faisons connaissance. Comment doit-on t’appeler ?',
-    profile_name_label: 'Ton nom',
+    profile_meaning: '加油 veut dire « Allez, courage ! »',
+    profile_hello: 'D’abord, faisons connaissance.',
+    profile_hello_name: 'Enchanté, {name} !',
+    profile_name_label: 'Comment tu t’appelles ?',
     profile_name_ph: 'Ton nom…',
-    profile_cta: 'C’est parti',
+    profile_country_label: 'D’où viens-tu ?',
+    profile_why_label: 'Pourquoi apprends-tu ?',
+    profile_cta: 'Continuer',
     profile_name_required: 'Entre ton nom.',
-    s1_title: 'Bonjour {name}',
-    s1_body: 'Voici des pièces pour commencer à jouer.',
-    s1_balance: 'Tu as reçu un transfert',
-    s1_gift: 'Cadeau de bienvenue 🎁',
-    s1_cta: 'Accepter les pièces',
+    s1_title: 'Un cadeau pour toi, {name} !',
+    s1_body: 'Sur Jiayou, les pièces servent à collectionner des mots. Voici tes premières.',
+    s1_balance: 'Tes pièces',
+    s1_rule_capture: 'Capturer un mot',
+    s1_rule_quiz: 'Faire un quiz',
+    s1_cta: 'Récupérer mes pièces',
     s1_disclaimer: 'Les pièces ne sont jamais liées à de l’argent réel',
-    s2_title: 'Construis ta collection de mots',
-    s2_body: 'Jiayou t’aide à bâtir ta propre base de mots. Cherche un mot, capture-le, et commence ta collection.',
-    s2_hint: 'Tape pour chercher',
-    s2_search: 'Chercher',
-    s2_capture_title: 'Capture ton premier mot !',
-    s2_hint: 'Cherche pour continuer',
-    s2_capture: 'Capturer',
-    s2_searching: 'Recherche…',
-    s2_none: 'Essaie une autre orthographe, ex. « nihao ».',
-    s2_example: 'Essaie « nihao » — ça devient 你好 ✨',
-    s2_reopen: 'Revoir {word}',
-    sc_title: 'Ta collection',
-    sc_body: 'Chaque mot capturé arrive ici. Touche un caractère pour l’explorer.',
-    sc_body_latin: 'Chaque mot capturé arrive ici. Écoute-le, ou masque la traduction pour te tester.',
+    s2_title: 'Capture ton premier mot',
+    s2_body: 'On a écrit « {q} » pour toi. Cherche-le pour découvrir son sens.',
+    s2_body_free: 'Écris un mot que tu aimerais apprendre, puis lance la recherche.',
+    s2_hint: 'Touche la loupe',
+    s2_found: 'Le voilà ! Capture-le pour le garder.',
+    sc_title: 'Ton premier mot est à toi !',
+    sc_body: 'Tes mots capturés sont rangés ici. Touche un caractère pour découvrir son histoire.',
+    sc_body_latin: 'Chaque mot capturé est rangé ici, dans ta collection. Écoute-le, ou masque la traduction pour te tester.',
     sc_next: 'Étape suivante',
-    s3_title: 'Notre JiaStore',
-    s3_body: 'Partage et reçois des packs de mots avec la communauté.',
-    s3_packs: 'Les packs les plus populaires',
-    s3_cta: 'Compris',
+    s3_title: 'Envie de plus de mots ?',
+    s3_body: 'Dans le JiaStore, la communauté partage des packs de mots tout prêts. Ouvre le premier, il est offert !',
     s3_starter_title: 'Ton pack de démarrage',
     s3_starter_sub: '10 mots essentiels pour commencer',
-    s3_starter_cta: 'Capturer',
+    s3_starter_cta: 'Ouvrir',
     s3_starter_free: 'Offert',
     s3_skip: 'Touche pour passer',
-    s4_title: 'Grave-les dans ta tête ! 🧠',
-    s4_body: '10 mots capturés. Un petit quiz et ils sont à toi.',
-    s4_body_tap: 'Tes 10 mots sont prêts. Touche-les pour les écouter, puis joue !',
+    s4_title: 'Maintenant, retiens-les ! 🧠',
+    s4_body: 'Un petit quiz t’aide à retenir tes mots, et te fait gagner des pièces.',
+    s4_body_tap: 'Un petit quiz t’aide à les retenir, et te fait gagner des pièces. Touche un mot pour l’écouter avant.',
     s4_win: 'Pièces à gagner',
     s4_cta: 'Lancer mon premier quiz',
     s4_loading: 'Préparation de tes mots…',
-    s5_title: 'Tu es prêt ! 🎉',
-    s5_body: 'Tes pièces grimpent. Continue d\u2019apprendre !',
+    s5_title: 'C’est tout bon, {name} ! 🎉',
+    s5_body: 'Tu connais l’essentiel. Un peu chaque jour, et ta collection grandira.',
+    s5_step_capture: 'Capture des mots',
+    s5_step_quiz: 'Fais des quiz',
+    s5_step_coins: 'Gagne des pièces',
     s5_cta: 'Entrer sur Jiayou',
     s5_score_label: 'bonnes réponses',
-    s5_earned: 'gagnés',
     words: 'mots',
     friend: 'toi',
   },
   zh: {
-    profile_title: '欢迎来到 Jiayou！',
     profile_welcome: '欢迎来到加油',
-    profile_body: '先来认识一下。我们该怎么称呼你？',
-    profile_name_label: '你的名字',
+    profile_meaning: '加油，一起坚持学下去！',
+    profile_hello: '先来认识一下吧。',
+    profile_hello_name: '很高兴认识你，{name}！',
+    profile_name_label: '你叫什么名字？',
     profile_name_ph: '你的名字…',
-    profile_cta: '开始吧',
+    profile_country_label: '你来自哪里？',
+    profile_why_label: '你为什么学习？',
+    profile_cta: '继续',
     profile_name_required: '请输入你的名字。',
-    s1_title: '你好 {name}',
-    s1_body: '送你一些金币，开始畅玩吧。',
-    s1_balance: '你收到一笔转账',
-    s1_gift: '欢迎礼物 🎁',
+    s1_title: '{name}，送你一份礼物！',
+    s1_body: '在 Jiayou，你用金币收集词语。这是你的第一笔金币。',
+    s1_balance: '你的金币',
+    s1_rule_capture: '收集一个词',
+    s1_rule_quiz: '做一次测验',
     s1_cta: '收下金币',
     s1_disclaimer: '金币与真实货币无关',
-    s2_title: '建立你的词库',
-    s2_body: 'Jiayou 帮你建立自己的词库。搜索一个词，收集它，开始你的收藏。',
-    s2_hint: '点击搜索',
-    s2_search: '搜索',
-    s2_capture_title: '收集你的第一个词！',
-    s2_hint: '搜索以继续',
-    s2_capture: '收集',
-    s2_searching: '搜索中…',
-    s2_none: '换个拼写试试，例如 “nihao”。',
-    s2_example: '试试 “nihao” — 会变成 你好 ✨',
-    s2_reopen: '查看 {word}',
-    sc_title: '你的词库',
-    sc_body: '你收集的词都在这里。点一个汉字，了解更多。',
-    sc_body_latin: '你收集的词都在这里。听一听，或隐藏翻译来测试自己。',
+    s2_title: '收集你的第一个词',
+    s2_body: '我们为你输入了“{q}”。搜索一下，看看它的意思。',
+    s2_body_free: '输入一个你想学的词，然后搜索。',
+    s2_hint: '点击放大镜',
+    s2_found: '找到了！收集它，把它留下来。',
+    sc_title: '第一个词是你的了！',
+    sc_body: '你收集的每个词都保存在这里，你的词库里。点一个汉字，看看它的故事。',
+    sc_body_latin: '你收集的每个词都保存在这里，你的词库里。听一听，或隐藏翻译来测试自己。',
     sc_next: '下一步',
-    s3_title: '我们的 JiaStore',
-    s3_body: '与社区分享和接收词包。',
-    s3_packs: '最受欢迎的词包',
-    s3_cta: '明白了',
+    s3_title: '想要更多词吗？',
+    s3_body: '在 JiaStore，社区会分享现成的词包。打开你的第一个词包，免费！',
     s3_starter_title: '你的入门词包',
     s3_starter_sub: '10 个入门必备词',
-    s3_starter_cta: '收集',
+    s3_starter_cta: '打开',
     s3_starter_free: '免费',
     s3_skip: '点击跳过',
-    s4_title: '把它们记牢！🧠',
-    s4_body: '已收集 10 个词。来个小测验，一举记住它们。',
-    s4_body_tap: '你的 10 个词准备好了。点一点听发音，然后开始玩吧！',
+    s4_title: '现在，把它们记牢！🧠',
+    s4_body: '小测验帮你记住这些词，还能赢取金币。',
+    s4_body_tap: '小测验帮你记住它们，还能赢取金币。先点一个词听听发音吧。',
     s4_win: '赢取金币',
     s4_cta: '开始我的第一个测验',
     s4_loading: '正在准备你的词…',
-    s5_title: '一切就绪！🎉',
-    s5_body: '金币在增长。继续学习吧！',
+    s5_title: '{name}，准备好了！🎉',
+    s5_body: '就是这么简单。每天学一点，你的词库会越来越大。',
+    s5_step_capture: '收集词语',
+    s5_step_quiz: '做测验',
+    s5_step_coins: '赢取金币',
     s5_cta: '进入 Jiayou',
     s5_score_label: '答对',
-    s5_earned: '已赚取',
     words: '词',
     friend: '朋友',
   },
 };
+
+// Mot pré-rempli à l'étape capture, selon la langue apprise (autre langue : champ vide).
+const FIRST_WORD = { zh: 'nihao', en: 'hello', fr: 'bonjour' };
 
 // Ordre canonique (pour la révélation de la barre, indépendant de collectProfile).
 const FLOW_ORDER = ['profile', 'welcome', 'search', 'collection', 'packs', 'quiz', 'celebrate'];
@@ -379,6 +376,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
   }, [cur, me]);
 
   const displayName = (name || me?.name || '').trim() || tr('friend');
+  const firstWord = FIRST_WORD[me?.learning_lang || 'zh'] || '';
   const learningZh = (me?.learning_lang || 'zh') === 'zh';
 
   // Données de la grille packs : pack de démarrage en tête, puis la vitrine. On
@@ -618,8 +616,10 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
               onBalanceChanged={refreshBalance}
               onCaptured={handleCaptured}
               onboarding
-              initialQuery="nihao"
-              subtitle={tr('s2_capture_title')}
+              initialQuery={firstWord}
+              subtitle={tr('s2_title')}
+              helper={firstWord ? tr('s2_body', { q: firstWord }) : tr('s2_body_free')}
+              foundLabel={tr('s2_found')}
               hint={tr('s2_hint')}
             />
           </View>
@@ -693,15 +693,19 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         ) : (
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: (barVisible ? 110 : 28 + insets.bottom) + (cur === 'profile' && kbHeight > 0 ? kbHeight + 24 : 0), justifyContent: cur === 'profile' ? 'flex-start' : 'center' }}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: 24, paddingHorizontal: 26, paddingBottom: (barVisible ? 110 : (cur === 'welcome' ? 56 : 28) + insets.bottom) + (cur === 'profile' && kbHeight > 0 ? kbHeight + 24 : 0), justifyContent: cur === 'profile' ? 'flex-start' : 'center' }}
           keyboardShouldPersistTaps="handled"
         >
           {cur === 'profile' && (
             <View style={{ alignItems: 'center' }}>
               <Image ref={formLogoRef} source={require('../../assets/logo-jiayou.png')} style={{ width: 72, height: 72, marginTop: 4, marginBottom: 6, opacity: introPlaying ? 0 : 1 }} resizeMode="contain" />
               <Animated.View style={{ width: '100%', alignItems: 'center', opacity: introAnim, transform: [{ translateY: introAnim.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>
-              <View style={{ width: '100%', maxWidth: 420, marginTop: 10 }}>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{tr('profile_name_label')}</Text>
+              {/* Une phrase d'accueil, qui répond dès que le nom est donné. */}
+              <Text style={[bodyStyle, { fontSize: 18, fontWeight: '700', color: '#1a1a2e', marginTop: 4 }]}>
+                {name.trim() && focused !== 'name' ? tr('profile_hello_name', { name: name.trim() }) : tr('profile_hello')}
+              </Text>
+              <View style={{ width: '100%', maxWidth: 420, marginTop: 20 }}>
+                <Text style={fieldLabel}>{tr('profile_name_label')}</Text>
                 <Animated.View style={{ transform: [{ translateX: nameShake.interpolate({ inputRange: [-1, 1], outputRange: [-9, 9] }) }] }}>
                   <TextInput
                     value={name}
@@ -718,7 +722,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 {profileErr ? <Text style={{ color: COLORS.danger, fontSize: 13, fontWeight: '600', marginTop: 8 }}>{profileErr}</Text> : null}
 
                 {/* Pays (optionnel) → ouvre le sélecteur. */}
-                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 20, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>{t('ob_your_country')}</Text>
+                <Text style={[fieldLabel, { marginTop: 18 }]}>{tr('profile_country_label')} <Text style={fieldOptional}>{t('ob_optional')}</Text></Text>
                 <Pressable
                   onPress={() => setPicking(true)}
                   style={{ borderWidth: 1.5, borderColor: COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
@@ -733,9 +737,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 </Pressable>
 
                 {/* Accroche (optionnelle). */}
-                <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.muted, marginTop: 20, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.4 }}>
-                  {t('ob_tagline')} · {t('ob_optional')}
-                </Text>
+                <Text style={[fieldLabel, { marginTop: 18 }]}>{tr('profile_why_label')} <Text style={fieldOptional}>{t('ob_optional')}</Text></Text>
                 <TextInput
                   value={tagline}
                   onChangeText={setTagline}
@@ -747,8 +749,9 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   placeholderTextColor={COLORS.mutedLight}
                   style={{ borderWidth: 1.5, borderColor: focused === 'tagline' ? COLORS.jiayou : COLORS.line, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: '#1a1a2e' }}
                 />
+                <Text style={{ fontSize: 12.5, color: COLORS.mutedLight, marginTop: 7 }}>{t('ob_tagline_hint')}</Text>
               </View>
-              <Button title={tr('profile_cta')} icon="arrow-forward" size="lg" loading={savingProfile} onPress={submitProfile} style={{ marginTop: 28, alignSelf: 'center' }} />
+              <Button title={tr('profile_cta')} icon="arrow-forward" size="lg" loading={savingProfile} onPress={submitProfile} style={{ marginTop: 20, alignSelf: 'center' }} />
               </Animated.View>
             </View>
           )}
@@ -780,7 +783,13 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                 </View>
               </EntranceView>
 
-              <Button title={tr('s1_cta')} size="lg" disabled={accepting} onPress={acceptCoins} style={{ marginTop: 28, alignSelf: 'center' }} />
+              {/* À quoi servent les pièces : la règle du jeu en deux lignes. */}
+              <View style={{ width: '100%', maxWidth: 340, marginTop: 20, gap: 8 }}>
+                <CoinRule delay={450} icon="add-circle" text={tr('s1_rule_capture')} amount="−3" color="#1a1a2e" />
+                <CoinRule delay={650} icon="school" text={tr('s1_rule_quiz')} amount="+" color="#1b7f45" />
+              </View>
+
+              <Button title={tr('s1_cta')} size="lg" disabled={accepting} onPress={acceptCoins} style={{ marginTop: 24, alignSelf: 'center' }} />
             </View>
           )}
 
@@ -834,8 +843,23 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   <BouncyIcon name="trophy" size={48} color="#f5b301" delay={220} />
                 </View>
               </EntranceView>
-              <Text style={titleStyle}>{tr('s5_title')}</Text>
+              <Text style={titleStyle}>{tr('s5_title', { name: displayName })}</Text>
               <Text style={bodyStyle}>{tr('s5_body')}</Text>
+
+              {/* La boucle du jeu, résumée : ce que l'élève vient de faire. */}
+              <EntranceView delay={160} style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', marginTop: 20, width: '100%', maxWidth: 360 }}>
+                {[['add-circle', 's5_step_capture'], ['school', 's5_step_quiz'], [null, 's5_step_coins']].map(([icon, k], i) => (
+                  <View key={k} style={{ flex: 1, flexDirection: 'row' }}>
+                    {i ? <Ionicons name="chevron-forward" size={16} color={COLORS.mutedLight} style={{ marginTop: 14, marginHorizontal: -8 }} /> : null}
+                    <View style={{ flex: 1, alignItems: 'center' }}>
+                      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#eaf1ff', alignItems: 'center', justifyContent: 'center' }}>
+                        {icon ? <Ionicons name={icon} size={22} color={COLORS.jiayou} /> : <Feet size={24} />}
+                      </View>
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: '#1a1a2e', textAlign: 'center', marginTop: 6 }}>{tr(k)}</Text>
+                    </View>
+                  </View>
+                ))}
+              </EntranceView>
 
               {/* Résultat du quiz + prime gagnée (compteurs animés). */}
               {quizResult ? (
@@ -876,7 +900,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
       ) : null}
 
       {cur === 'profile' && introPlaying ? (
-        <LogoIntro targetRef={formLogoRef} progress={introAnim} label={tr('profile_welcome')} onDone={() => setIntroPlaying(false)} />
+        <LogoIntro targetRef={formLogoRef} progress={introAnim} label={tr('profile_welcome')} sublabel={tr('profile_meaning')} onDone={() => setIntroPlaying(false)} />
       ) : null}
 
       {/* Étape coins : disclaimer légal en bas de l'écran. */}
@@ -1060,6 +1084,18 @@ function PreviewTabBar({ cur, insets, t, extraRevealed = [], tabRefs, bumped }) 
   );
 }
 
+// Une ligne « action → effet sur les pièces » (étape coins).
+function CoinRule({ delay, icon, text, amount, color }) {
+  return (
+    <EntranceView delay={delay} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#f4f7fc', borderRadius: 16, paddingVertical: 11, paddingHorizontal: 14 }}>
+      <Ionicons name={icon} size={20} color={COLORS.jiayou} />
+      <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: '#1a1a2e' }}>{text}</Text>
+      <Text style={{ fontSize: 16, fontWeight: '800', color }}>{amount}</Text>
+      <Feet size={18} />
+    </EntranceView>
+  );
+}
+
 // Stepper placé dans le header (fond bleu) à la place du chip de plan.
 function HeaderStepper({ stepIdx, total }) {
   return (
@@ -1084,3 +1120,5 @@ const titleStyle = { fontSize: 30, fontWeight: '900', color: '#1a1a2e', textAlig
 const bodyStyle = { fontSize: 16.5, color: '#4b5565', lineHeight: 23, textAlign: 'center', fontWeight: '500' };
 const quizInfo = { flexDirection: 'row', alignItems: 'center', gap: 5 };
 const quizInfoText = { fontSize: 13, fontWeight: '700', color: '#4b5565' };
+const fieldLabel = { fontSize: 16, fontWeight: '700', color: '#1a1a2e', marginBottom: 8 };
+const fieldOptional = { fontSize: 13, fontWeight: '500', color: COLORS.mutedLight };

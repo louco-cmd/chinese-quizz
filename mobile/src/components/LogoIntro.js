@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { View, Image, Animated, Easing } from 'react-native';
+import { View, Text, Image, Animated, Easing } from 'react-native';
 import { measureNode } from '../measureNode';
 
 // Intro de l'onboarding : fond bleu = couleur du logo (cercle camouflé) → un trait blanc
@@ -27,7 +27,7 @@ function HalfCover({ right, rotate, opacity }) {
   );
 }
 
-export default function LogoIntro({ targetRef, progress, label, onDone }) {
+export default function LogoIntro({ targetRef, progress, label, sublabel, onDone }) {
   const rootRef = useRef(null);
   const draw = useRef(new Animated.Value(0)).current;
   const x = useRef(new Animated.Value(0)).current;
@@ -39,7 +39,7 @@ export default function LogoIntro({ targetRef, progress, label, onDone }) {
     let running = Animated.sequence([
       Animated.delay(400),
       Animated.timing(draw, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      Animated.delay(120),
+      Animated.delay(sublabel ? 800 : 120), // le temps de lire
     ]);
     running.start(async ({ finished }) => {
       if (!finished || !alive) return;
@@ -78,9 +78,10 @@ export default function LogoIntro({ targetRef, progress, label, onDone }) {
         <HalfCover opacity={coverOpacity} rotate={draw.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '0deg', '180deg'] })} />
         <Image source={require('../../assets/logo-jiayou.png')} resizeMode="contain" style={{ width: LOGO, height: LOGO }} />
       </Animated.View>
-      <Animated.Text style={{ position: 'absolute', top: '62%', color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: 0.3, opacity: Animated.multiply(draw.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }), fadeOut(0.4)) }}>
-        {label}
-      </Animated.Text>
+      <Animated.View style={{ position: 'absolute', top: '62%', left: 24, right: 24, alignItems: 'center', opacity: Animated.multiply(draw.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }), fadeOut(0.4)) }}>
+        <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: 0.3, textAlign: 'center' }}>{label}</Text>
+        {sublabel ? <Text style={{ color: 'rgba(255,255,255,0.88)', fontSize: 17, fontWeight: '600', marginTop: 8, textAlign: 'center' }}>{sublabel}</Text> : null}
+      </Animated.View>
     </View>
   );
 }

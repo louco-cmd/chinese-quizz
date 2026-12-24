@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts, LaBelleAurore_400Regular } from '@expo-google-fonts/la-belle-aurore';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../ui';
+import { useT } from '../i18n';
 import { COLORS } from '../theme';
 import Feet from '../components/Feet';
 import { searchWords, captureWord, createWord, getPinyin, getTranslation, getMe } from '../api';
@@ -39,7 +40,7 @@ function isChinese(s) {
   return /[一-鿿]/.test(s || '');
 }
 
-export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQuery = '', subtitle, hint, onboarding = false }) {
+export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQuery = '', subtitle, helper, foundLabel, hint, onboarding = false }) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [fontsLoaded] = useFonts({ LaBelleAurore_400Regular });
@@ -354,7 +355,10 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
           </Animated.Text>
 
           <Text
-            style={{
+            style={onboarding ? {
+              // Tutoriel : même titre gras que les autres pages, plus lisible que le manuscrit.
+              color: '#fff', width: '100%', fontSize: 28, fontWeight: '900', letterSpacing: -0.5, textAlign: 'center', marginBottom: helper ? 8 : 16,
+            } : {
               color: '#fff', width: '100%',
               fontFamily: fontsLoaded ? 'LaBelleAurore_400Regular' : undefined,
               fontStyle: fontsLoaded ? 'normal' : 'italic',
@@ -363,6 +367,9 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
           >
             {subtitle || 'Start capturing'}
           </Text>
+          {helper ? (
+            <Text style={{ color: 'rgba(255,255,255,0.92)', fontSize: 16, lineHeight: 22, fontWeight: '500', textAlign: 'center', maxWidth: 320, marginBottom: 22 }}>{helper}</Text>
+          ) : null}
 
           {Platform.OS === 'web' ? (
             // Web : la barre prend toute la largeur au repos (bouton caché) ; le
@@ -518,8 +525,8 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
             <View pointerEvents="box-none" style={{ flex: 1, justifyContent: 'center', paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }}>
               {/* En-tête : juste au-dessus des cartes (tout le groupe est centré). */}
               <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, marginBottom: 14 }}>
-                <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>
-                  {`${results.length} result${results.length === 1 ? '' : 's'}`}
+                <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800', flex: 1, marginRight: 12 }}>
+                  {foundLabel && results.length ? foundLabel : `${results.length} result${results.length === 1 ? '' : 's'}`}
                 </Text>
                 <Pressable
                   onPress={() => setShowResults(false)}
@@ -571,7 +578,7 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
                       <Animated.View key={key} style={{ transform: [{ scale }], opacity }}>
                         <BoosterCard
                           w={w}
-                          exact={isExact(w, term)}
+                          exact={!onboarding && isExact(w, term)}
                           owned={owned}
                           capturing={st === 'loading'}
                           onCapture={() => capture(w.id, w.meaning_id)}
@@ -807,6 +814,7 @@ function ModalInput({ noMargin, multiline, ...props }) {
 }
 
 function BoosterCard({ w, exact, owned, capturing, onCapture, onEdit, shine, isZh = true, hideEdit = false }) {
+  const { t } = useT();
   // Reflet : bande de lumière diagonale qui traverse la carte quand elle se cale.
   const shineTx = shine
     ? shine.interpolate({ inputRange: [0, 1], outputRange: [-90, CARD_W + 90] })
@@ -869,7 +877,7 @@ function BoosterCard({ w, exact, owned, capturing, onCapture, onEdit, shine, isZ
           </View>
         ) : (
           <Button onPress={onCapture} loading={capturing} size="sm" fullWidth style={{ paddingVertical: 10 }}>
-            <>Capture (3 <Feet size={13} color="#fff" />)</>
+            <>{t('wc_capture')} <Feet size={13} color="#fff" /></>
           </Button>
         )}
         {(!owned && !hideEdit) ? (
