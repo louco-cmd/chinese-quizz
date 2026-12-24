@@ -2,6 +2,7 @@
 //  QUIZ (JWT) — packs entraînables, mots à réviser, stats, sauvegarde de session.
 //  Extrait de routes/mobile.js. Monté via registerQuizRoutes(router, deps).
 // ════════════════════════════════════════════════════════════════════════════
+const { addStarterWords } = require('../../lib/starterWords');
 const { pool } = require('../../config/database');
 const { updateWordScore } = require('../../middleware/index');
 
@@ -211,7 +212,8 @@ router.get('/api/m/difficult-words', requireToken, async (req, res) => {
 // ── Sélection des 10 mots du « quiz du jour » (push quotidien) ────────────────
 // recurring (≥10 mots révisés sur 14 j) → 6 presque maîtrisés (score 75-89) +
 // 4 en difficulté (échecs récents), backfill au score le plus bas si manque.
-// new → mots basiques (HSK1 d'abord) les moins connus de sa collection.
+// new → mots basiques (HSK1 d'abord) les moins connus de sa collection ; avec moins de 10
+// mots, on lui offre d'abord ceux de l'onboarding (on ne pratique que des mots possédés).
 async function pickDailyQuiz(uid, langs) {
   const learning = langs.learning;
   const recent = await pool.query(
@@ -247,6 +249,13 @@ async function pickDailyQuiz(uid, langs) {
       ids = ids.concat(fill.rows.map((r) => r.mot_id));
     }
   } else {
+    const own = await pool.query(
+      'SELECT COUNT(DISTINCT um.mot_id)::int AS n FROM user_mots um JOIN mots m ON m.id = um.mot_id WHERE um.user_id = $1 AND m.lang = $2',
+      [uid, learning]);
+    if (own.rows[0].n < 10) {
+      const starters = await addStarterWords(uid, langs, (await isUserPremium(uid)) ? 100000 : 600);
+      if (starters.length) return { mode: 'new', ids: starters.map((w) => w.mot_id) };
+    }
     const basic = await pool.query(
       `SELECT um.mot_id FROM user_mots um JOIN mots m ON m.id = um.mot_id
        WHERE um.user_id = $1 AND m.lang = $2

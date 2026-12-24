@@ -5,6 +5,7 @@
 //  Le cœur dictionnaire. Extrait de routes/mobile.js.
 //  Monté via registerCollectionRoutes(router, deps).
 // ════════════════════════════════════════════════════════════════════════════
+const { addStarterWords } = require('../../lib/starterWords');
 const fs = require('fs');
 const path = require('path');
 const { pool } = require('../../config/database');
@@ -314,74 +315,12 @@ router.post('/api/m/words/:motId/capture', requireToken, async (req, res) => {
 // chinois ; pour une autre langue apprise, retombe sur les mots les plus simples
 // (hsk croissant) ayant une traduction dans la langue native. Respecte le plafond
 // du plan free. Renvoie les mots ajoutés (id + libellés) pour lancer un 1er quiz.
-const STARTER_ZH = ['我', '你', '好', '是', '不', '谢谢', '再见', '水', '人', '爱'];
 router.post('/api/m/onboarding/starter-words', requireToken, async (req, res) => {
   const userId = req.tokenUser.id;
-  const client = await pool.connect();
   try {
     const langs = await getUserLangs(userId);
-    const learning = langs.learning || 'zh';
     const native = langs.native || 'en';
-
-    // Sens primaire d'un mot AYANT une traduction dans la langue native (sinon le
-    // mot ne s'affiche pas en quiz). Mutualisé entre liste curée et repli.
-    const senseWithNative = `
-      (SELECT ls.meaning_id FROM lexeme_senses ls
-         WHERE ls.mot_id = m.id
-           AND EXISTS (SELECT 1 FROM lexeme_senses b JOIN mots s ON s.id = b.mot_id
-                       WHERE b.meaning_id = ls.meaning_id AND s.lang = $2)
-         ORDER BY ls.meaning_id ASC LIMIT 1)`;
-
-    let cand;
-    if (learning === 'zh') {
-      cand = await client.query(
-        `WITH curated AS (
-           SELECT chinese, ord FROM unnest($3::text[]) WITH ORDINALITY AS c(chinese, ord)
-         )
-         SELECT DISTINCT ON (c.ord) m.id AS mot_id, ${senseWithNative} AS meaning_id,
-                m.chinese, m.pinyin, c.ord
-         FROM curated c JOIN mots m ON m.lang = $1 AND m.chinese = c.chinese
-         WHERE ${senseWithNative} IS NOT NULL
-         ORDER BY c.ord, m.id ASC`,
-        [learning, native, STARTER_ZH]
-      );
-    } else {
-      cand = await client.query(
-        `SELECT m.id AS mot_id, ${senseWithNative} AS meaning_id, m.chinese, m.pinyin
-         FROM mots m
-         WHERE m.lang = $1 AND ${senseWithNative} IS NOT NULL
-         ORDER BY m.hsk ASC NULLS LAST, m.id ASC
-         LIMIT 10`,
-        [learning, native]
-      );
-    }
-    const rows = cand.rows.filter((r) => r.meaning_id != null).slice(0, 10);
-
-    // Plafond free (600) : on n'ajoute que ce qui rentre.
-    const premium = await isUserPremium(userId);
-    const maxWords = premium ? 100000 : 600;
-    const { rows: wc } = await client.query('SELECT COUNT(*)::int AS n FROM user_mots WHERE user_id = $1', [userId]);
-    let room = Math.max(0, maxWords - wc[0].n);
-
-    await client.query('BEGIN');
-    const added = [];
-    for (const r of rows) {
-      if (room <= 0) break;
-      // Déjà possédé (ce sens) → on l'inclut dans la liste (pour le quiz) sans réinsérer.
-      const { rows: own } = await client.query(
-        'SELECT 1 FROM user_mots WHERE user_id = $1 AND mot_id = $2 AND meaning_id = $3',
-        [userId, r.mot_id, r.meaning_id]
-      );
-      if (!own.length) {
-        await client.query(
-          'INSERT INTO user_mots (user_id, mot_id, meaning_id, score) VALUES ($1, $2, $3, 0)',
-          [userId, r.mot_id, r.meaning_id]
-        );
-        room -= 1;
-      }
-      added.push(r);
-    }
-    await client.query('COMMIT');
+    const added = await addStarterWords(userId, langs, (await isUserPremium(userId)) ? 100000 : 600);
 
     // Libellés natifs pour un affichage éventuel côté client.
     const ids = added.map((r) => r.mot_id);
@@ -399,11 +338,8 @@ router.post('/api/m/onboarding/starter-words', requireToken, async (req, res) =>
       words: added.map((r) => ({ id: r.mot_id, meaning_id: r.meaning_id, chinese: r.chinese, pinyin: r.pinyin, english: labels[r.mot_id] || '' })),
     });
   } catch (e) {
-    await client.query('ROLLBACK').catch(() => {});
     console.error('m/onboarding starter-words error:', e);
     res.status(500).json({ error: 'Server error' });
-  } finally {
-    client.release();
   }
 });
 

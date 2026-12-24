@@ -2409,7 +2409,8 @@ function dailyQuizCopy(mode, lang) {
 cron.schedule('0 * * * *', async () => {
   try {
     // Candidats : il est 20h chez EUX, pas de connexion aujourd'hui, token + notifs
-    // activées, assez de mots, pas déjà poussé aujourd'hui. Fuseau : celui de l'appareil,
+    // activées, pas déjà poussé aujourd'hui. Moins de 10 mots : ceux de l'onboarding sont
+    // offerts au tap (pickDailyQuiz), sauf prof ou tutoriel pas fini. Fuseau : celui de l'appareil,
     // sinon celui du pays, sinon DEFAULT_TZ. Au-delà de 14 j d'absence on arrête : un rappel
     // quotidien ignoré finit par faire couper les notifications.
     const { rows: users } = await pool.query(`
@@ -2427,7 +2428,8 @@ cron.schedule('0 * * * *', async () => {
         AND ((last_login AT TIME ZONE 'UTC') AT TIME ZONE tz) < date_trunc('day', (NOW() AT TIME ZONE tz))
         AND (daily_quiz_pushed_at IS NULL
              OR (daily_quiz_pushed_at AT TIME ZONE tz) < date_trunc('day', (NOW() AT TIME ZONE tz)))
-        AND (SELECT COUNT(*) FROM user_mots um WHERE um.user_id = u.id) >= 10
+        AND ((has_seen_tutorial AND role IS DISTINCT FROM 'teacher')
+             OR (SELECT COUNT(*) FROM user_mots um WHERE um.user_id = u.id) >= 10)
       LIMIT 500
     `, [JSON.stringify(COUNTRY_TZ), DEFAULT_TZ]);
     let sent = 0;
