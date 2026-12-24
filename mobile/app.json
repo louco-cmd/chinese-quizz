@@ -12,6 +12,7 @@
       "url": "https://u.expo.dev/7ad38d6b-0ac0-434f-a29b-a88c41bf6994"
     },
     "ios": {
+      "icon": "./assets/icon-ios.png",
       "supportsTablet": true,
       "bundleIdentifier": "fr.jiayou.app",
       "usesAppleSignIn": true,
