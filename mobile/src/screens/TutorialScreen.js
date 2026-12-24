@@ -72,6 +72,7 @@ const STRINGS = {
     s4_body_tap: 'A short quiz helps you remember them, and wins you coins. Tap a word to hear it first.',
     s4_win: 'Coins to win',
     s4_cta: 'Start my first quiz',
+    s4_skip: 'Skip the quiz',
     s4_loading: 'Preparing your words…',
     s5_title: 'You’re ready!',
     s5_body: 'That’s all there is to it. A little every day, and your collection will grow.',
@@ -118,6 +119,7 @@ const STRINGS = {
     s4_body_tap: 'Un petit quiz t’aide à les retenir, et te fait gagner des pièces. Touche un mot pour l’écouter avant.',
     s4_win: 'Pièces à gagner',
     s4_cta: 'Lancer mon premier quiz',
+    s4_skip: 'Passer le quiz',
     s4_loading: 'Préparation de tes mots…',
     s5_title: 'C’est tout bon !',
     s5_body: 'Tu connais l’essentiel. Un peu chaque jour, et ta collection grandira.',
@@ -164,6 +166,7 @@ const STRINGS = {
     s4_body_tap: '小测验帮你记住它们，还能赢取金币。先点一个词听听发音吧。',
     s4_win: '赢取金币',
     s4_cta: '开始我的第一个测验',
+    s4_skip: '跳过测验',
     s4_loading: '正在准备你的词…',
     s5_title: '准备好了！',
     s5_body: '就是这么简单。每天学一点，你的词库会越来越大。',
@@ -566,6 +569,14 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
     });
   }
 
+  // « Passer le quiz » (avant ou pendant) : les mots sont déjà dans la collection, on
+  // va à la page de fin sans score ni pièces.
+  function skipQuiz() {
+    if (seeding) return;
+    fxTap();
+    transition(() => { setQuizCfg(null); setStepIdx(STEP_KEYS.indexOf('celebrate')); });
+  }
+
   const anim = { opacity: fade, transform: [{ translateY: slide }] };
   const barVisible = orank(cur) >= orank('search');
   const tabBarH = 60 + (insets.bottom > 0 ? insets.bottom + 6 : 12);
@@ -594,6 +605,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
           // Quiz embarqué sous le Header, pleine hauteur (sinon le clavier pousse
           // le mot à traduire hors écran). La tab bar est masquée pendant le quiz.
           <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
+            <SkipLink label={tr('s4_skip')} onPress={skipQuiz} style={{ alignSelf: 'flex-end', marginRight: 8 }} />
             <QuizPlayScreen
               config={quizCfg}
               hideTopBar
@@ -821,6 +833,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
                   onPress={startFirstQuiz}
                 />
               </View>
+              <SkipLink label={tr('s4_skip')} disabled={seeding} onPress={skipQuiz} style={{ marginTop: 10 }} />
             </View>
           )}
 
@@ -1073,6 +1086,16 @@ function PreviewTabBar({ cur, insets, t, extraRevealed = [], tabRefs, bumped }) 
         })}
       </View>
     </Animated.View>
+  );
+}
+
+// Lien discret : l'action principale reste le quiz.
+function SkipLink({ label, onPress, disabled = false, style }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" hitSlop={6}
+      style={[{ paddingVertical: 10, paddingHorizontal: 12, opacity: disabled ? 0.4 : 1 }, style]}>
+      <Text style={{ fontSize: 14, fontWeight: '600', color: COLORS.muted }}>{label}</Text>
+    </Pressable>
   );
 }
 
