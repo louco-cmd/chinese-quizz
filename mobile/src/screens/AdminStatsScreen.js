@@ -148,12 +148,15 @@ function Feedback({ items }) {
               <Ionicons name={icon} size={19} color={COLORS.jiayou} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 12.5, color: COLORS.muted, fontWeight: '600' }}>
+              <Text selectable style={{ fontSize: 15, fontWeight: '800', color: INK }}>
+                {f.name || 'No name'}{f.user_id ? <Text style={{ fontWeight: '600', color: COLORS.muted }}>{`  ID ${f.user_id}`}</Text> : null}
+              </Text>
+              <Text style={{ fontSize: 12.5, color: COLORS.muted, fontWeight: '600', marginTop: 1 }}>
                 {[label, shortDate(f.d), f.platform, f.app_version && `v${f.app_version}`].filter(Boolean).join(' · ')}
               </Text>
               <Text selectable style={{ fontSize: 15, lineHeight: 21, color: INK, marginTop: 3 }}>{f.message}</Text>
               <Pressable onPress={() => Linking.openURL(`mailto:${f.email}?subject=${encodeURIComponent('Your message to Jiayou')}`).catch(() => {})} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-start', marginTop: 5 }}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.jiayou }}>Reply to {f.name || f.email}</Text>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.jiayou }}>Reply by email</Text>
               </Pressable>
             </View>
           </View>

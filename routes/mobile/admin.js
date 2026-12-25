@@ -266,7 +266,7 @@ router.get('/api/m/admin/stats', requireToken, async (req, res) => {
       // Derniers messages reçus via « Reach us » (total = tous, pas seulement ceux renvoyés).
       pool.query(`
         SELECT f.id, f.kind, f.message, f.platform, f.app_version, to_char(f.created_at,'YYYY-MM-DD') AS d,
-               u.name, u.email, COUNT(*) OVER ()::int AS total
+               f.user_id, u.name, u.email, COUNT(*) OVER ()::int AS total
         FROM feedback f JOIN users u ON u.id = f.user_id
         ORDER BY f.created_at DESC LIMIT 50`),
     ]);
