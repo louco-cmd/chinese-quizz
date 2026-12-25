@@ -190,7 +190,7 @@ router.get('/api/m/admin/stats', requireToken, async (req, res) => {
       (SELECT COUNT(*)::int FROM ${table} WHERE ${where} AND ${col}::date > current_date - p.n) AS ${name},
       (SELECT COUNT(*)::int FROM ${table} WHERE ${where} AND ${col}::date > current_date - 2 * p.n AND ${col}::date <= current_date - p.n) AS ${name}_prev`;
 
-    const [summary, weeks, daily, periods, notifUsers, notifTypes] = await Promise.all([
+    const [summary, weeks, daily, periods, notifUsers, notifTypes, feedback] = await Promise.all([
       pool.query(`
         WITH last_act AS (
           SELECT user_id, MAX(ts) AS last_active FROM (${ACTIVITY}) a GROUP BY user_id
@@ -263,6 +263,12 @@ router.get('/api/m/admin/stats', requireToken, async (req, res) => {
         FROM (VALUES (7),(30),(90)) p(n)
         JOIN push_log l ON l.sent_at::date > current_date - p.n AND l.ok IS NOT FALSE
         GROUP BY p.n, l.type`),
+      // Derniers messages reçus via « Reach us » (total = tous, pas seulement ceux renvoyés).
+      pool.query(`
+        SELECT f.id, f.kind, f.message, f.platform, f.app_version, to_char(f.created_at,'YYYY-MM-DD') AS d,
+               u.name, u.email, COUNT(*) OVER ()::int AS total
+        FROM feedback f JOIN users u ON u.id = f.user_id
+        ORDER BY f.created_at DESC LIMIT 50`),
     ]);
 
     res.json({
@@ -273,6 +279,7 @@ router.get('/api/m/admin/stats', requireToken, async (req, res) => {
       notifs: Object.fromEntries(notifUsers.rows.map((u) => [u.days, {
         ...u, types: notifTypes.rows.filter((x) => x.days === u.days).map(({ type, sent, opened }) => ({ type, sent, opened })),
       }])),
+      feedback: { total: feedback.rows[0]?.total || 0, items: feedback.rows.map(({ total, ...f }) => f) },
       weeks: weeks.rows.map((w) => ({
         ...w,
         churn_pct: w.retention_pct == null ? null : Math.round((100 - w.retention_pct) * 10) / 10,

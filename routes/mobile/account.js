@@ -757,6 +757,29 @@ router.post('/api/m/learning-paths/:id/activate', requireToken, async (req, res)
   }
 });
 
+// ── POST /api/m/feedback : message envoyé depuis Réglages → « Reach us » ──────
+const FEEDBACK_KINDS = ['idea', 'bug', 'other'];
+const FEEDBACK_PER_DAY = 10;
+router.post('/api/m/feedback', requireToken, async (req, res) => {
+  try {
+    const uid = req.tokenUser.id;
+    const text = (v, max) => (typeof v === 'string' ? v.replace(/\0/g, '').trim().slice(0, max) : '');
+    const message = text(req.body?.message, 2000);
+    if (!message) return res.status(400).json({ error: 'Message required' });
+    const kind = FEEDBACK_KINDS.includes(req.body?.kind) ? req.body.kind : 'other';
+    const { rowCount } = await pool.query(
+      `INSERT INTO feedback (user_id, kind, message, platform, app_version)
+       SELECT $1, $2, $3, $4, $5
+       WHERE (SELECT COUNT(*) FROM feedback WHERE user_id = $1 AND created_at > NOW() - INTERVAL '1 day') < $6`,
+      [uid, kind, message, text(req.body?.platform, 20) || null, text(req.body?.app_version, 20) || null, FEEDBACK_PER_DAY]);
+    if (!rowCount) return res.status(429).json({ error: 'Too many messages today' });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('m/feedback error:', e);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // ── GET /api/m/account/export : export des données perso (RGPD, portabilité) ──
 // IMPORTANT : on EXCLUT volontairement la COLLECTION de vocabulaire (user_mots) et
 // tout champ qui la révélerait (quiz_history.words_used, duels.quiz_data) → protection
@@ -765,7 +788,7 @@ router.post('/api/m/learning-paths/:id/activate', requireToken, async (req, res)
 router.get('/api/m/account/export', requireToken, async (req, res) => {
   const uid = req.tokenUser.id;
   try {
-    const [u, qh, tx, dz, tr, sub] = await Promise.all([
+    const [u, qh, tx, dz, tr, sub, fb] = await Promise.all([
       pool.query(
         `SELECT id, email, name, tagline, country, provider, created_at, last_login, balance,
                 email_verified, role, interface_lang, native_lang, learning_lang, quiz_direction,
@@ -790,6 +813,7 @@ router.get('/api/m/account/export', requireToken, async (req, res) => {
       pool.query(
         `SELECT plan_name, status, current_period_start, current_period_end, cancel_at_period_end, created_at
            FROM user_subscriptions WHERE user_id = $1 ORDER BY created_at`, [uid]),
+      pool.query('SELECT kind, message, platform, app_version, created_at FROM feedback WHERE user_id = $1 ORDER BY created_at', [uid]),
     ]);
     if (!u.rows.length) return res.status(404).json({ error: 'User not found' });
     const payload = {
@@ -801,6 +825,7 @@ router.get('/api/m/account/export', requireToken, async (req, res) => {
       duels: dz.rows,
       trophies: tr.rows,
       subscription: sub.rows,
+      feedback: fb.rows,
     };
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="jiayou-data-export.json"');

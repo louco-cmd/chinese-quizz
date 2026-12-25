@@ -19,6 +19,7 @@ import { COLORS } from '../theme';
 import CatLoader from '../components/CatLoader';
 import { LANG_META } from '../langs';
 import LearningPathPopup from '../components/settings/LearningPathPopup';
+import FeedbackPopup from '../components/settings/FeedbackPopup';
 
 // ── Simplification "marché anglophone" ──────────────────────────────────────
 // On épure l'app pour la rendre plus digeste. Les fonctions de la plateforme
@@ -53,6 +54,7 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
   const [deleting, setDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   // Lien « My teacher » : ouvre le prof si unique, sinon popup « Quel prof ? ».
   const [teacherBusy, setTeacherBusy] = useState(false);
@@ -384,6 +386,7 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
 
           {/* ── Legal & Support ── */}
           <SettingsGroup title={t('set_grp_legal_support')}>
+            <SettingsRow icon="chatbubble-ellipses" iconColor="#0d6efd" iconBg="#e8f0ff" label={t('set_feedback')} sub={t('set_feedback_sub')} onPress={() => setFeedbackOpen(true)} />
             {Platform.OS !== 'web' ? <SettingsRow icon="star" iconColor="#f5b301" iconBg="#fff7e6" label={t('set_rate')} sub={t('set_rate_sub')} onPress={openStoreReview} /> : null}
             <SettingsRow icon="document-text" iconColor="#555" iconBg="#f0f0f0" label={t('set_terms')} onPress={() => onOpen?.('terms')} />
             <SettingsRow icon="shield-checkmark" iconColor="#555" iconBg="#f0f0f0" label={t('set_privacy_policy')} onPress={() => onOpen?.('privacy')} />
@@ -422,6 +425,8 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
           <Button title={t('common_delete')} variant="danger" loading={deleting} onPress={doDelete} style={{ flex: 1, justifyContent: 'center' }} />
         </View>
       </Modal>
+
+      <FeedbackPopup visible={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
 
       {/* Confirmation de déconnexion */}
       <Modal visible={confirmLogout} onClose={() => setConfirmLogout(false)} maxWidth={400}>

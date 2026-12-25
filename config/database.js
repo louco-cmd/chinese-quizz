@@ -1060,6 +1060,17 @@ const pool = new Pool({
     )`);
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_push_log_sent ON push_log(sent_at)`);
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_push_log_user ON push_log(user_id)`);
+    // Messages envoyés depuis Réglages → « Reach us » (lus dans la page stats admin).
+    await pool.query(`CREATE TABLE IF NOT EXISTS feedback (
+      id BIGSERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      message TEXT NOT NULL,
+      platform TEXT,
+      app_version TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback(user_id, created_at)`);
     // Avatar : picto choisi (nom d'icône Ionicons) + couleur de fond (hex).
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_icon TEXT`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_color TEXT`);

@@ -116,6 +116,7 @@ export const LEGAL_BLOCKS = [
   { t: 'h3', text: '1. Data We Collect' },
   { t: 'table', head: ['Category', 'Data', 'Source'], rows: [
     ['Account', 'Email address, display name, profile picture URL', 'Google OAuth or registration form'],
+    ['Messages', 'Messages you send us from the app, with your platform and app version', 'Contact form in Settings'],
     ['Authentication', 'OAuth tokens (not stored in plain text), session identifiers', 'Google Sign-In / Passport.js'],
     ['Learning activity', 'Quiz history (score, ratio, words used, date), word collection, mastery scores per word', 'In-app activity'],
     ['Subscription', 'Plan name, subscription status, billing period dates', 'Stripe webhook events'],

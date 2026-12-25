@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { View, Text, Pressable, ScrollView, Animated, Easing, RefreshControl } from 'react-native';
+import { View, Text, Pressable, ScrollView, Animated, Easing, RefreshControl, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getAdminStats } from '../api';
@@ -128,6 +128,43 @@ function Notifs({ n, total }) {
       <Text style={{ fontSize: 12, color: COLORS.muted, marginTop: 16, lineHeight: 17 }}>
         Counted since 24 Dec 2026. No rate under {MIN_SENT} sent.
       </Text>
+    </>
+  );
+}
+
+// Messages reçus via Réglages → « Reach us », du plus récent au plus ancien.
+const FEEDBACK = { idea: ['bulb', 'Idea'], bug: ['bug', 'Bug'], other: ['chatbubble', 'Other'] };
+const FEW = 3;
+function Feedback({ items }) {
+  const [all, setAll] = useState(false);
+  if (!items.length) return <Text style={{ fontSize: 14, color: COLORS.muted, marginTop: 12 }}>No message yet.</Text>;
+  return (
+    <>
+      {(all ? items : items.slice(0, FEW)).map((f) => {
+        const [icon, label] = FEEDBACK[f.kind] || FEEDBACK.other;
+        return (
+          <View key={f.id} style={{ flexDirection: 'row', gap: 12, marginTop: 18 }}>
+            <View style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: '#e8f0ff', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={icon} size={19} color={COLORS.jiayou} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 12.5, color: COLORS.muted, fontWeight: '600' }}>
+                {[label, shortDate(f.d), f.platform, f.app_version && `v${f.app_version}`].filter(Boolean).join(' · ')}
+              </Text>
+              <Text selectable style={{ fontSize: 15, lineHeight: 21, color: INK, marginTop: 3 }}>{f.message}</Text>
+              <Pressable onPress={() => Linking.openURL(`mailto:${f.email}?subject=${encodeURIComponent('Your message to Jiayou')}`).catch(() => {})} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-start', marginTop: 5 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.jiayou }}>Reply to {f.name || f.email}</Text>
+              </Pressable>
+            </View>
+          </View>
+        );
+      })}
+      {items.length > FEW ? (
+        <Pressable onPress={() => setAll(!all)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingTop: 18 }}>
+          <Text style={{ color: COLORS.jiayou, fontWeight: '700', fontSize: 14 }}>{all ? 'Show less' : 'See more messages'}</Text>
+          <Ionicons name={all ? 'chevron-up' : 'chevron-down'} size={16} color={COLORS.jiayou} />
+        </Pressable>
+      ) : null}
     </>
   );
 }
@@ -323,6 +360,12 @@ export default function AdminStatsScreen({ onBack }) {
         {data?.notifs?.[days] ? (
           <Card title="Notifications" sub={`Last ${days} days, best click rate first`}>
             <Notifs n={data.notifs[days]} total={total} />
+          </Card>
+        ) : null}
+
+        {data?.feedback ? (
+          <Card title="Feedback" sub={`${data.feedback.total} received in total, latest first`}>
+            <Feedback items={data.feedback.items} />
           </Card>
         ) : null}
 

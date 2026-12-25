@@ -314,6 +314,11 @@ export function searchUsers(q) {
   return request(`/api/m/users/search?q=${encodeURIComponent(q)}`);
 }
 // Admin-only : stats d'activité + rétention/churn hebdo (403 si non-admin).
+// Message depuis Réglages → « Reach us » : { kind, message, platform, app_version }.
+export function sendFeedback(body) {
+  return request('/api/m/feedback', { method: 'POST', body });
+}
+
 export function getAdminStats() {
   return request('/api/m/admin/stats');
 }
