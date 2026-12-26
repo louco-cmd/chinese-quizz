@@ -222,15 +222,20 @@ async function generateDuelQuiz(transaction, user1Id, user2Id, duelType, quizTyp
       const count1 = Math.floor(wordCount / 2);
       const count2 = wordCount - count1;
 
-      const user1Words = await getRandomUserWords(transaction, user1Id, count1);
-      const user2Words = await getRandomUserWords(transaction, user2Id, count2);
+      // On tire large : un mot possédé par les deux joueurs ne doit compter qu'une
+      // fois, et être remplacé (sinon le duel avait moins de mots que prévu).
+      const user1Words = await getRandomUserWords(transaction, user1Id, wordCount);
+      const user2Words = await getRandomUserWords(transaction, user2Id, wordCount);
       
       if (user1Words.length < count1 || user2Words.length < count2) {
         console.warn(`⚠️ Pas assez de mots pour un duel classique: besoin ${count1}/${count2}, dispo ${user1Words.length}/${user2Words.length}`);
         return null;
       }
       
-      wordIds = [...user1Words, ...user2Words];
+      const own1 = user1Words.slice(0, count1);
+      const own2 = user2Words.filter((id) => !own1.includes(id)).slice(0, count2);
+      // Petites collections très proches : on complète avec ce qu'il reste.
+      wordIds = [...new Set([...own1, ...own2, ...user2Words, ...user1Words])].slice(0, wordCount);
       
     } else if (duelType === 'match_aa') {
       // wordCount mots communs aux deux joueurs
@@ -261,7 +266,7 @@ async function generateDuelQuiz(transaction, user1Id, user2Id, duelType, quizTyp
 
     const quizData = {
       words: wordsResult.rows,
-      total_questions: wordCount,
+      total_questions: wordsResult.rows.length,
       duel_type: duelType,
       quiz_type: quizType,
       generated_at: new Date().toISOString()
@@ -287,6 +292,7 @@ async function getRandomUserWords(transaction, userId, count) {
     WHERE um.user_id = $1
       AND m.lang = (SELECT COALESCE(learning_lang, 'zh') FROM users WHERE id = $1)
       AND COALESCE(btrim(mot_tr(m.id, 'en')), '') <> ''
+    GROUP BY um.mot_id -- un mot possédé sous deux sens ne sort qu'une fois
     ORDER BY RANDOM()
     LIMIT $2
   `, [userId, count]);
@@ -305,6 +311,7 @@ async function getCommonWords(transaction, user1Id, user2Id, count) {
     WHERE um1.user_id = $1 AND um2.user_id = $2
       AND m.lang = (SELECT COALESCE(learning_lang, 'zh') FROM users WHERE id = $1)
       AND COALESCE(btrim(mot_tr(m.id, 'en')), '') <> ''
+    GROUP BY um1.mot_id
     ORDER BY RANDOM()
     LIMIT $3
   `, [user1Id, user2Id, count]);
