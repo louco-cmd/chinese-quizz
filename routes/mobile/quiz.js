@@ -5,6 +5,7 @@
 const { addStarterWords } = require('../../lib/starterWords');
 const { pool } = require('../../config/database');
 const { updateWordScore } = require('../../middleware/index');
+const { selectQuizWords } = require('../../lib/quizSelection');
 
 module.exports = function registerQuizRoutes(router, deps) {
   const { requireToken, notify, getUserLangs, isUserPremium, FREE_LIMITS, countToday, syncConceptSiblings } = deps;
@@ -53,12 +54,38 @@ router.get('/api/m/quiz/packs', requireToken, async (req, res) => {
   }
 });
 
+// Score du mode joué : pinyin / écriture = 'score'. Littéral sûr (jamais l'entrée brute).
+function scoreColumn(type) {
+  return type === 'character' ? 'score_character' : type === 'reading' ? 'score_reading' : 'score';
+}
+
+// Colonnes dont selectQuizWords a besoin (sans traduction : on ne traduit que les mots retenus).
+const candidateCols = (col) => `m.id, um.meaning_id, m.hsk, COALESCE(um.${col}, 0) AS score,
+  COALESCE(um.nb_quiz, 0) AS nb_quiz, COALESCE(um.nb_correct, 0) AS nb_correct, um.last_seen`;
+
+// Retient `count` mots parmi les candidats, les complète pour l'affichage et les marque vus.
+async function serveQuizWords(userId, candidates, count, native) {
+  const picked = selectQuizWords(candidates, count);
+  if (!picked.length) return [];
+  const { rows } = await pool.query(
+    `SELECT m.id, m.chinese, m.pinyin, mot_tr_sense(m.id, um.meaning_id, $2) AS english, m.hsk, um.description
+     FROM unnest($3::int[], $4::int[]) WITH ORDINALITY AS p(mot_id, meaning_id, ord)
+     JOIN user_mots um ON um.user_id = $1 AND um.mot_id = p.mot_id AND um.meaning_id = p.meaning_id
+     JOIN mots m ON m.id = um.mot_id
+     ORDER BY p.ord`,
+    [userId, native, picked.map((w) => w.id), picked.map((w) => w.meaning_id)]);
+  await pool.query('UPDATE user_mots SET last_seen = NOW() WHERE user_id = $1 AND mot_id = ANY($2)', [userId, rows.map((r) => r.id)]);
+  const scores = new Map(picked.map((w) => [w.id, w.score]));
+  return rows.map((r) => ({ ...r, score: scores.get(r.id) }));
+}
+
 // ── GET /api/m/quiz/words : mots pour un quiz scoré (type/count/hsk/difficulty) ─
-// Reprend la logique de /quiz-mots : filtre HSK + plage de score selon la
-// difficulté, avec élargissement progressif si pas assez de mots.
+// Filtres (HSK, niveau de maîtrise dans le mode joué, ou pack), puis petit groupe
+// de travail choisi par lib/quizSelection.js.
 router.get('/api/m/quiz/words', requireToken, async (req, res) => {
   const userId = req.tokenUser.id;
-  const requestedCount = parseInt(req.query.count, 10) || 10;
+  const requestedCount = Math.min(Math.max(parseInt(req.query.count, 10) || 10, 1), 500);
+  const scoreCol = scoreColumn(String(req.query.type || 'pinyin'));
   const hskParam = req.query.hsk || 'all';
   // Niveaux de maîtrise sélectionnés (mêmes buckets que le filtre collection).
   const levelsParam = req.query.levels || '';
@@ -79,14 +106,8 @@ router.get('/api/m/quiz/words', requireToken, async (req, res) => {
       }
     }
 
-    // Mode pack : mots du pack que l'utilisateur possède. On mélange à chaque
-    // partie tout en priorisant les mots les MOINS maîtrisés : tri aléatoire
-    // pondéré par le score `RANDOM() * (score + K)` — un score bas tend à sortir
-    // en premier (0 → intervalle [0..K]) mais avec de la variété (pas d'ordre figé,
-    // pas toujours le même sous-ensemble). Score sur la bonne colonne selon le type.
+    // Mode pack : le groupe de travail se forme parmi les mots du pack possédés.
     if (packId) {
-      const type = String(req.query.type || 'pinyin');
-      const scoreCol = type === 'character' ? 'score_character' : type === 'reading' ? 'score_reading' : 'score';
       // Parcours-conscient (cf. /api/m/quiz/packs) : on résout les items du pack par
       // CONCEPT puis on tire les mots possédés dans la LANGUE APPRISE. Indispensable
       // pour un apprenant en←zh (ses mots sont anglais, pas les mot_id chinois du pack).
@@ -97,21 +118,19 @@ router.get('/api/m/quiz/words', requireToken, async (req, res) => {
       // TOUT par meaning fuitait : des synonymes zh distincts partageant un même concept
       // (ex. 到 tiré par 达到) remontaient dans le quiz d'un pack dont ils ne font pas partie.
       const { rows } = await pool.query(
-        `SELECT m.id, m.chinese, m.pinyin, mot_tr_sense(m.id, um.meaning_id, $4) AS english, m.hsk, um.description, COALESCE(um.${scoreCol}, 0) AS score
+        `SELECT ${candidateCols(scoreCol)}
          FROM user_mots um
-         JOIN mots m ON m.id = um.mot_id AND m.lang = $5
+         JOIN mots m ON m.id = um.mot_id AND m.lang = $3
          WHERE um.user_id = $1 AND (
            um.mot_id IN (SELECT mot_id FROM word_pack_items WHERE pack_id = $2)
            OR um.meaning_id IN (
              SELECT lp.meaning_id FROM word_pack_items i
-             JOIN mots pm ON pm.id = i.mot_id AND pm.lang <> $5
+             JOIN mots pm ON pm.id = i.mot_id AND pm.lang <> $3
              JOIN lexeme_senses lp ON lp.mot_id = i.mot_id
-             WHERE i.pack_id = $2))
-         ORDER BY RANDOM() * (COALESCE(um.${scoreCol}, 0) + 15)
-         LIMIT $3`, [userId, packId, requestedCount, langs.native, langs.learning]);
-      if (!rows.length) return res.status(400).json({ error: 'not_enough_words' });
-      await pool.query('UPDATE user_mots SET last_seen = NOW() WHERE user_id = $1 AND mot_id = ANY($2)', [userId, rows.map((r) => r.id)]);
-      return res.json({ words: rows, count: rows.length });
+             WHERE i.pack_id = $2))`, [userId, packId, langs.learning]);
+      const words = await serveQuizWords(userId, rows, requestedCount, langs.native);
+      if (!words.length) return res.status(400).json({ error: 'not_enough_words' });
+      return res.json({ words, count: words.length });
     }
 
     // Mode liste explicite : on renvoie exactement ces mots de la collection.
@@ -149,32 +168,26 @@ router.get('/api/m/quiz/words', requireToken, async (req, res) => {
     const ranges = selectedLevels.length ? selectedLevels.map((k) => LEVEL_RANGES[k]) : [[0, 100]];
 
     // 3. Une seule requête : mots dans l'union des plages de score + filtre HSK.
-    const params = [userId, langs.native, langs.learning];
-    const natIdx = 2;  // $2 : native pour mot_tr
-    const learnIdx = 3; // $3 : langue apprise (filtre le cours)
+    const params = [userId, langs.learning];
     const scoreParts = ranges.map(([a, b]) => {
       params.push(a, b);
-      return `COALESCE(um.score, 0) BETWEEN $${params.length - 1} AND $${params.length}`;
+      return `COALESCE(um.${scoreCol}, 0) BETWEEN $${params.length - 1} AND $${params.length}`;
     });
     let q = `
-      SELECT m.id, m.chinese, m.pinyin, mot_tr_sense(m.id, um.meaning_id, $${natIdx}) AS english, m.hsk, um.description, COALESCE(um.score, 0) AS score
+      SELECT ${candidateCols(scoreCol)}
       FROM user_mots um INNER JOIN mots m ON um.mot_id = m.id
-      WHERE um.user_id = $1 AND m.lang = $${learnIdx} AND (${scoreParts.join(' OR ')})`;
+      WHERE um.user_id = $1 AND m.lang = $2 AND (${scoreParts.join(' OR ')})`;
     const hskConds = [];
     if (hskMin !== null && hskMax !== null) { params.push(hskMin, hskMax); hskConds.push(`m.hsk BETWEEN $${params.length - 1} AND $${params.length}`); }
     if (includeStreet) hskConds.push('m.hsk IS NULL');
     if (hskConds.length) q += ` AND (${hskConds.join(' OR ')})`;
-    params.push(requestedCount);
-    q += ` ORDER BY RANDOM() LIMIT $${params.length}`;
-    const { rows: words } = await pool.query(q, params);
+    const { rows: candidates } = await pool.query(q, params);
+    const words = await serveQuizWords(userId, candidates, requestedCount, langs.native);
 
     if (!words.length) {
       return res.status(400).json({ error: 'not_enough_words', message: 'Not enough words in your collection for these settings.' });
     }
-    // Marque comme vus
-    await pool.query('UPDATE user_mots SET last_seen = NOW() WHERE user_id = $1 AND mot_id = ANY($2)',
-      [userId, words.map((r) => r.id)]);
-    res.json({ words: words.slice(0, requestedCount), count: Math.min(words.length, requestedCount) });
+    res.json({ words, count: words.length });
   } catch (e) {
     console.error('m/quiz/words error:', e);
     res.status(500).json({ error: 'Server error' });
