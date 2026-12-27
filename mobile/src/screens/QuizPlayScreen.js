@@ -10,6 +10,8 @@ import { COLORS, TAB_CLEARANCE } from '../theme';
 import CatLoader from '../components/CatLoader';
 import NotifAsk from '../components/NotifAsk';
 import PlayBoard from '../components/quiz/PlayBoard';
+import WarmUp, { WarmUpOffer } from '../components/quiz/WarmUp';
+import { WARM_MIN, warmupWords, warmupRounds, orderAfterWarmup } from '../quizWarmup';
 import { isZhLearning } from '../langs';
 import { registerPositiveMoment } from '../reviewPrompt';
 import Feet from '../components/Feet';
@@ -42,6 +44,15 @@ export default function QuizPlayScreen({ config, onExit, onComplete, hideTopBar 
   const correctRef = useRef(0);
   const [run, setRun] = useState(0); // remonte le plateau à chaque nouvelle partie
 
+  // Échauffement facultatif sur les mots fragiles du tirage : null | { step: 'offer' | 'play', rounds }
+  const [warm, setWarm] = useState(null);
+
+  // Les résultats suivent l'ordre des mots : toujours poser les deux ensemble.
+  const deal = (ws) => {
+    setWords(ws);
+    results.current = ws.map((w) => ({ mot_id: w.id, correct: null, bonus: 0, pinyin: w.pinyin }));
+  };
+
   const load = useCallback(async () => {
     setLoading(true); setError(''); setNotEnough(false);
     try {
@@ -50,8 +61,10 @@ export default function QuizPlayScreen({ config, onExit, onComplete, hideTopBar 
       if (me.native_lang) setNativeLang(me.native_lang);
       const ws = d.words || [];
       if (!ws.length) { setNotEnough(true); setWords(null); return; }
-      setWords(ws);
-      results.current = ws.map((w) => ({ mot_id: w.id, correct: null, bonus: 0, pinyin: w.pinyin }));
+      deal(ws);
+      // Pas dans l'onboarding (onComplete) : le parcours y est déjà guidé.
+      const fragile = onComplete ? [] : warmupWords(ws);
+      setWarm(fragile.length >= WARM_MIN ? { step: 'offer', rounds: warmupRounds(fragile) } : null);
       setRun((n) => n + 1);
     } catch (e) {
       // Le backend renvoie le code brut 'not_enough_words' (400) → empty state dédié.
@@ -214,6 +227,27 @@ export default function QuizPlayScreen({ config, onExit, onComplete, hideTopBar 
         </ScrollView>
         {/* Confettis AU-DESSUS du contenu (overlay, ne bloque pas les taps) */}
         {great && <Confetti />}
+      </View>
+    );
+  }
+
+  if (warm) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>
+        {!hideTopBar && <TopBar onExit={onExit} />}
+        {warm.step === 'offer' ? (
+          <WarmUpOffer
+            count={warm.rounds.reduce((n, r) => n + r.length, 0)}
+            onWarmUp={() => setWarm({ ...warm, step: 'play' })}
+            onStart={() => setWarm(null)}
+          />
+        ) : (
+          <WarmUp
+            rounds={warm.rounds}
+            mode={!isPinyin ? 'term' : type === 'reading' ? 'reading' : 'pinyin'}
+            onDone={() => { deal(orderAfterWarmup(words, warm.rounds)); setWarm(null); }}
+          />
+        )}
       </View>
     );
   }
