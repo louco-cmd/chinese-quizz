@@ -8,6 +8,7 @@ import { COLORS, TAB_CLEARANCE, SHADOW_CARD } from '../theme';
 import CatLoader from '../components/CatLoader';
 import { ErrorRetry } from '../components/ErrorRetry';
 import ScrubChart from '../components/ScrubChart';
+import ScrubBars from '../components/ScrubBars';
 import { CountUp } from '../components/quizJuice';
 import useAndroidBack from '../useAndroidBack';
 
@@ -21,7 +22,7 @@ const FRESH = '#e8590c';
 const PERIODS = [[7, '7 days'], [30, '30 days'], [90, '90 days']];
 const METRICS = [
   { key: 'active', tab: 'Active', title: 'Active users', day: 'active' },
-  { key: 'signups', tab: 'Sign-ups', title: 'New sign-ups', day: 'new' },
+  { key: 'signups', tab: 'Sign-ups', title: 'New accounts', day: 'new', bars: true },
   { key: 'quizzes', tab: 'Quizzes', title: 'Quizzes played', day: 'played' },
   { key: 'total', tab: 'Total', title: 'Total users', day: 'users' },
 ];
@@ -86,6 +87,17 @@ function GrowBar({ ratio }) {
       <Animated.View style={{ height: 6, width: w, borderRadius: 3, backgroundColor: KEPT, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-w, 0] }) }] }} />
     </View>
   );
+}
+
+// Barres par semaine (90 barres d'un jour seraient illisibles). Comptées depuis
+// aujourd'hui → la première semaine peut être plus courte.
+function byWeek(points) {
+  const out = [];
+  for (let end = points.length; end > 0; end -= 7) {
+    const wk = points.slice(Math.max(0, end - 7), end);
+    out.unshift({ label: wk[0].label, to: wk[wk.length - 1].label, value: wk.reduce((sum, d) => sum + d.value, 0) });
+  }
+  return out;
 }
 
 // Notifications : qui les a, combien les touchent, et lesquelles marchent le mieux.
@@ -262,7 +274,8 @@ export default function AdminStatsScreen({ onBack }) {
   const points = useMemo(() => {
     let run = total;
     const rows = [...(data?.daily || [])].reverse().map((d) => { const v = run; run -= d.signups; return { ...d, total: v }; }).reverse();
-    return rows.slice(-days).map((d) => ({ label: shortDate(d.d), value: d[metric] }));
+    const list = rows.slice(-days).map((d) => ({ label: shortDate(d.d), value: d[metric] }));
+    return metric === 'signups' && days > 30 ? byWeek(list) : list;
   }, [data, days, metric, total]);
 
   const BackBtn = (
@@ -321,11 +334,13 @@ export default function AdminStatsScreen({ onBack }) {
             {point ? null : <Delta now={now} prev={prev} onBlue />}
           </View>
           <Text style={{ fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.9)', marginBottom: 14 }}>
-            {point ? `${m.day} on ${point.label}` : metric === 'total' ? `+${p.signups ?? 0} in the last ${days} days` : `last ${days} days, vs the ${days} before`}
+            {point ? (point.to && point.to !== point.label ? `${m.day}, ${point.label} to ${point.to}` : `${m.day} on ${point.label}`) : metric === 'total' ? `+${p.signups ?? 0} in the last ${days} days` : `last ${days} days, vs the ${days} before`}
           </Text>
 
           {points.length > 1
-            ? <ScrubChart points={points} area={metric !== 'total'} onScrub={setScrub} />
+            ? (m.bars
+              ? <ScrubBars points={points} unit={points[0].to ? 'week' : 'day'} onScrub={setScrub} />
+              : <ScrubChart points={points} area={metric !== 'total'} onScrub={setScrub} />)
             : <Text style={{ color: '#fff', paddingVertical: 40, textAlign: 'center' }}>Not enough data yet.</Text>}
 
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 16 }}>

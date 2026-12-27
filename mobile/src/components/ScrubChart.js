@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Animated, Easing, PanResponder, PixelRatio } from 'react-native';
+import { useEffect, useMemo, useRef } from 'react';
+import { View, Text, Animated, Easing, PixelRatio } from 'react-native';
+import useScrub from './useScrub';
 
 // Courbe à parcourir au doigt, façon néobanque. Sans SVG (module natif absent des builds) :
 // la ligne est faite de segments pivotés, le lavis sous la courbe de fines colonnes.
@@ -11,9 +12,8 @@ const PAD = 7; // place du point d'extrémité
 const px = (n) => PixelRatio.roundToNearestPixel(n);
 
 export default function ScrubChart({ points, height = 150, color = '#fff', wash = 'rgba(255,255,255,0.14)', grid = 'rgba(255,255,255,0.22)', ink = 'rgba(255,255,255,0.8)', surface = '#0d6efd', area = true, onScrub }) {
-  const [w, setW] = useState(0);
-  const [idx, setIdx] = useState(null);
   const n = points.length;
+  const { w, idx, bind } = useScrub({ points, onScrub, indexAt: (x, width) => Math.round(((x - PAD) / (width - 2 * PAD)) * (n - 1)) });
 
   const geo = useMemo(() => {
     if (!w || n < 2) return null;
@@ -45,35 +45,10 @@ export default function ScrubChart({ points, height = 150, color = '#fff', wash 
     Animated.timing(draw, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [points, w > 0]);
 
-  const live = useRef({});
-  live.current = { w, n, onScrub, idx };
-  const pick = (locX) => {
-    const s = live.current;
-    if (!s.w || s.n < 2) return;
-    const i = Math.max(0, Math.min(s.n - 1, Math.round(((locX - PAD) / (s.w - 2 * PAD)) * (s.n - 1))));
-    if (i === s.idx) return;
-    setIdx(i); s.onScrub?.(i);
-  };
-  const clear = () => { setIdx(null); live.current.onScrub?.(null); };
-  useEffect(() => { clear(); }, [points]);
-
-  const start = useRef(0);
-  const pan = useRef(PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > Math.abs(g.dy),
-    // Glissement vertical → on rend la main au défilement de la page.
-    onPanResponderTerminationRequest: (_, g) => Math.abs(g.dy) > Math.abs(g.dx),
-    onShouldBlockNativeResponder: () => false,
-    onPanResponderGrant: (e) => { start.current = e.nativeEvent.locationX; pick(start.current); },
-    onPanResponderMove: (_, g) => pick(start.current + g.dx),
-    onPanResponderRelease: clear,
-    onPanResponderTerminate: clear,
-  })).current;
-
   const at = geo ? geo.pts[idx ?? n - 1] : null;
   return (
     <View>
-      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} {...pan.panHandlers} style={{ height }}>
+      <View {...bind} style={{ height }}>
         {geo ? (
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: w, height }}>
             {/* Repères : maximum et base. */}
