@@ -3,6 +3,7 @@
 //  sign-in → JWT. Extrait de routes/mobile.js. Monté via registerAuthRoutes(
 //  router, deps). requireToken + le secret JWT restent côté mobile.js (injectés).
 // ════════════════════════════════════════════════════════════════════════════
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { pool } = require('../../config/database');
