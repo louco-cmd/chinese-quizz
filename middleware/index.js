@@ -2,30 +2,24 @@ const { pool } = require('../config/database');
 
 // === MIDDLEWARE D'AUTHENTIFICATION ===
 function ensureAuth(req, res, next) {
-  console.log('🔐 ensureAuth →', req.method, req.url);
-
   // 1️⃣ Cas Passport normal
   if (req.isAuthenticated && req.isAuthenticated()) {
-    console.log('✅ Auth OK (Passport)');
     return next();
   }
 
   // 2️⃣ Cas bypass via req.user (dev/login-as l'a mis lui-même)
   if (req.user) {
-    console.log('✅ Auth OK (req.user présent)');
     return next();
   }
 
   // 3️⃣ Cas session.user défini
   if (req.session?.user) {
-    console.log('⚠️ Auth OK via req.session.user (compat)');
     req.user = req.session.user;
     return next();
   }
 
   // 4️⃣ Cas session.passport.user (Passport stocké en session)
   if (req.session?.passport?.user) {
-    console.log('⚠️ Auth OK via session.passport.user');
     // Si Passport n'a pas rechargé req.user, on le pose à minima
     req.user = { id: req.session.passport.user };
     return next();
@@ -45,7 +39,6 @@ function ensureAuth(req, res, next) {
   // Sauvegarder l'URL cible pour y revenir après login
   if (req.session && req.originalUrl && req.originalUrl !== '/') {
     req.session.returnTo = req.originalUrl;
-    console.log(`💾 returnTo sauvegardé: ${req.originalUrl}`);
   }
 
   // Si page
@@ -90,61 +83,10 @@ function isValidEmail(email) {
 
 // === MIDDLEWARE DE SESSIONS ===
 
-// Résilience Cloud - Middleware pour gérer les sessions
-const resilience = (req, res, next) => {
-  console.log('🌐 Session Check:', {
-    id: req.sessionID ? req.sessionID.substring(0, 8) : 'none',
-    hasSession: !!req.session,
-    hasUser: !!req.user,
-    cookies: req.headers.cookie ? 'present' : 'missing'
-  });
-
-  const originalEnd = res.end;
-  res.end = function(...args) {
-    if (req.session && typeof req.session.save === 'function') {
-      req.session.save((err) => {
-        if (err) {
-          console.error('❌ Session save error:', err);
-        }
-        originalEnd.apply(this, args);
-      });
-    } else {
-      originalEnd.apply(this, args);
-    }
-  };
-  
-  next();
-};
-
-// Réparateur de sessions
-const repair = (req, res, next) => {
-  if (req.session && !req.session.initialized) {
-    req.session.initialized = true;
-    req.session.createdAt = new Date().toISOString();
-  }
-  
-  if (req.session && req.session.passport && !req.user) {
-    console.log('🔄 Tentative de réparation session...');
-  }
-  
-  next();
-};
-
-// Vérificateur de session
-const checker = (req, res, next) => {
-  console.log('🔍 Session State:', {
-    id: req.sessionID?.substring(0, 8),
-    exists: !!req.session,
-    user: req.user?.id || 'none',
-    cookies: req.headers.cookie ? req.headers.cookie.length + ' chars' : 'none',
-    url: req.url
-  });
-  next();
-};
-
 // Sécurité des sessions
 const security = (req, res, next) => {
-  if (req.session) {
+  // Visiteur anonyme : on n'écrit rien, sinon chaque robot crée une session en base.
+  if (req.session && req.isAuthenticated()) {
     if (!req.session.lastActivity) {
       req.session.lastActivity = Date.now();
     }
@@ -193,7 +135,10 @@ const reauth = async (req, res, next) => {
 
 // === MIDDLEWARE DE LOGGING ===
 const requestLogger = (req, res, next) => {
-  console.log(`📨 ${req.method} ${req.url} - ${new Date().toISOString()}`);
+  // Chemin sans la query : elle peut contenir un token (vérif. email, reset, OAuth).
+  // Le flux calendrier porte son token dans le chemin → masqué.
+  const p = req.originalUrl.split('?')[0].replace(/^\/api\/cal\/.*/, '/api/cal/…');
+  console.log(`📨 ${req.method} ${p}`);
   next();
 };
 
@@ -329,8 +274,6 @@ function shuffleArray(array) {
 
 async function updateWordScore(userId, motId, isCorrect, quizType = 'pinyin') {
   try {
-    console.log(`🎯 updateWordScore - User:${userId}, Mot:${motId}, Correct:${isCorrect}, Type:${quizType}`);
-
     // Déterminer la colonne à mettre à jour : pinyin='score', caractères=
     // 'score_character', lecture (caractères→pinyin)='score_reading'.
     const scoreColumn = quizType === 'character' ? 'score_character'
@@ -345,8 +288,6 @@ async function updateWordScore(userId, motId, isCorrect, quizType = 'pinyin') {
 
     if (existing.rows.length === 0) {
       // Nouveau mot - initialiser les deux scores à 0
-      console.log(`➕ Nouveau mot ${motId} - Initialisation`);
-
       await pool.query(
         `INSERT INTO user_mots (user_id, mot_id, score, score_character, score_reading, nb_quiz, nb_correct)
          VALUES ($1, $2, 0, 0, 0, 0, 0)`,
@@ -377,8 +318,6 @@ async function updateWordScore(userId, motId, isCorrect, quizType = 'pinyin') {
       newScore = Math.max(0, currentScore - 15);
     }
 
-    console.log(`✏️ Mise à jour ${scoreColumn} mot ${motId}: ${currentScore} -> ${newScore} (${isCorrect ? '+20' : '-15'})`);
-
     // Mettre à jour uniquement la colonne concernée, et nb_quiz/nb_correct
     await pool.query(
       `UPDATE user_mots SET ${scoreColumn} = $1, nb_quiz = $2, nb_correct = $3 
@@ -386,7 +325,6 @@ async function updateWordScore(userId, motId, isCorrect, quizType = 'pinyin') {
       [newScore, newNbQuiz, newNbCorrect, userId, motId]
     );
 
-    console.log(`✅ Score mis à jour pour mot ${motId}`);
   } catch (error) {
     console.error('❌ Erreur updateWordScore:', error);
   }
@@ -490,9 +428,6 @@ module.exports = {
   isValidEmail,
 
   // Sessions
-  resilience,
-  repair, 
-  checker,
   security,
   reauth,
   

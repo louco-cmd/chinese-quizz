@@ -1351,7 +1351,7 @@ router.post('/api/m/teacher/lesson-recap', requireToken, requireTeacher, async (
 // Nécessite DAILY_API_KEY dans les env vars (dashboard.daily.co → Developers).
 // Fallback : meet.jit.si (lobby bloque sans JWT — à éviter en prod).
 const DAILY_API_KEY = process.env.DAILY_API_KEY;
-console.log('[daily] API key', DAILY_API_KEY ? `set (${DAILY_API_KEY.slice(0, 8)}…)` : 'NOT SET — falling back to Jitsi');
+console.log('[daily] API key', DAILY_API_KEY ? 'set' : 'NOT SET — falling back to Jitsi');
 
 // Nom de room déterministe et NON-DEVINABLE (HMAC de l'id du créneau).
 function lessonRoom(slotId) {

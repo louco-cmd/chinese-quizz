@@ -46,7 +46,9 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
   const hPad = width >= 992 ? 24 : 16;
 
   // Réglages préchargés depuis la page Compte → affichage immédiat, sans spinner.
-  const cachedSettings = getCachedSettings();
+  // Lu UNE fois : chaque getSettings() remplace le cache, le relire à chaque rendu
+  // relançait `load` en boucle (~8 requêtes/s tant que l'écran était ouvert).
+  const cachedSettings = useRef(getCachedSettings()).current;
   const [s, setS] = useState(cachedSettings);
   const [loading, setLoading] = useState(!cachedSettings);
   const [error, setError] = useState('');

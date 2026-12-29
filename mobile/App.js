@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, Pressable, ActivityIndicator, AppState, BackHandler, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { getToken, setToken, getMe, getUnseenEnvelopes, markEnvelopesSeen, completeTutorial, savePushToken, getPendingRef, setPendingRef, clearPendingRef, setUpgradeHandler, setCoinsHandler, setUnauthorizedHandler, getTrophies, markIgPromoSeen, getDailyQuiz, markPushOpened } from './src/api';
+import { getToken, setToken, getHeaderProfile, profileIsStale, getUnseenEnvelopes, markEnvelopesSeen, completeTutorial, savePushToken, getPendingRef, setPendingRef, clearPendingRef, setUpgradeHandler, setCoinsHandler, setUnauthorizedHandler, getTrophies, markIgPromoSeen, getDailyQuiz, markPushOpened } from './src/api';
 import { configurePurchases } from './src/purchases';
 import { registerForPush, configureNotificationHandler, addNotificationResponseListener } from './src/push';
 import { LangContext, makeT } from './src/i18n';
@@ -153,7 +153,7 @@ function App() {
     const session = boot.session;
     clearTimeout(boot.timer);
     try {
-      const me = await getMe();
+      const me = await getHeaderProfile();
       if (!me?.id) throw new Error('bad profile'); // Wi-Fi public : une page de connexion répond à la place du serveur
       if (session !== boot.session) return null; // déconnecté ou changé de compte entre-temps
       boot.fresh = true; boot.tries = 0;
@@ -209,7 +209,7 @@ function App() {
   // achat pack, enveloppe) → sinon le header reste souvent en retard.
   const refreshBalance = useCallback(() => {
     const session = boot.session;
-    getMe()
+    getHeaderProfile()
       .then((me) => setProfile((p) => (p && me?.id && session === boot.session ? { ...p, balance: me.balance, plan: me.plan, isPremium: me.isPremium } : p)))
       .catch(() => {});
   }, []);
@@ -237,8 +237,8 @@ function App() {
     } catch { /* silencieux */ }
   }, []);
 
-  // À chaque navigation (changement d'onglet) et au retour au premier plan.
-  useEffect(() => { if (authed) refreshBalance(); }, [tab, authed, refreshBalance]);
+  // Au changement d'onglet si le solde a pu bouger, et au retour au premier plan.
+  useEffect(() => { if (authed && profileIsStale()) refreshBalance(); }, [tab, authed, refreshBalance]);
   // Au boot (une fois connecté) : ramasse les trophées débloqués hors-session.
   useEffect(() => { if (authed) checkTrophies(); }, [authed, checkTrophies]);
 

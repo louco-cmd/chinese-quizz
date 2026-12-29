@@ -5,13 +5,11 @@ const { pool } = require('./database');
 
 // -------------------- Serialize / Deserialize DEBUG --------------------
 passport.serializeUser((user, done) => {
-  console.log('🔒 Sérialisation:', user.id);
   done(null, user.id);
 });
 
 passport.deserializeUser(async (id, done) => {
   try {
-    console.log('🔓 Désérialisation:', id);
     const res = await pool.query(
       "SELECT id, email, name, is_admin, country, tagline, quiz_direction, interface_lang, onboarding_done, ghost_mode, notifications_enabled, word_review_enabled, role FROM users WHERE id = $1",
       [id]
@@ -23,7 +21,6 @@ passport.deserializeUser(async (id, done) => {
     }
 
     const user = res.rows[0];
-    console.log('✅ Utilisateur chargé:', user.email);
     done(null, user);
     
   } catch (err) {
@@ -47,7 +44,6 @@ passport.use(new GoogleStrategy({
   async function(req, accessToken, refreshToken, profile, done) {
     const transaction = await pool.connect();
     try {
-      console.log("PROFILE GOOGLE :", profile);
       const { id, displayName, emails, photos } = profile;
       const email = emails[0].value;
 
@@ -66,7 +62,6 @@ passport.use(new GoogleStrategy({
 
       if (userRes.rows.length === 0) {
         // 🆕 NOUVEL UTILISATEUR - DONNER 200 PIÈCES
-        console.log('👤 Création nouveau utilisateur avec bonus de 350 pièces:', email);
         const newUser = await transaction.query(
           `INSERT INTO users (email, name, provider, provider_id, last_login, balance)
            VALUES ($1, $2, 'google', $3, NOW(), 350)  -- ✅ 350 pièces pour les nouveaux
@@ -97,7 +92,7 @@ passport.use(new GoogleStrategy({
 
       await transaction.query('COMMIT');
       
-      console.log('✅ Authentification réussie pour:', user.email, 'Balance:', user.balance);
+      console.log('✅ Authentification Google réussie, user', user.id);
       done(null, {
         id: user.id,
         email: user.email,

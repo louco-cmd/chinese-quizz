@@ -13,9 +13,6 @@ const rateLimit = require('express-rate-limit');
 const { passport, setupAuthRoutes } = require('./config/connexion');
 const {
   ensureAuth,
-  resilience,
-  repair,
-  checker,
   security,
   reauth,
   requestLogger,
@@ -187,6 +184,22 @@ if (process.env.SERVE_WEB_APP === 'true') {
 
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
+// L'API mobile s'authentifie par JWT : montée AVANT les sessions, sinon chaque appel
+// sans cookie écrivait une ligne dans la table `session` (et réveillait la base).
+app.use('/api', requestLogger);
+// Rate limit généreux sur les API JSON : bloque le scraping/abus sans gêner
+// l'usage normal (une page déclenche plusieurs fetch).
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Trop de requêtes, réessaie dans un instant' }
+});
+app.use('/api', apiLimiter);
+
+app.use("/", mobileRoutes); // API mobile (JWT) pour l'app React Native
+
 app.use(session({
   store: new PostgreSQLStore({
     pool: pool,
@@ -212,9 +225,6 @@ app.use(session({
 }));
 app.use('/auth', authLimiter);
 setupAuthRoutes(app);
-app.use(resilience);
-app.use(repair);
-app.use(checker);
 app.use(security);
 app.use(reauth);
 app.use(requestLogger);
@@ -436,18 +446,6 @@ app.use(async (req, res, next) => {
 }); */
 
 
-// Rate limit généreux sur les API JSON : bloque le scraping/abus sans gêner
-// l'usage normal (une page déclenche plusieurs fetch).
-const apiLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 200,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Trop de requêtes, réessaie dans un instant' }
-});
-app.use('/api', apiLimiter);
-
-app.use("/", mobileRoutes); // API mobile (JWT) pour l'app React Native
 
 
 // Connexion google
@@ -471,9 +469,6 @@ app.get("/auth/google/callback",
     keepSessionInfo: true // conserve session.pendingRef (parrainage) au login (passport ≥0.6 régénère la session)
   }),
   (req, res) => {
-    console.log("AUTH OK - USER :", req.user); // 👈 ajoute ça
-    console.log("📡 Passport callback déclenché");
-    console.log("➡️ URL callback reçue :", req.originalUrl);
     // Forcer la sauvegarde de la session AVANT redirection
     req.session.save((err) => {
       if (err) {
@@ -593,7 +588,7 @@ app.post('/auth/logout', (req, res) => {
     return res.json({ success: true, message: 'Already logged out' });
   }
 
-  console.log(`👋 Déconnexion de l'utilisateur: ${req.user?.email || 'Unknown'}`);
+  console.log(`👋 Déconnexion de l'utilisateur: ${req.user?.id || 'Unknown'}`);
 
   // Déconnexion avec Passport
   req.logout((err) => {
@@ -661,7 +656,6 @@ app.post('/auth/signup-basic', registerLimiter, async (req, res) => {
 
     // Génération et sauvegarde du token
     const token = generateToken();
-    console.log('🔑 Token généré :', token);
     await pool.query(
       `INSERT INTO email_verification_tokens (user_id, token, expires_at)
        VALUES ($1, $2, NOW() + INTERVAL '24 hours')`,
@@ -669,15 +663,14 @@ app.post('/auth/signup-basic', registerLimiter, async (req, res) => {
     );
     console.log('✅ Token inséré en base pour user', user.id);
 
-    console.log('📧 Envoi email à', user.email, 'avec token', token);
     // Tentative d'envoi d'email (ne doit jamais faire échouer la requête)
     let emailSent = false;
     try {
       await sendVerificationEmail(user.email, token);
       emailSent = true;
-      console.log(`✅ Email de vérification envoyé à ${user.email}`);
+      console.log(`✅ Email de vérification envoyé (user ${user.id})`);
     } catch (emailErr) {
-      console.error(`❌ Échec envoi email à ${user.email}:`, emailErr.message);
+      console.error(`❌ Échec envoi email (user ${user.id}):`, emailErr.message);
     }
 
     // Réponse toujours positive
@@ -703,7 +696,6 @@ app.post('/auth/signup-basic', registerLimiter, async (req, res) => {
 app.post('/auth/login-basic', async (req, res) => {
   try {
     const { email, password } = req.body;
-    console.log('📥 Tentative login pour', email);
 
     const result = await pool.query(
       'SELECT id, email, password_hash, email_verified, role, onboarding_done FROM users WHERE email = $1',
@@ -741,7 +733,6 @@ app.post('/auth/login-basic', async (req, res) => {
         return res.status(500).json({ error: 'Login failed' });
       }
 
-      console.log('✅ req.login réussi, utilisateur attaché. SessionID:', req.sessionID);
       // Vérifier que l'utilisateur est bien dans la session
       console.log('🔍 req.user après login:', req.user ? req.user.id : 'absent');
 
@@ -1311,7 +1302,7 @@ app.get('/subscribe', async (req, res) => {
       return res.status(500).send('Configuration Stripe manquante');
     }
 
-    console.log(`🎯 Création de session pour ${req.user.email}, plan: ${plan}`);
+    console.log(`🎯 Création de session pour user ${req.user.id}, plan: ${plan}`);
     console.log(`🌐 Base URL: ${baseUrl}`);
     // Récupérer le customer Stripe existant si l'utilisateur en a déjà un
     const existingSub = await pool.query(
@@ -1354,7 +1345,6 @@ app.get('/subscribe', async (req, res) => {
     }
 
     console.log('✅ Stripe session created:', session.id);
-    console.log('🔗 URL de checkout:', session.url);
 
     // REDIRIGER vers l'URL de checkout !!!
     res.redirect(session.url);
@@ -1596,8 +1586,6 @@ app.get('/check-subscription-dates', ensureAuth, async (req, res) => {
 app.post('/webhook',
   async (req, res) => {
     console.log('=== WEBHOOK REÇU ===');
-    console.log('Headers:', JSON.stringify(req.headers, null, 2));
-    console.log('Body length:', req.body.length);
 
     const sig = req.headers['stripe-signature'];
 
@@ -1608,9 +1596,6 @@ app.post('/webhook',
 
     let event;
     try {
-      // Log le body pour vérification
-      console.log('📝 Body (preview):', req.body.toString().substring(0, 500));
-
       event = stripe.webhooks.constructEvent(
         req.body,
         sig,
@@ -1618,11 +1603,9 @@ app.post('/webhook',
       );
 
       console.log(`✅ Signature OK: ${event.type} (${event.id})`);
-      console.log('📦 Event data:', JSON.stringify(event.data.object, null, 2));
 
     } catch (err) {
       console.error('❌ Erreur signature:', err.message);
-      console.error('🔍 Erreur complète:', err);
       return res.status(400).send(`Webhook Error: ${err.message}`);
     }
 
@@ -1784,8 +1767,8 @@ async function handleCheckoutSessionCompleted(session) {
     }
     if (!userId) {
       // Échec BRUYANT : on ne peut pas laisser un paiement sans compte crédité.
-      console.error('🚨 [checkout] PAIEMENT NON CRÉDITÉ — user introuvable. session=%s metadata=%j email=%s customer=%s subscription=%s',
-        session.id, session.metadata, session.customer_email || session.customer_details?.email, session.customer, session.subscription);
+      console.error('🚨 [checkout] PAIEMENT NON CRÉDITÉ — user introuvable. session=%s metadata=%j customer=%s subscription=%s',
+        session.id, session.metadata, session.customer, session.subscription);
       return;
     }
     console.log('👤 [checkout] User ID:', userId);
@@ -1883,8 +1866,8 @@ async function handleTeacherProCheckout(session) {
     console.log('💳 [teacher_pro] checkout:', session.id);
     const userId = await resolveTeacherUserId(session);
     if (!userId) {
-      console.error('🚨 [teacher_pro checkout] PAIEMENT NON CRÉDITÉ — user introuvable. session=%s metadata=%j email=%s',
-        session.id, session.metadata, session.customer_email || session.customer_details?.email);
+      console.error('🚨 [teacher_pro checkout] PAIEMENT NON CRÉDITÉ — user introuvable. session=%s metadata=%j',
+        session.id, session.metadata);
       return;
     }
     if (session.subscription) {
@@ -2243,6 +2226,17 @@ async function expireFinishedSubscriptions() {
 
 // Toutes les 6 h (évite de réveiller le compute Neon 24×/jour pour rien).
 setInterval(expireFinishedSubscriptions, 6 * 60 * 60 * 1000);
+
+// Sessions web expirées : ménage groupé avec les tâches de 6 h, et peu après le démarrage
+// (la base est déjà réveillée). Le ménage automatique du store reste coupé : trop fréquent.
+async function pruneExpiredSessions() {
+  try {
+    const { rowCount } = await pool.query('DELETE FROM session WHERE expire < NOW()');
+    if (rowCount) console.log(`🧹 ${rowCount} session(s) expirée(s) supprimée(s).`);
+  } catch (e) { console.error('pruneExpiredSessions:', e.message); }
+}
+setInterval(pruneExpiredSessions, 6 * 60 * 60 * 1000);
+setTimeout(pruneExpiredSessions, 60 * 1000).unref();
 
 // ==========================================
 // 🔄 SYNCHRONISATION STRIPE

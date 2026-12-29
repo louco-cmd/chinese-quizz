@@ -18,7 +18,7 @@ async function sendEmail({ to, subject, html }) {
       throw error;
     }
 
-    console.log(`📧 Email envoyé à ${to}: ${data.id}`);
+    console.log(`📧 Email envoyé: ${data.id}`);
     return data;
   } catch (error) {
     console.error('💥 Erreur envoi email:', error);

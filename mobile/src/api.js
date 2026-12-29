@@ -177,8 +177,9 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
     // (achat, création de pack, envoi de coins…).
     if (method === 'GET') {
       try { ({ res, data } = await doFetch()); } catch (e2) { throw offlineError(e2); }
-    } else throw offlineError(e);
+    } else { profileAt = 0; throw offlineError(e); } // l'écriture a pu passer malgré la coupure
   }
+  if (method !== 'GET') profileAt = 0;
   if (!res.ok) {
     // Token mort sur une requête authentifiée → purge + logout global. Les
     // endpoints de login/register passent `auth:false` : leurs 401 (mauvais
@@ -258,8 +259,25 @@ export const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID
 export const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
   || '722514557052-iu88tafpkm7tef0a1njda1053bf8dtg2.apps.googleusercontent.com';
 
-export function getMe() {
-  return request('/api/m/me');
+// Le solde change après une écriture (quiz, achat, capture…) ou côté serveur (duel, enveloppe).
+// On ne recharge donc le profil au changement d'onglet que s'il a pu bouger.
+const PROFILE_MAX_AGE_MS = 3 * 60 * 1000;
+let profileAt = 0; // 0 = à recharger
+export function profileIsStale() { return Date.now() - profileAt > PROFILE_MAX_AGE_MS; }
+
+export function getMe() { return request('/api/m/me'); }
+
+// Réservé à App.js, qui met à jour le solde de l'en-tête : les écrans qui lisent le profil
+// pour eux passent par getMe(), sinon ils feraient croire que l'en-tête est à jour.
+export async function getHeaderProfile() {
+  const at = Date.now();
+  profileAt = at; // posé au départ : une écriture PENDANT la lecture le remet à 0
+  try {
+    return await getMe();
+  } catch (e) {
+    if (profileAt === at) profileAt = 0;
+    throw e;
+  }
 }
 
 // ── Plateforme professeur (JWT) ──────────────────────────────────────────────
@@ -415,8 +433,10 @@ let _collectionCache = null; // { data, ts }
 const COLLECTION_TTL_MS = 90 * 1000;
 export function invalidateCollection() { _collectionCache = null; }
 // Trophées : catalogue + progression + déblocage/crédit (calculé serveur).
-export function getTrophies() {
-  return request('/api/m/trophies');
+export async function getTrophies() {
+  const d = await request('/api/m/trophies');
+  if (d?.newlyUnlocked?.length) profileAt = 0; // la lecture débloque et crédite
+  return d;
 }
 
 // Drawer « suivez-nous sur Instagram » : marque comme vu (1×/user).
