@@ -182,7 +182,7 @@ const LANG_CATALOG = {
 };
 
 // Langues apprenables = celles ENREGISTRÉES (table languages, alimentée par le
-// listener/trigger) ET ayant du contenu. Cache rafraîchi au boot + périodiquement
+// listener/trigger) ET ayant du contenu. Cache rafraîchi au boot + à la demande
 // → la validation devient réactive à l'ajout d'une langue, sans redéploiement.
 let LEARNABLE_LANGS = ['zh', 'en', 'fr'];
 async function refreshLearnableLangs() {
@@ -194,11 +194,11 @@ async function refreshLearnableLangs() {
     if (rows.length) LEARNABLE_LANGS = rows.map((r) => r.code);
   } catch { /* table pas encore prête (premier boot) → garde le fallback */ }
 }
-// Rafraîchit toutes les 5 min (capte une nouvelle langue sans redémarrage).
-setInterval(refreshLearnableLangs, 5 * 60 * 1000).unref?.();
+// Au boot, puis à la demande (ensureLearnable). PAS de setInterval : Neon s'endort après
+// 5 min sans requête, un rafraîchissement périodique tenait la base éveillée 24h/24.
 refreshLearnableLangs();
 // Valide des codes langue en se ré-alignant sur la base en cas de miss : le cache
-// LEARNABLE_LANGS peut avoir jusqu'à 5 min de retard sur /api/m/languages (fraîche),
+// LEARNABLE_LANGS peut être en retard sur /api/m/languages (fraîche),
 // donc une langue tout juste ajoutée serait rejetée à tort → on rafraîchit et on
 // re-teste avant de conclure. Garantit aussi que resolveCourseLangs voit le code
 // (sinon il retomberait sur zh/en).

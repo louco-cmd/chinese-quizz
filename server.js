@@ -2469,7 +2469,8 @@ const nameOr = (n) => n || 'your opponent';
 // ── RAIL B Phase 3 : reversement escrow des cours payants terminés (horaire) ──
 // Transfère au prof sa part (prix × (1 − commission)) pour chaque cours payant
 // passé où il s'est présenté (reward_given). Idempotent, retries automatiques.
-cron.schedule('15 * * * *', async () => {
+// À h:00 comme le quiz du soir : un seul réveil de la base par heure.
+cron.schedule('0 * * * *', async () => {
   try { await processDuePayouts(); }
   catch (e) { console.error('[payouts cron]', e.message); }
 });
