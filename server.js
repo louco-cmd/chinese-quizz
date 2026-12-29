@@ -29,7 +29,7 @@ const {
 } = require('./middleware/index');
 const { COUNTRY_TZ, DEFAULT_TZ } = require('./lib/countryTimezones');
 const { forfeitDuel } = require('./lib/duelForfeit');
-const { sendPasswordResetEmail, sendVerificationEmail, sendReengagementEmail } = require('./middleware/mail.service');
+const { sendPasswordResetEmail, sendVerificationEmail } = require('./middleware/mail.service');
 const { initVapid, sendPushToUser, sendExpoPush } = require('./middleware/push.service');
 initVapid();
 const cron = require('node-cron');
@@ -2293,30 +2293,6 @@ async function syncStripeSubscriptions() {
 
 // Toutes les 6 h (évite de réveiller le compute Neon 24×/jour pour rien).
 setInterval(syncStripeSubscriptions, 6 * 60 * 60 * 1000);
-
-// ── Relance "long time no see" : email aux inactifs (14 j), 1x par absence ───
-cron.schedule('0 10 * * *', async () => {
-  try {
-    const { rows: users } = await pool.query(`
-      SELECT id, email, name FROM users
-      WHERE email IS NOT NULL
-        AND last_login IS NOT NULL
-        AND last_login <= NOW() - INTERVAL '14 days'
-        AND (reengage_emailed_at IS NULL OR reengage_emailed_at < last_login)
-      ORDER BY last_login ASC
-      LIMIT 200
-    `);
-    for (const u of users) {
-      try {
-        await sendReengagementEmail(u.email, u.name);
-        await pool.query('UPDATE users SET reengage_emailed_at = NOW() WHERE id = $1', [u.id]);
-      } catch (e) { console.error('[Reengage] email failed for', u.id, e.message); }
-    }
-    if (users.length) console.log(`📧 Reengagement: ${users.length} email(s) envoyés.`);
-  } catch (err) {
-    console.error('[Reengage cron] Erreur:', err.message);
-  }
-});
 
 // ── Relance PUSH "reviens sur Jiayou" : notif native aux inactifs ────────────
 // Deux paliers par période d'inactivité, sans spam : tier 1 dès 2 j, tier 2 vers
