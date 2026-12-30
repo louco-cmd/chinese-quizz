@@ -16,6 +16,7 @@ import Feet from '../components/Feet';
 import { searchWords, captureWord, createWord, getPinyin, getTranslation, getMe } from '../api';
 import { langMeta, isZhLearning } from '../langs';
 import { useHomeIntro, softRise } from '../components/HomeIntro';
+import CardCarousel from '../components/CardCarousel';
 import CaptureFly from '../components/CaptureFly';
 import { centerIn } from '../measureNode';
 import { feedbackSuccess } from '../quizFeedback';
@@ -30,8 +31,6 @@ const titleChar = {
 
 const CARD_W = 260;   // grande carte "glass" (overlay plein écran flouté)
 const CARD_H = 380;    // format portrait qui incite au scroll
-const CARD_GAP = 16;
-const ITEM_W = CARD_W + CARD_GAP;
 
 // Perfect match sur n'importe quel champ (chinois / anglais / pinyin sans tons)
 function normPinyin(s) {
@@ -147,33 +146,8 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
     });
   }
 
-  // Carrousel ancré
-  const scrollX = useRef(new Animated.Value(0)).current;
-  const carouselRef = useRef(null);
-  // Flèches de navigation (surtout utile en desktop/web : le scroll latéral n'est
-  // pas intuitif à la souris). On scrolle d'une carte à gauche/droite.
-  const scrollToIndex = (i) => {
-    const max = results.length; // le dernier index est la carte "Create a new word"
-    const clamped = Math.max(0, Math.min(i, max));
-    carouselRef.current?.scrollTo({ x: clamped * ITEM_W, animated: true });
-  };
-  // Reflet de lumière : rejoué chaque fois que la carte centrée change. On écoute
-  // scrollX (fiable web ET natif) plutôt que onMomentumScrollEnd, peu fiable sur web.
-  const [activeIndex, setActiveIndex] = useState(0);
-  const shine = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    let last = -1;
-    const id = scrollX.addListener(({ value }) => {
-      const i = Math.round(value / ITEM_W);
-      if (i !== last) {
-        last = i;
-        setActiveIndex(i);
-        shine.setValue(0);
-        Animated.timing(shine, { toValue: 1, duration: 650, useNativeDriver: true }).start();
-      }
-    });
-    return () => scrollX.removeListener(id);
-  }, [scrollX, shine]);
+  // Carte regardée : retrouvée au retour de l'éditeur.
+  const lastCard = useRef(0);
 
   // Logo flottant (comme l'animation logoFloat de l'EJS)
   const float = useRef(new Animated.Value(0)).current;
@@ -211,7 +185,7 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
       setResults(rows);
       veil.setValue(1);
       setShowResults(true);
-      scrollX.setValue(0);
+      lastCard.current = 0;
     } catch (e) {
       setError(e.message || 'Search error');
     } finally {
@@ -356,9 +330,6 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
       setSaving(false);
     }
   }
-
-  // Overlay plein écran → padding pour centrer la 1re / dernière carte du carrousel.
-  const sidePad = Math.max(16, (screenW - CARD_W) / 2);
 
   // Tap hors de la barre → blur. Uniquement en natif : sur web, le navigateur
   // gère déjà le blur au clic extérieur, et un Pressable capterait le focus
@@ -568,108 +539,56 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
               </View>
 
 
-              {/* Carrousel de grandes cartes. */}
-              <Animated.ScrollView
-                  ref={carouselRef}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  snapToInterval={ITEM_W}
-                  snapToAlignment="center"
-                  decelerationRate="normal"
-                  scrollEventThrottle={16}
-                  onScroll={Animated.event(
-                    [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-                    { useNativeDriver: true }
-                  )}
-                  contentContainerStyle={{ paddingVertical: 12, gap: CARD_GAP, alignItems: 'center' }}
-                >
-                  {/* Spacer de tête : centre la 1re carte ET ferme l'overlay si on tape
-                      le flou à gauche des cartes (le ScrollView capte ces taps, donc le
-                      backdrop plein écran derrière ne les reçoit pas). */}
-                  <Pressable
-                    onPress={() => setShowResults(false)}
-                    style={{ width: Math.max(0, sidePad - CARD_GAP), height: CARD_H }}
-                  />
-
-                  {results.map((w, i) => {
-                    // Une carte = un SENS (w.id × w.meaning_id) → clé par sens.
-                    const key = `${w.id}:${w.meaning_id}`;
-                    // Onboarding : toujours capturable (on ignore w.owned) — capturer
-                    // est la porte de sortie, même si le mot est déjà possédé.
-                    const owned = onboarding ? captured[key] === true : (w.owned || captured[key] === true);
-                    const st = captured[key];
-                    // Ancrage : la carte centrée est nette et grande, les voisines rétrécies
-                    const inputRange = [(i - 1) * ITEM_W, i * ITEM_W, (i + 1) * ITEM_W];
-                    const scale = scrollX.interpolate({ inputRange, outputRange: [0.9, 1, 0.9], extrapolate: 'clamp' });
-                    // Pas de "grisé" sur les voisines (ni sur les mots déjà possédés) :
-                    // on garde un fort contraste, seule la taille distingue la carte active.
-                    const opacity = scrollX.interpolate({ inputRange, outputRange: [0.9, 1, 0.9], extrapolate: 'clamp' });
+              {/* Paquet de cartes ; la dernière sert à créer un mot (masquée en onboarding :
+                  une seule carte curée). */}
+              <CardCarousel
+                count={results.length + (onboarding ? 0 : 1)}
+                size={{ w: CARD_W, h: CARD_H }}
+                first={lastCard.current}
+                onIndex={(i) => { lastCard.current = i; }}
+                onClose={() => setShowResults(false)}
+                hidden={(i) => !!fly && fly.word === results[i]}
+                slotRef={(i, el) => { const w = results[i]; if (w) cardRefs.current[`${w.id}:${w.meaning_id}`] = el; }}
+                renderCard={(i, { shine }) => {
+                  const w = results[i];
+                  if (!w) {
                     return (
-                      <Animated.View key={key} ref={(el) => { cardRefs.current[key] = el; }} collapsable={false} style={{ transform: [{ scale }], opacity: fly?.word === w ? 0 : opacity }}>
-                        <BoosterCard
-                          w={w}
-                          exact={!onboarding && isExact(w, term)}
-                          owned={owned}
-                          capturing={st === 'loading'}
-                          onCapture={() => capture(w.id, w.meaning_id)}
-                          onEdit={() => openEdit(w)}
-                          shine={i === activeIndex ? shine : null}
-                          isZh={isZh}
-                          hideEdit={onboarding}
-                        />
-                      </Animated.View>
+                      <Pressable
+                        onPress={openCreate}
+                        style={{
+                          width: CARD_W, height: CARD_H, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
+                          borderWidth: 2, borderStyle: 'dashed', borderColor: '#c9b8ec', backgroundColor: '#faf8ff',
+                        }}
+                      >
+                        <Ionicons name="add-circle" size={46} color="#6f42c1" />
+                        <Text style={{ color: '#6f42c1', fontWeight: '700', fontSize: 16, marginTop: 10, textAlign: 'center' }} numberOfLines={2}>
+                          {results.length === 0 ? 'Add this word to the base' : 'Create a new word'}
+                        </Text>
+                        <Text style={{ color: '#9a7fd0', fontSize: 13, fontWeight: '600', marginTop: 6, textAlign: 'center', paddingHorizontal: 16 }}>
+                          {results.length === 0 ? 'Jiayou never heard about it' : 'and share it with Jiaworld'}
+                        </Text>
+                      </Pressable>
                     );
-                  })}
-
-                  {/* Création d'un nouveau mot — masquée en onboarding (résultat curé). */}
-                  {!onboarding ? (
-                  <Pressable
-                    onPress={openCreate}
-                    style={{
-                      width: CARD_W, borderRadius: 24, minHeight: CARD_H, alignItems: 'center', justifyContent: 'center',
-                      borderWidth: 2, borderStyle: 'dashed', borderColor: '#c9b8ec', backgroundColor: 'rgba(250,248,255,0.85)',
-                    }}
-                  >
-                    <Ionicons name="add-circle" size={46} color="#6f42c1" />
-                    <Text style={{ color: '#6f42c1', fontWeight: '700', fontSize: 16, marginTop: 10, textAlign: 'center' }} numberOfLines={2}>
-                      {results.length === 0 ? 'Add this word to the base' : 'Create a new word'}
-                    </Text>
-                    <Text style={{ color: '#9a7fd0', fontSize: 13, fontWeight: '600', marginTop: 6, textAlign: 'center', paddingHorizontal: 16 }}>
-                      {results.length === 0 ? 'Jiayou never heard about it' : 'and share it with Jiaworld'}
-                    </Text>
-                  </Pressable>
-                  ) : null}
-
-                  {/* Spacer de queue : symétrique, ferme aussi l'overlay (flou à droite). */}
-                  <Pressable
-                    onPress={() => setShowResults(false)}
-                    style={{ width: Math.max(0, sidePad - CARD_GAP), height: CARD_H }}
-                  />
-                </Animated.ScrollView>
-
-              {/* Navigation : flèches cliquables (desktop) + indication swipe (mobile).
-                  Masquée en onboarding (une seule carte curée). */}
-              {results.length > 0 && !onboarding ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, marginTop: 14 }}>
-                  <Pressable
-                    onPress={() => scrollToIndex(activeIndex - 1)}
-                    disabled={activeIndex <= 0}
-                    hitSlop={8}
-                    style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', opacity: activeIndex <= 0 ? 0.3 : 1 }}
-                  >
-                    <Ionicons name="chevron-back" size={24} color="#fff" />
-                  </Pressable>
-                  <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600' }}>swipe to browse</Text>
-                  <Pressable
-                    onPress={() => scrollToIndex(activeIndex + 1)}
-                    disabled={activeIndex >= results.length}
-                    hitSlop={8}
-                    style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', opacity: activeIndex >= results.length ? 0.3 : 1 }}
-                  >
-                    <Ionicons name="chevron-forward" size={24} color="#fff" />
-                  </Pressable>
-                </View>
-              ) : null}
+                  }
+                  // Une carte = un SENS (w.id × w.meaning_id).
+                  const st = captured[`${w.id}:${w.meaning_id}`];
+                  return (
+                    <BoosterCard
+                      w={w}
+                      exact={!onboarding && isExact(w, term)}
+                      // Onboarding : toujours capturable (on ignore w.owned) — capturer est
+                      // la porte de sortie, même si le mot est déjà possédé.
+                      owned={st === true || (!onboarding && w.owned)}
+                      capturing={st === 'loading'}
+                      onCapture={() => capture(w.id, w.meaning_id)}
+                      onEdit={() => openEdit(w)}
+                      shine={shine}
+                      isZh={isZh}
+                      hideEdit={onboarding}
+                    />
+                  );
+                }}
+              />
             </View>
           )}
 
@@ -864,7 +783,7 @@ function BoosterCard({ w, exact, owned, capturing, onCapture, onEdit, shine, isZ
       {/* Conteneur qui CLIPPE : contient le contenu + le reflet. */}
       <View
         style={{
-          width: CARD_W, minHeight: CARD_H, borderRadius: 24, padding: 22, paddingTop: 26, overflow: 'hidden', backgroundColor: '#f4f7ff',
+          width: CARD_W, height: CARD_H, borderRadius: 24, padding: 22, paddingTop: 26, overflow: 'hidden', backgroundColor: '#f4f7ff',
           borderWidth: exact ? 1.5 : 1, borderColor: exact ? COLORS.jiayou : '#e3e8f7',
         }}
       >
@@ -889,10 +808,10 @@ function BoosterCard({ w, exact, owned, capturing, onCapture, onEdit, shine, isZ
         {isZh ? (
           <>
             <Text style={{ color: '#6c757d', fontSize: 18, marginTop: 10 }}>{w.pinyin}</Text>
-            <Text style={{ color: '#1a1a2e', fontWeight: '600', fontSize: 16, marginTop: 6, textAlign: 'center' }}>{w.english}</Text>
+            <Text numberOfLines={5} style={{ color: '#1a1a2e', fontWeight: '600', fontSize: 16, marginTop: 6, textAlign: 'center' }}>{w.english}</Text>
           </>
         ) : (
-          <Text style={{ color: '#1a1a2e', fontWeight: '700', fontSize: 20, marginTop: 12, textAlign: 'center' }}>{w.english}</Text>
+          <Text numberOfLines={4} style={{ color: '#1a1a2e', fontWeight: '700', fontSize: 20, marginTop: 12, textAlign: 'center' }}>{w.english}</Text>
         )}
         <Text style={{ color: '#adb5bd', fontSize: 12, marginTop: 10 }}>
           {w.dictionary ? 'Dictionary' : (w.owner_count || 0) > 0 ? `${w.owner_count} user${w.owner_count === 1 ? '' : 's'}` : ' '}
