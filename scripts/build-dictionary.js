@@ -10,9 +10,10 @@ const zlib = require('zlib');
 const DATA = path.join(__dirname, '..', 'data');
 const HAN = '[\\u3400-\\u9fff\\uf900-\\ufaff]';
 const HEAD = new RegExp(`^${HAN}{1,8}$`);
+// Gardés, mais notés au plus bas : ils ne passent jamais devant un mot courant.
 const VULGAR = /\b(vulgar|derog|offensive|taboo|fuck\w*|cunt|shit|penis|dick|cock|pussy|vagina|whore|slut|bitch|masturbat\w*|orgasm|semen|ejaculat\w*|porn\w*|nigger|chink|fellatio|cunnilingus|blowjob|anal sex|oral sex|sexual intercourse|have sex|prostitut\w*|genital\w*|erection|brothel)\b/i;
 const RARE = /\((literary|old|archaic|dialect|bird species of China|Cantonese|HK|historical|arch\.|classical|neologism|Tw)\b|\bold variant|\bdialect\b|\bdynasty\b|\bBuddhis|\bTaiwan\b|\(TCM\)|\((chemistry|geology|botany|zoology|linguistics|astronomy|math\.|physics|biology|electronics)\)/i;
-const DROP = /\bsurname\b|\(as in |flat chest|^CL:|Kangxi radical|radical in Chinese|\b(Taiwan|also|old|Cantonese|Japanese|coll\.|Beijing) pr\.|^also written|^also called|^also transliterated|variant of|^used in |^classifier|^abbr\. (for|of)|^abbreviation|^equivalent (to|of)|^same as|^cf\.? /i;
+const DROP = /\bsurname\b|\(as in |^CL:|Kangxi radical|radical in Chinese|\b(Taiwan|also|old|Cantonese|Japanese|coll\.|Beijing) pr\.|^also written|^also called|^also transliterated|variant of|^used in |^classifier|^abbr\. (for|of)|^abbreviation|^equivalent (to|of)|^same as|^cf\.? /i;
 
 const lines = zlib.gunzipSync(fs.readFileSync(path.join(DATA, 'cedict.txt.gz'))).toString('utf8').split(/\r?\n/);
 const raw = new Map(); // mot → [{ py, senses }]
@@ -82,13 +83,12 @@ function usage(w, e) {
 
 const out = []; let vulgar = 0;
 for (const w of raw.keys()) {
-  if (raw.get(w).some((r) => r.senses.some((s) => VULGAR.test(s)))) { vulgar++; continue; }
   const e = entry(w); if (!e) continue;
-  if (e.senses.some((s) => VULGAR.test(s))) { vulgar++; continue; }
+  const crude = e.all.some((s) => VULGAR.test(s)); if (crude) vulgar++;
   const py = e.py.replace(/u:/g, 'v').replace(/[^A-Za-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
-  out.push([w, py, usage(w, e), e.senses.join('; ')]);
+  out.push([w, py, crude ? Math.min(2, usage(w, e)) : usage(w, e), e.senses.join('; ')]);
 }
 out.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 const head = `# Adapted from CC-CEDICT (MDBG, https://cc-cedict.org), ${(/date=(\S+)/.exec(lines.slice(0, 40).join(' ')) || [])[1] || ''}. Licence: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/. Changes: simplified headwords only, shortened English senses, usage score added.`;
 fs.writeFileSync(path.join(DATA, 'dictionary.txt.gz'), zlib.gzipSync([head, ...[0, 1, 2, 3].map((k) => out.map((r) => r[k]).join('\n'))].join('\n===\n'), { level: 9 }));
-console.log(`${out.length} mots (${vulgar} écartés car vulgaires), ${Math.round(fs.statSync(path.join(DATA, 'dictionary.txt.gz')).size / 1024)} Ko`);
+console.log(`${out.length} mots (${vulgar} vulgaires, classés en dernier), ${Math.round(fs.statSync(path.join(DATA, 'dictionary.txt.gz')).size / 1024)} Ko`);
