@@ -48,7 +48,7 @@ function isChinese(s) {
   return /[一-鿿]/.test(s || '');
 }
 
-export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQuery = '', subtitle, helper, foundLabel, hint, onboarding = false }) {
+export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQuery = '', subtitle, helper, foundLabel, hint, onboarding = false, spoken = null, onSpoken, onVoiceBlocked }) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [fontsLoaded] = useFonts({ LaBelleAurore_400Regular });
@@ -171,12 +171,32 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
   const term = q.trim();
 
   async function run() {
-    if (!term) return;
+    if (term) await search(() => searchWords(term).then((d) => d.results || []));
+  }
+
+  // Mot dit au chat. En chinois, l'oreille du téléphone hésite entre homophones (是 / 事) :
+  // on ajoute donc les mots qui se prononcent pareil derrière ceux qu'il a écrits.
+  async function runVoice(said, lang) {
+    setQ(said);
+    await search(async () => {
+      const list = (await searchWords(said)).results || [];
+      if (lang !== 'zh' || !isChinese(said) || said.length > 4) return list;
+      const near = await getPinyin(said).then((d) => (d.pinyin ? searchWords(d.pinyin) : null)).catch(() => null);
+      const seen = new Set(list.map((w) => `${w.id}:${w.meaning_id}`));
+      const exact = list.filter((w) => w.chinese === said); const rest = list.filter((w) => w.chinese !== said);
+      return [...exact, ...(near?.results || []).filter((w) => !seen.has(`${w.id}:${w.meaning_id}`)), ...rest].slice(0, 12);
+    });
+  }
+
+  // `spoken` : { word, lang }, mot dit au chat (cf. VoiceCat), consommé aussitôt.
+  useEffect(() => { if (spoken) { onSpoken?.(); runVoice(spoken.word, spoken.lang); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [spoken]);
+  useEffect(() => { onVoiceBlocked?.(showResults || loading); return () => onVoiceBlocked?.(false); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [showResults, loading]);
+
+  async function search(find) {
     setError('');
     setLoading(true);
     try {
-      const d = await searchWords(term);
-      let rows = d.results || [];
+      let rows = await find();
       if (onboarding) {
         // Curé : on ne garde que « 你好 » (nihao), carte unique toujours capturable.
         const only = rows.filter((w) => w.chinese === '你好' || isExact(w, '你好') || isExact(w, 'nihao'));

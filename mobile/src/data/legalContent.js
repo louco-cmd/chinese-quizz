@@ -1,3 +1,5 @@
+import { VOICE_SEARCH } from '../features';
+
 // Contenu de la page Legal & Privacy (fidèle à views/legal.ejs).
 // Blocs : label | h2 | h3 | p | ul | note | table.
 export const LEGAL_UPDATED = 'August 7, 2026';
@@ -140,6 +142,7 @@ export const LEGAL_BLOCKS = [
   { t: 'table', head: ['Provider', 'Purpose', 'Privacy Policy'], rows: [
     ['Google (OAuth)', 'Authentication — we receive your email and name from Google when you sign in', 'policies.google.com/privacy'],
     ['Stripe', 'Payment processing — handles your card data securely (PCI-DSS Level 1)', 'stripe.com/privacy'],
+    ...(VOICE_SEARCH ? [['Apple / Google (or your browser) speech recognition', 'Optional voice search — only while you hold the cat, your voice is turned into text by your device’s speech service, which may process it on its servers. We never receive or store the audio, only the resulting word as a search', 'apple.com/legal/privacy — policies.google.com/privacy']] : []),
     ['Hosting / Cloud', 'Server and database infrastructure (data may be processed in the EU or US under Standard Contractual Clauses)', 'Available on request'],
   ] },
   { t: 'p', text: 'We do not sell, rent, or share your personal data with third parties for marketing purposes.' },

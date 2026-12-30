@@ -15,6 +15,7 @@ initSentry();
 import useKeyboardOpen from './src/useKeyboardOpen';
 import Header from './src/components/Header';
 import VerifyEmailBanner from './src/components/VerifyEmailBanner';
+import { VOICE_SEARCH } from './src/features';
 import TabBar from './src/components/TabBar';
 import LoginScreen from './src/screens/LoginScreen';
 import TeachersScreen from './src/screens/TeachersScreen';
@@ -62,6 +63,9 @@ import BottomSheet from './src/ui/BottomSheet';
 import { askState, snooze } from './src/notifAsk';
 import Coachmarks from './src/components/Coachmarks';
 import VideoCallScreen from './src/screens/VideoCallScreen';
+
+// Recherche à la voix : en sommeil, chargée seulement si on l'ouvre (cf. features.js).
+const Voice = VOICE_SEARCH ? require('./src/components/VoiceCat') : null;
 
 function App() {
   const [ready, setReady] = useState(false);
@@ -114,6 +118,8 @@ function App() {
   // Web mobile : le clavier réduit la zone visible et la TabBar recouvrirait le
   // bas du contenu (champ de réponse du quiz…) → on la masque le temps de la saisie.
   const kbOpen = useKeyboardOpen();
+  const [spoken, setSpoken] = useState(null);          // mot dit au chat → cherché par l'accueil
+  const [voiceBlocked, setVoiceBlocked] = useState(false); // résultats déjà à l'écran
 
   // Paywall global : toute réponse API portant `upgradeRequired` (limites du plan
   // gratuit : mots, duels, quiz, packs…) ouvre la popup « Go Premium », au-dessus
@@ -497,7 +503,7 @@ function App() {
       case 'myteacher': return <MyTeacherScreen teacherId={teacherView?.teacher_id || teacherView?.id} teacherName={teacherView?.name} onBack={() => setTab('settings')} onVideoCall={setVideoCallLesson} />;
       case 'messages': return <MessagesScreen onBack={() => setTab('settings')} initialConvId={msgConvId} onInitialConsumed={() => setMsgConvId(null)} underTabBar />;
       case 'collection': return <CollectionScreen onNavigate={setTab} onOpenCredits={() => { setBankReturn('collection'); setTab('credits'); }} />;
-      case 'add': return <AddWordScreen onBalanceChanged={refreshBalance} onCaptured={() => setCapturedCount((n) => n + 1)} />;
+      case 'add': return <AddWordScreen spoken={spoken} onSpoken={() => setSpoken(null)} onVoiceBlocked={setVoiceBlocked} onBalanceChanged={refreshBalance} onCaptured={() => setCapturedCount((n) => n + 1)} />;
       case 'quiz': return <QuizScreen onOpenStore={() => { setBankReturn('quiz'); setTab('store'); }} onCapture={() => setTab('add')} initialPack={quizPack} onInitialConsumed={() => setQuizPack(null)} initialQuizIds={dailyQuizIds} onInitialQuizConsumed={() => setDailyQuizIds(null)} onBalanceChanged={refreshBalance} onNavigate={setTab} onActivityDone={checkTrophies} />;
       case 'duels': return <DuelsScreen onDefeat={setDuelDefeat} emailVerified={profile?.emailVerified} onCapture={() => setTab('add')} onOpenStore={() => { setBankReturn('duels'); setTab('store'); }} initialDetailDuelId={duelDeepLink} onDeepLinkConsumed={() => setDuelDeepLink(null)} onActivityDone={checkTrophies} />;
       case 'account': return <AccountScreen onLogout={logout} onNavigate={setTab} onStartQuiz={startPackQuiz} onOpenTrophies={() => { setBankReturn('account'); setTab('trophies'); }} onVideoCall={setVideoCallLesson} />;
@@ -633,6 +639,7 @@ function App() {
         {/* Rappel non bloquant de vérification d'email (masqué si vérifié / OAuth). */}
         {profile && profile.emailVerified === false ? <VerifyEmailBanner /> : null}
         <View className="flex-1">{renderScreen()}</View>
+        {Voice && tab === 'add' ? <Voice.VoiceStage /> : null}
         {/* Barre masquée au clavier et sur les pages secondaires plein écran
             (réglages, abonnement). Fondu coupé sur Add Word (fond dégradé). */}
         {/* On masque la barre au clavier UNIQUEMENT là où un champ est en bas
@@ -646,6 +653,10 @@ function App() {
           // champ de recherche (surtout en web mobile) et gêne la saisie.
           <TabBar active={tab} onChange={setTab} showChar={tab === 'add' && !kbOpen} captured={capturedCount} />
         )}
+        {/* Le chat écoute : rester appuyé, glisser vers une langue, parler, relâcher. */}
+        {Voice && tab === 'add' && !kbOpen && !voiceBlocked && !showCoachmarks ? (
+          <Voice.default langs={[profile?.native_lang || 'en', profile?.learning_lang || 'zh']} onWord={(word, lang) => setSpoken({ word, lang })} />
+        ) : null}
         {/* Coachmarks post-onboarding : bulles directionnelles pointant l'icône
             compte (stats) puis l'onglet Duels (amis). Home uniquement. */}
         <Coachmarks visible={showCoachmarks && tab === 'add'} onDone={() => setShowCoachmarks(false)} />

@@ -81,7 +81,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": false,
+          "microphonePermission": "Jiayou utilise le micro pour vos cours de langue en visio.",
           "enableBackgroundPlayback": false
         }
       ],

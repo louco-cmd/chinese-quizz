@@ -6,6 +6,7 @@ import { COLORS } from '../theme';
 import { useT } from '../i18n';
 import NavBarLottie from './NavBarLottie';
 import { FadeInOnce } from './HomeIntro';
+import { catMood } from './catMood';
 
 // Ordre identique à l'EJS ; libellés via i18n (tkey).
 const TABS = [
@@ -65,7 +66,12 @@ export default function TabBar({ active, onChange, showChar = false, captured = 
       {/* Perso animé « posé » sur la barre (décoratif, pointerEvents none). */}
       {showChar ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: bottomPad - 6, alignItems: 'center' }}>
-          <FadeInOnce><NavBarLottie size={220} /></FadeInOnce>
+          <FadeInOnce>
+            {/* Il se redresse quand il écoute (cf. VoiceCat), pattes toujours sur la barre. */}
+            <Animated.View style={{ transform: [{ translateY: catMood.interpolate({ inputRange: [0, 1], outputRange: [0, -9] }) }, { scale: catMood.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }}>
+              <NavBarLottie size={220} />
+            </Animated.View>
+          </FadeInOnce>
         </View>
       ) : null}
 

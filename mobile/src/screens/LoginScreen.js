@@ -252,7 +252,9 @@ export default function LoginScreen({ onLoggedIn, onForgot }) {
               <Text
                 pointerEvents="none"
                 style={{
-                  color: '#fff', textAlign: 'center',
+                  // Pleine largeur : sinon Android garde la largeur mesurée avant l'arrivée
+                  // de la police, et le dernier mot disparaît.
+                  color: '#fff', width: '100%', textAlign: 'center',
                   fontFamily: fontsLoaded ? 'LaBelleAurore_400Regular' : undefined,
                   fontStyle: fontsLoaded ? 'normal' : 'italic',
                   // Police cursive à grandes hampes/jambages : lineHeight généreux
@@ -260,7 +262,7 @@ export default function LoginScreen({ onLoggedIn, onForgot }) {
                   fontSize: 28, lineHeight: 42,
                 }}
               >
-                Boost your vocabulary
+                Learn Chinese
               </Text>
             )}
           </View>
