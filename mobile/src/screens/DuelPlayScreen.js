@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import useAndroidBack from '../useAndroidBack';
 import { Button, Modal } from '../ui';
 import { COLORS } from '../theme';
+import { QuizSkeleton } from '../components/PageSkeletons';
 import CatLoader from '../components/CatLoader';
 import NotifAsk from '../components/NotifAsk';
 import PlayBoard from '../components/quiz/PlayBoard';
@@ -135,7 +136,7 @@ export default function DuelPlayScreen({ duelId, onExit, onOpenDetail, onRematch
 
   // ── Rendu ──
   if (loading) {
-    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8f9fa' }}><CatLoader size={110} /></View>;
+    return <QuizSkeleton />;
   }
   if (error) {
     return <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}><TopBar onExit={onExit} /><ErrorRetry error={error} onRetry={load} /></View>;

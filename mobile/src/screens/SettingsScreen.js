@@ -16,7 +16,7 @@ import UpdateFooter from '../components/settings/UpdateFooter';
 import { getSettings, getCachedSettings, updateSettings, deleteAccount, exportAccountData, getLearningPaths, activateLearningPath, getStudentClasses } from '../api';
 import { useT } from '../i18n';
 import { COLORS } from '../theme';
-import CatLoader from '../components/CatLoader';
+import { SettingsSkeleton } from '../components/PageSkeletons';
 import { LANG_META } from '../langs';
 import LearningPathPopup from '../components/settings/LearningPathPopup';
 import FeedbackPopup from '../components/settings/FeedbackPopup';
@@ -210,9 +210,7 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
 
   if (loading) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8f9fa' }}>
-        <CatLoader size={110} />
-      </View>
+      <SettingsSkeleton hPad={hPad} />
     );
   }
   if (error && !s) {

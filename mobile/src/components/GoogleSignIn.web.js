@@ -63,7 +63,7 @@ export default function GoogleSignIn({ onSuccess, onError }) {
             shape: 'pill',
             text: 'continue_with',
             logo_alignment: 'center',
-            width: 320,
+            width: Math.min(320, node.offsetWidth || 320), // petits écrans : ne dépasse pas la carte
           });
         } else {
           setFailed('nodomnode');

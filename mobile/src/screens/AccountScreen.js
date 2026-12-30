@@ -18,7 +18,8 @@ import { WRAPPED_ENABLED, hasSharedWrapped } from '../share/wrappedConfig';
 import { ErrorRetry } from '../components/ErrorRetry';
 import { getAccount, getStudentClasses, getUpcomingSessions, prefetchSettings } from '../api';
 import { useT } from '../i18n';
-import CatLoader from '../components/CatLoader';
+import { AccountSkeleton } from '../components/PageSkeletons';
+import { cachedPage, rememberPage } from '../pageCache';
 // Design-system : surface d'import unique (cf. src/ui/COMPONENTS.md).
 import { Screen, Text, Button, Modal, COLORS } from '../ui';
 
@@ -41,13 +42,13 @@ function UsageTile({ icon, value, label, onPress }) {
 
 export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpenTrophies, onVideoCall }) {
   const { t } = useT();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => cachedPage('account')?.[0] || null);
+  const [loading, setLoading] = useState(!data);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
-  const [classes, setClasses] = useState(null); // { mentors, tasks }
-  const [upcomingSessions, setUpcomingSessions] = useState([]);
+  const [classes, setClasses] = useState(() => cachedPage('account')?.[1] || null); // { mentors, tasks }
+  const [upcomingSessions, setUpcomingSessions] = useState(() => cachedPage('account')?.[2]?.sessions || []);
   const [mentorView, setMentorView] = useState(null); // prof ouvert (page « mon prof »)
   const [courseId, setCourseId] = useState(null); // task ouverte
   const [shareOpen, setShareOpen] = useState(false); // popup "partager ma progression"
@@ -75,11 +76,11 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
   const load = useCallback(async () => {
     setError('');
     try {
-      const [acc, cls, upcoming] = await Promise.all([
+      const [acc, cls, upcoming] = await rememberPage('account', Promise.all([
         getAccount(),
         getStudentClasses().catch(() => null),
         getUpcomingSessions().catch(() => ({ sessions: [] })),
-      ]);
+      ]));
       setData(acc);
       setClasses(cls);
       setUpcomingSessions(upcoming?.sessions || []);
@@ -118,12 +119,10 @@ export default function AccountScreen({ onLogout, onNavigate, onStartQuiz, onOpe
 
   if (loading) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.page }}>
-        <CatLoader size={110} />
-      </View>
+      <AccountSkeleton hPad={hPad} />
     );
   }
-  if (error) {
+  if (error && !data) {
     return <View style={{ flex: 1, backgroundColor: COLORS.page }}><ErrorRetry error={error} onRetry={load} /></View>;
   }
 

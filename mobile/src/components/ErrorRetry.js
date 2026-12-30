@@ -1,15 +1,12 @@
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import CatLoader from './CatLoader';
+import { PageSkeleton } from './PageSkeletons';
 import { useT } from '../i18n';
 
-// Loader plein écran générique — utilisé par la plupart des écrans.
-// Rend le chat Lottie (fallback spinner géré dans CatLoader sur les vieux builds).
+// Chargement plein écran générique (squelette de page).
 export function Loading() {
   return (
-    <View className="flex-1 items-center justify-center">
-      <CatLoader size={110} />
-    </View>
+    <PageSkeleton />
   );
 }
 

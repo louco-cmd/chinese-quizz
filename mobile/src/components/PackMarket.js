@@ -6,7 +6,8 @@ import { useT } from '../i18n';
 import { COLORS, SHADOW_CARD, SHADOW_CARD_FLAT, TAB_CLEARANCE } from '../theme';
 import PackDetailPopup, { glyphOf, COVER_BG, COVER_FG, OwnedProgress, isPremiumPack, packPalette, packGlyph } from './PackDetailPopup';
 import Feet from './Feet';
-import CatLoader from './CatLoader';
+import { PackGridSkeleton } from './PageSkeletons';
+import { cachedPage, rememberPage } from '../pageCache';
 import { ErrorRetry } from './ErrorRetry';
 
 // flat : sans elevation, pour les écrans qui apparaissent en fondu (sinon contour gris Android).
@@ -164,18 +165,21 @@ export default function PackMarket({
 }) {
   const { t } = useT();
   const [me, setMe] = useState(null);
-  const [packs, setPacks] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // Seule la liste sans recherche est gardée en mémoire (une par tri et par langue).
+  const cacheKey = search ? null : `packs:${sort}:${learningLang || ''}:${baseLang || ''}`;
+  const [packs, setPacks] = useState(() => cachedPage(cacheKey)?.packs || []);
+  const [loading, setLoading] = useState(() => !cachedPage(cacheKey));
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null); // résumé du pack ouvert
 
   const fetchPacks = useCallback(async () => {
     setError('');
     try {
-      const d = await getMarketPacks({ q: search, sort, learning: learningLang || '', native: baseLang || '' });
+      const req = getMarketPacks({ q: search, sort, learning: learningLang || '', native: baseLang || '' });
+      const d = await (cacheKey ? rememberPage(cacheKey, req) : req);
       setPacks(d.packs || []);
     } catch (e) { setError(e.message); } finally { setLoading(false); }
-  }, [search, sort, learningLang, baseLang]);
+  }, [search, sort, learningLang, baseLang, cacheKey]);
 
   // Solde : une seule fois au montage.
   useEffect(() => {
@@ -216,7 +220,7 @@ export default function PackMarket({
   // La tuile injectée (ex. « import manuel » de l'onboarding) n'apparaît qu'une
   // fois les packs chargés → sinon elle s'affichait seule avant le reste (et des
   // users impatients cliquaient dessus). Pendant `loading`, la grille reste vide
-  // → le CatLoader du ListEmptyComponent s'affiche.
+  // → le squelette du ListEmptyComponent s'affiche.
   if (extraTile && !loading) items.splice(Math.min(extraTileAt ?? items.length, items.length), 0, { id: '__extra__', _extra: true });
   // S'il n'y a AUCUN pack mais une tuile d'upload, on ajoute une carte « aucun pack »
   // juste à côté (sinon l'écran n'affiche que la tuile d'upload, sans explication).
@@ -257,11 +261,9 @@ export default function PackMarket({
               )
                 : <PackCard pack={item} onPress={setSelected} />
         }
-        ListEmptyComponent={
+        ListEmptyComponent={loading ? <PackGridSkeleton columns={numColumns} /> : (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 }}>
-            {loading ? (
-              <CatLoader size={110} />
-            ) : error ? (
+            {error ? (
               <ErrorRetry onRetry={fetchPacks} />
             ) : mineOnly ? (
               <View style={{ alignItems: 'center', paddingHorizontal: 28, maxWidth: 380 }}>
@@ -281,7 +283,7 @@ export default function PackMarket({
               </View>
             )}
           </View>
-        }
+        )}
       />
 
       <PackDetailPopup

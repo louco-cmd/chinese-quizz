@@ -15,7 +15,8 @@ import DuelDetailScreen from './DuelDetailScreen';
 import { ErrorRetry } from '../components/ErrorRetry';
 import { getDuels, getLeaderboard, getReferral, resendVerification } from '../api';
 import { useT } from '../i18n';
-import CatLoader from '../components/CatLoader';
+import { DuelsSkeleton } from '../components/PageSkeletons';
+import { cachedPage, rememberPage } from '../pageCache';
 // Design-system : surface d'import unique (cf. src/ui/COMPONENTS.md).
 import { Screen, Text, Button, Row, Modal, COLORS } from '../ui';
 
@@ -33,9 +34,9 @@ export default function DuelsScreen({ onDefeat, emailVerified, onCapture, onOpen
   const { width } = useWindowDimensions();
   const isDesktop = width >= 992;
 
-  const [data, setData] = useState(null);
-  const [board, setBoard] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => cachedPage('duels')?.[0] || null);
+  const [board, setBoard] = useState(() => cachedPage('duels')?.[1]?.leaderboard || []);
+  const [loading, setLoading] = useState(!data);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [duelPopup, setDuelPopup] = useState(null); // null | { opponent }
@@ -83,7 +84,7 @@ export default function DuelsScreen({ onDefeat, emailVerified, onCapture, onOpen
   const load = useCallback(async () => {
     setError('');
     try {
-      const [d, b] = await Promise.all([getDuels(), getLeaderboard()]);
+      const [d, b] = await rememberPage('duels', Promise.all([getDuels(), getLeaderboard()]));
       setData(d);
       setBoard(b.leaderboard || []);
     } catch (e) {
@@ -107,9 +108,7 @@ export default function DuelsScreen({ onDefeat, emailVerified, onCapture, onOpen
 
   if (loading) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.page }}>
-        <CatLoader size={110} />
-      </View>
+      <DuelsSkeleton />
     );
   }
   if (error && !data) {

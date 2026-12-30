@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { View, Text, Image, Animated, Easing } from 'react-native';
 import { measureNode } from '../measureNode';
 
-// Intro de l'onboarding : fond bleu = couleur du logo (cercle camouflé) → un trait blanc
+// Intro de l'onboarding : fond bleu, chat sur son rond orange → un trait blanc
 // fait le tour COMPLET du contour → le logo glisse jusqu'au logo de la page pendant que
 // le bleu se dissout.
 //  - targetRef : le logo de la page (cible de l'atterrissage)
@@ -76,7 +76,7 @@ export default function LogoIntro({ targetRef, progress, label, sublabel, onDone
         <Animated.View style={{ position: 'absolute', left: 1, top: 1, width: D - 2, height: D - 2, borderRadius: R - 1, borderWidth: 5, borderColor: '#fff', opacity: fadeOut(1) }} />
         <HalfCover right opacity={coverOpacity} rotate={draw.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '180deg', '180deg'] })} />
         <HalfCover opacity={coverOpacity} rotate={draw.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '0deg', '180deg'] })} />
-        <Image source={require('../../assets/logo-jiayou.png')} resizeMode="contain" style={{ width: LOGO, height: LOGO }} />
+        <Image source={require('../../assets/logo-cat.png')} resizeMode="contain" style={{ width: LOGO, height: LOGO }} />
       </Animated.View>
       <Animated.View style={{ position: 'absolute', top: '62%', left: 24, right: 24, alignItems: 'center', opacity: Animated.multiply(draw.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }), fadeOut(0.4)) }}>
         <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: 0.3, textAlign: 'center' }}>{label}</Text>

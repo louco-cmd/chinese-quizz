@@ -7,7 +7,7 @@ import { Modal, Button } from '../../ui';
 import CreateTaskPopup from './CreateTaskPopup';
 import MarkdownText from '../../components/MarkdownText';
 import { COLORS, SHADOW_CARD } from '../../theme';
-import CatLoader from '../../components/CatLoader';
+import { PageSkeleton } from '../../components/PageSkeletons';
 
 const SUMMARY_LINE_H = 20;
 const SUMMARY_MAX_LINES = 5;
@@ -73,7 +73,7 @@ export default function TeacherTaskScreen({ lessonId, direction, onBack }) {
     try { await teacherDeleteLesson(lessonId); onBack(true); } catch (e) { setError(e.message); setConfirmDel(false); } finally { setDeleting(false); }
   }
 
-  if (loading) return <View className="flex-1 items-center justify-center bg-surface-page"><CatLoader size={110} /></View>;
+  if (loading) return <PageSkeleton />;
   if (error && !data) return <View className="flex-1 bg-surface-page"><ErrorRetry error={error} onRetry={load} /></View>;
 
   const { lesson, words = [], students = [] } = data;

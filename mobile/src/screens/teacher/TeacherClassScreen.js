@@ -11,7 +11,7 @@ import {
 } from '../../api';
 import { Modal, Button, ProgressBar } from '../../ui';
 import { COLORS, SHADOW_CARD } from '../../theme';
-import CatLoader from '../../components/CatLoader';
+import { PageSkeleton } from '../../components/PageSkeletons';
 
 function initials(name) {
   return (name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || '?';
@@ -57,7 +57,7 @@ export default function TeacherClassScreen({ classId, direction, onBack, onOpenT
     try { await teacherDeleteClass(classId); onBack(true); } catch (e) { setError(e.message); setConfirmDel(false); } finally { setDeleting(false); }
   }
 
-  if (loading) return <View className="flex-1 items-center justify-center bg-surface-page"><CatLoader size={110} /></View>;
+  if (loading) return <PageSkeleton />;
   if (error && !data) return <View className="flex-1 bg-surface-page"><ErrorRetry error={error} onRetry={load} /></View>;
 
   const c = data.classroom;

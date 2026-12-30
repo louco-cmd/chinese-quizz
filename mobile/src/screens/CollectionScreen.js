@@ -4,7 +4,8 @@ import {
   useWindowDimensions, Platform, ActivityIndicator, ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Loading, ErrorRetry } from '../components/ErrorRetry';
+import { ErrorRetry } from '../components/ErrorRetry';
+import { CollectionSkeleton } from '../components/PageSkeletons';
 import { Button, Modal, Banner } from '../ui';
 import WrappedShareDrawer from '../share/WrappedShareDrawer';
 import { wrappedBannerVisible } from '../share/wrappedConfig';
@@ -15,7 +16,7 @@ import { fxTap } from '../onboardingFx';
 import { COLORS, SHADOW_CARD_FLAT, TAB_CLEARANCE } from '../theme';
 import { useT } from '../i18n';
 import useAndroidBack from '../useAndroidBack';
-import { getCollection, updateWord, deleteWord, bulkDeleteWords, notifyUpgrade, getMe, getPurchasedPacks, getMyPacks, getPinyin } from '../api';
+import { getCollection, freshCollection, updateWord, deleteWord, bulkDeleteWords, notifyUpgrade, getMe, getPurchasedPacks, getMyPacks, getPinyin } from '../api';
 import { langMeta } from '../langs';
 import { ttsFor } from '../langs';
 
@@ -73,8 +74,8 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
   const itemW = cardW + CARD_GAP;
   const cardSide = (width - itemW) / 2;
 
-  const [words, setWords] = useState(onboarding ? [onboarding.word] : []);
-  const [loading, setLoading] = useState(!onboarding);
+  const [words, setWords] = useState(() => (onboarding ? [onboarding.word] : (freshCollection()?.words || []).slice()));
+  const [loading, setLoading] = useState(() => !onboarding && !freshCollection());
   const [error, setError] = useState('');
   const [wrappedOpen, setWrappedOpen] = useState(false); // drawer récap annuel (bannière Home)
   const [idx, setIdx] = useState(0);
@@ -449,7 +450,7 @@ export default function CollectionScreen({ onNavigate, onOpenCredits, onboarding
     })
   ).current;
 
-  if (loading) return <Loading />;
+  if (loading) return <CollectionSkeleton cardW={cardW} cardH={cardH} gap={CARD_GAP} />;
   if (error) return <ErrorRetry error={error} onRetry={load} />;
   if (!words.length) {
     return (

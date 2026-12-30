@@ -704,7 +704,7 @@ export default function TutorialScreen({ onDone, onClose, collectProfile = false
         >
           {cur === 'profile' && (
             <View style={{ alignItems: 'center' }}>
-              <Image ref={formLogoRef} source={require('../../assets/logo-jiayou.png')} style={{ width: 72, height: 72, marginTop: 4, marginBottom: 6, opacity: introPlaying ? 0 : 1 }} resizeMode="contain" />
+              <Image ref={formLogoRef} source={require('../../assets/logo-cat.png')} style={{ width: 72, height: 72, marginTop: 4, marginBottom: 6, opacity: introPlaying ? 0 : 1 }} resizeMode="contain" />
               <Animated.View style={{ width: '100%', alignItems: 'center', opacity: introAnim, transform: [{ translateY: introAnim.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>
               {/* Une phrase d'accueil. */}
               <Text style={[bodyStyle, { fontSize: 18, fontWeight: '700', color: '#1a1a2e', marginTop: 4 }]}>

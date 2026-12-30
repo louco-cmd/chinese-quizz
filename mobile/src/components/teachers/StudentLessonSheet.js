@@ -3,7 +3,7 @@ import { View, Text, Alert, ScrollView, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BottomSheet from '../../ui/BottomSheet';
 import { Button } from '../../ui';
-import CatLoader from '../CatLoader';
+import { RowsSkeleton } from '../PageSkeletons';
 import { ErrorRetry } from '../ErrorRetry';
 import { cancelSlotBooking, rescheduleSlotBooking, getStudentSlots } from '../../api';
 import { COLORS } from '../../theme';
@@ -111,7 +111,7 @@ export default function StudentLessonSheet({ lesson, visible, onClose, onJoin, o
           <Text style={{ fontSize: 13, fontWeight: '800', color: '#1a1a2e', textAlign: 'center' }}>Pick a new time</Text>
           <Text style={{ fontSize: 11.5, color: COLORS.mutedLight, textAlign: 'center', marginTop: 2, marginBottom: 12 }}>The current slot will be freed.</Text>
           {err ? <ErrorRetry error={err} onRetry={loadSlots} />
-            : !slots ? <View style={{ paddingVertical: 24, alignItems: 'center' }}><CatLoader size={70} /></View>
+            : !slots ? <RowsSkeleton rows={4} />
               : groups.length === 0 ? (
                 <View style={{ alignItems: 'center', paddingVertical: 22 }}>
                   <Ionicons name="calendar-clear-outline" size={28} color={COLORS.mutedLight} />

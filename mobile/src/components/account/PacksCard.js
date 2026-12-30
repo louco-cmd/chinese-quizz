@@ -8,7 +8,8 @@ import Feet from '../Feet';
 import { getMyPacks, getPurchasedPacks, getMe, updatePack, deletePack } from '../../api';
 import { useT } from '../../i18n';
 import { COLORS } from '../../theme';
-import CatLoader from '../CatLoader';
+import { TilesSkeleton } from '../PageSkeletons';
+import { cachedPage, rememberPage } from '../../pageCache';
 
 const inputStyle = {
   backgroundColor: '#fff', borderRadius: 12, borderWidth: 1.5, borderColor: COLORS.line,
@@ -75,8 +76,8 @@ function PackTile({ pack, kind, onPress }) {
 // de tuiles reprenant le style du JiaStore.
 export default function PacksCard({ onNavigate, onStartQuiz }) {
   const { t: tr } = useT();
-  const [mine, setMine] = useState(null);
-  const [bought, setBought] = useState(null);
+  const [mine, setMine] = useState(() => cachedPage('packs-mine')?.packs || null);
+  const [bought, setBought] = useState(() => cachedPage('packs-bought')?.packs || null);
   const [isPremium, setIsPremium] = useState(false); // « Forget this pack » = premium
 
   // Édition d'un pack créé.
@@ -90,10 +91,10 @@ export default function PacksCard({ onNavigate, onStartQuiz }) {
   const [selected, setSelected] = useState(null);
 
   const loadMine = useCallback(async () => {
-    try { const d = await getMyPacks(); setMine(d.packs || []); } catch { setMine([]); }
+    try { const d = await rememberPage('packs-mine', getMyPacks()); setMine(d.packs || []); } catch { setMine([]); }
   }, []);
   const loadBought = useCallback(async () => {
-    try { const d = await getPurchasedPacks(); setBought(d.packs || []); } catch { setBought([]); }
+    try { const d = await rememberPage('packs-bought', getPurchasedPacks()); setBought(d.packs || []); } catch { setBought([]); }
   }, []);
   useEffect(() => { loadMine(); loadBought(); }, [loadMine, loadBought]);
   useEffect(() => { getMe().then((u) => setIsPremium(!!u?.isPremium)).catch(() => {}); }, []);
@@ -122,7 +123,7 @@ export default function PacksCard({ onNavigate, onStartQuiz }) {
   return (
     <AccountCard icon="pricetags-outline" title={tr('ac_my_packs')} actionLabel={tr('ac_create_pack')} onPress={() => onNavigate?.('create-pack')}>
       {loading ? (
-        <View style={{ marginVertical: 12, alignItems: 'center' }}><CatLoader size={80} /></View>
+        <TilesSkeleton />
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 }}>
           {mine.map((p) => <PackTile key={`m${p.id}`} pack={p} kind="mine" onPress={openEdit} />)}

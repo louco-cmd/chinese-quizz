@@ -3,7 +3,8 @@ import { View, Text, ScrollView, Pressable, TextInput, Keyboard, Platform, AppSt
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Avatar from '../ui/Avatar';
-import CatLoader from '../components/CatLoader';
+import { MessagesSkeleton, ThreadSkeleton } from '../components/PageSkeletons';
+import { cachedPage, rememberPage } from '../pageCache';
 import { ErrorRetry } from '../components/ErrorRetry';
 import useAndroidBack from '../useAndroidBack';
 import { getConversations, openConversation, getMessages, sendMessage } from '../api';
@@ -24,17 +25,17 @@ function dayShort(iso) {
 
 // ── Liste des conversations + contacts autorisés ────────────────────────────
 function ConversationList({ onOpen, onBack, bottomClear = 0 }) {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => cachedPage('messages') || null);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setError('');
-    try { setData(await getConversations()); } catch (e) { setError(e.message); }
+    try { setData(await rememberPage('messages', getConversations())); } catch (e) { setError(e.message); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
   if (error && !data) return <ErrorRetry error={error} onRetry={load} />;
-  if (!data) return <View className="flex-1 items-center justify-center"><CatLoader size={100} /></View>;
+  if (!data) return <MessagesSkeleton />;
 
   const { conversations = [], contacts = [] } = data;
   const empty = conversations.length === 0 && contacts.length === 0;
@@ -244,7 +245,7 @@ function Thread({ conv, onBack, bottomClear = 0 }) {
       </View>
 
       {loading ? (
-        <View className="flex-1 items-center justify-center"><CatLoader size={90} /></View>
+        <ThreadSkeleton />
       ) : (
         <ScrollView ref={scrollRef} className="flex-1 bg-surface-page" style={{ minHeight: 0 }} contentContainerStyle={{ padding: 14, paddingBottom: 18 }} onContentSizeChange={scrollToEnd}>
           {messages.length === 0 ? (

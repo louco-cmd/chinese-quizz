@@ -5,7 +5,7 @@ import { flagEmoji } from '../components/account/EditProfilePopup';
 import StartDuelPopup from '../components/duels/StartDuelPopup';
 import Avatar from '../ui/Avatar';
 import { ErrorRetry } from '../components/ErrorRetry';
-import CatLoader from '../components/CatLoader';
+import { ProfileSkeleton } from '../components/PageSkeletons';
 import { getUserProfile } from '../api';
 import { StatTile, Button } from '../ui';
 import { COLORS, SHADOW_CARD, TAB_CLEARANCE } from '../theme';
@@ -80,7 +80,7 @@ export default function UserProfileScreen({ userId, onBack }) {
           </View>
 
           {loading ? (
-            <View style={{ alignItems: 'center', marginTop: 40 }}><CatLoader size={110} /></View>
+            <ProfileSkeleton />
           ) : error ? (
             <ErrorRetry error={error} onRetry={load} />
           ) : (

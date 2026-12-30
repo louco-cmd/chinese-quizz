@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import AppLogo from '../components/AppLogo';
 import {
   View, Text, TextInput, Pressable, ScrollView, FlatList, useWindowDimensions, Animated, Linking, Platform,
   KeyboardAvoidingView,
@@ -586,7 +587,7 @@ export default function OnboardingScreen({ initial, refCode, onDone, onClose }) 
   const bigLogo = step === 'role' || isDesktop;
   const branding = (
     <>
-      <Text className="text-jiayou font-extrabold" style={{ fontSize: bigLogo ? 58 : 38 }}>加油!</Text>
+      <AppLogo size={bigLogo ? 96 : 64} />
       <AnimatedTagline
         text={taglineText}
         style={{ fontFamily: fontsLoaded ? 'LaBelleAurore_400Regular' : undefined, fontStyle: fontsLoaded ? 'normal' : 'italic', fontSize: bigLogo ? 36 : 23, lineHeight: bigLogo ? 54 : 35, color: COLORS.jiayou, marginTop: 4, textAlign: 'center' }}

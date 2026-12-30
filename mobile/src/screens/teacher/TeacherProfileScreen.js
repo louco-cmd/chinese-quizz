@@ -9,7 +9,7 @@ import { teacherGetProfile, teacherSaveProfile, getMentors, getTeacherStats, tea
 import { Button } from '../../ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SHADOW_CARD } from '../../theme';
-import CatLoader from '../../components/CatLoader';
+import { PageSkeleton } from '../../components/PageSkeletons';
 
 // Empreinte normalisée du formulaire → pour détecter une modif (dirty).
 function snapOf(v) {
@@ -206,7 +206,7 @@ export default function TeacherProfileScreen() {
     return () => sub.remove();
   }, [refreshPayouts]);
 
-  if (loading) return <View className="flex-1 items-center justify-center bg-surface-page"><CatLoader size={110} /></View>;
+  if (loading) return <PageSkeleton />;
   if (error && !name) return <View className="flex-1 bg-surface-page"><ErrorRetry error={error} onRetry={load} /></View>;
 
   // Objet mentor dérivé des inputs → carte live.

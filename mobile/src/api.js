@@ -2,6 +2,7 @@
 // ⚠️ En natif, "localhost" = le téléphone, PAS ton Mac. Mets l'IP LAN de ta
 // machine (téléphone + Mac sur le même Wi-Fi), ou l'URL de prod.
 //   macOS : ipconfig getifaddr en0   →  ex. http://192.168.1.20:3000
+import { forgetPages } from './pageCache';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
@@ -56,6 +57,7 @@ export async function getToken() {
 }
 
 export async function setToken(token) {
+  forgetAccountData();
   memToken = token || null;
   try {
     if (isWeb) {
@@ -432,6 +434,11 @@ export function deletePack(id) {
 let _collectionCache = null; // { data, ts }
 const COLLECTION_TTL_MS = 90 * 1000;
 export function invalidateCollection() { _collectionCache = null; }
+
+// Lecture immédiate (sans attendre) si la collection vient d'être chargée.
+export function freshCollection() {
+  return _collectionCache && Date.now() - _collectionCache.ts < COLLECTION_TTL_MS ? _collectionCache.data : null;
+}
 // Trophées : catalogue + progression + déblocage/crédit (calculé serveur).
 export async function getTrophies() {
   const d = await request('/api/m/trophies');
@@ -570,6 +577,13 @@ export function getWrapped() {
 // Cache mémoire des réglages : préchargé depuis la page Compte pour que
 // l'ouverture des Réglages (slide) soit instantanée, sans spinner.
 let _settingsCache = null;
+
+// Autre compte ou autre parcours : plus rien de ce qui est en mémoire n'est valable.
+function forgetAccountData() {
+  _settingsCache = null;
+  invalidateCollection();
+  forgetPages();
+}
 export function getCachedSettings() { return _settingsCache; }
 export function prefetchSettings() { getSettings().catch(() => {}); }
 
@@ -608,17 +622,17 @@ export function getLearningPaths() {
 // Créer un parcours = l'activer aussitôt (renvoie {path, active}).
 export async function createLearningPath({ learning_lang, native_lang, title }) {
   const d = await request('/api/m/learning-paths', { method: 'POST', body: { learning_lang, native_lang, title } });
-  _settingsCache = null; // la paire active a changé
+  forgetAccountData(); // la paire active a changé
   return d;
 }
 export async function updateLearningPath(id, fields) {
   const d = await request(`/api/m/learning-paths/${id}`, { method: 'PATCH', body: fields });
-  _settingsCache = null;
+  forgetAccountData();
   return d;
 }
 export async function activateLearningPath(id) {
   const d = await request(`/api/m/learning-paths/${id}/activate`, { method: 'POST' });
-  _settingsCache = null;
+  forgetAccountData();
   return d;
 }
 

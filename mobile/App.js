@@ -56,6 +56,7 @@ import { checkStoreUpdate } from './src/appUpdate';
 import { readProfile, saveProfile, clearProfile } from './src/profileCache';
 import { ErrorRetry } from './src/components/ErrorRetry';
 import CatLoader from './src/components/CatLoader';
+import BootScreen from './src/components/BootScreen';
 import NotifAsk from './src/components/NotifAsk';
 import BottomSheet from './src/ui/BottomSheet';
 import { askState, snooze } from './src/notifAsk';
@@ -519,10 +520,13 @@ function App() {
   }
 
   const spinner = (
-    <View className="flex-1 items-center justify-center bg-white">
+    // Bleu comme l'accueil et la connexion : on passe du chargement à la page sans flash.
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0d6efd' }}>
       <CatLoader size={200} />
     </View>
   );
+  // Même ordre que renderBody : vrai tant que celui-ci n'aurait que le loader à montrer.
+  const booting = !ready || (authed && !profile && !slowStart && authView !== 'reset' && !showWelcome && !flow);
 
   function renderBody() {
     if (!ready) return spinner;
@@ -660,6 +664,7 @@ function App() {
       <SafeAreaProvider>
         <StatusBar style="light" />
         {renderBody()}
+        <BootScreen busy={booting} zoom={!flow && !slowStart && !showWelcome} />
         <RedEnvelopeReceivedPopup
           visible={envelopes.length > 0}
           envelopes={envelopes}

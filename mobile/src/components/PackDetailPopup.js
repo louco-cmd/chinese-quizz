@@ -5,7 +5,7 @@ import Popup from '../ui/Popup';
 import { getMarketPack, buyMarketPack, notifyNeedCoins, forgetPack, notifyUpgrade, promotePack } from '../api';
 import { useT } from '../i18n';
 import { COLORS } from '../theme';
-import CatLoader from './CatLoader';
+import { PackDetailSkeleton } from './PageSkeletons';
 import Feet from './Feet';
 
 // Tarif de promotion (miroir du backend) : 15 ₵/h, dégressif selon la durée.
@@ -354,7 +354,7 @@ export default function PackDetailPopup({ pack, balance, isPremium = false, onCl
   return (
     <Popup visible={!!pack} onClose={onClose} maxWidth={420} maxHeight={Math.round(screenH * 0.72)} footer={footerNode}>
       {loading && !detail ? (
-        <View style={{ marginVertical: 30, alignItems: 'center' }}><CatLoader size={90} /></View>
+        <PackDetailSkeleton />
       ) : promoteOpen ? (
         // Vue PROMOTION plein écran : le détail du pack s'efface, place aux réglages.
         <View>

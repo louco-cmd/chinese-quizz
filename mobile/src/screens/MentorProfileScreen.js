@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, ScrollView, Pressable, Linking, Alert, AppState, useWindowDimensions, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import CatLoader from '../components/CatLoader';
+import { PageSkeleton, RowsSkeleton } from '../components/PageSkeletons';
 import { ErrorRetry } from '../components/ErrorRetry';
 import BottomSheet from '../ui/BottomSheet';
 import { getMentor, getMentorSlots, bookTrial, buyTrial, bookSlot, joinTeacher, getTeacherCredits } from '../api';
@@ -227,7 +227,7 @@ function TrialBookingSheet({ mentorId, mentorName, visible, onClose, onBooked, o
       ) : null}
       <View>
         {err ? <ErrorRetry error={err} onRetry={reload} />
-          : !state ? <View style={{ paddingVertical: 30, alignItems: 'center' }}><CatLoader size={80} /></View>
+          : !state ? <RowsSkeleton rows={5} />
             : groups.length === 0 ? (
               <View style={{ alignItems: 'center', paddingVertical: 28 }}>
                 <Ionicons name="calendar-clear-outline" size={30} color={COLORS.mutedLight} />
@@ -308,7 +308,7 @@ export default function MentorProfileScreen({ id, initial, onBack }) {
     </Pressable>
   );
 
-  if (loading && !m) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8f9fa' }}><CatLoader size={110} /></View>;
+  if (loading && !m) return <PageSkeleton title />;
   if (error && !m) return <View style={{ flex: 1, backgroundColor: '#f8f9fa', padding: 16 }}>{Back}<ErrorRetry error={error} onRetry={load} /></View>;
 
   const teaches = (m.teaching_languages || []).join(', ');

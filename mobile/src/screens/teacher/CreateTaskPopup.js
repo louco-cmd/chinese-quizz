@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../../ui';
 import RichTextArea from '../../components/RichTextArea';
-import CatLoader from '../../components/CatLoader';
 import AiRecapLoader from '../../components/teachers/AiRecapLoader';
 import { teacherLookupWords, teacherCreateLesson, teacherUpdateLesson, teacherStudentClassContext, teacherSendTask, getLessonRecap } from '../../api';
 import { COLORS } from '../../theme';
@@ -410,7 +409,7 @@ export default function CreateTaskPopup({ visible, classId, direction, editLesso
           {/* IA encore en cours après « skip » : petit rappel au-dessus du formulaire. */}
           {recapLoading && skipRecap ? (
             <View className="flex-row items-center gap-3 bg-jiayou-soft border border-[#dbe3f1] rounded-xl px-3.5 py-2.5 mb-3">
-              <CatLoader size={28} />
+              <ActivityIndicator size="small" color={COLORS.jiayou} />
               <Text className="flex-1 text-[12px] text-muted">The AI recap is still cooking — it'll drop in when ready.</Text>
             </View>
           ) : null}

@@ -15,12 +15,18 @@ import { COLORS } from '../theme';
 import Feet from '../components/Feet';
 import { searchWords, captureWord, createWord, getPinyin, getTranslation, getMe } from '../api';
 import { langMeta, isZhLearning } from '../langs';
+import { useHomeIntro, softRise } from '../components/HomeIntro';
 import CaptureFly from '../components/CaptureFly';
 import { centerIn } from '../measureNode';
 import { feedbackSuccess } from '../quizFeedback';
 
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
 const BAR_H = 62; // hauteur de la barre = diamètre du bouton rond
+
+const titleChar = {
+  fontSize: 72, fontWeight: '800', color: '#fff',
+  textShadowColor: 'rgba(0,0,0,0.2)', textShadowOffset: { width: 0, height: 4 }, textShadowRadius: 15,
+};
 
 const CARD_W = 260;   // grande carte "glass" (overlay plein écran flouté)
 const CARD_H = 380;    // format portrait qui incite au scroll
@@ -174,13 +180,19 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(float, { toValue: -10, duration: 1500, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(float, { toValue: 0, duration: 1500, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(float, { toValue: -6, duration: 2200, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(float, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
       ])
     );
     loop.start();
     return () => loop.stop();
   }, [float]);
+
+  // Entrée animée (pas dans le tutoriel, qui a ses propres transitions).
+  const intro = useHomeIntro(!onboarding);
+  const barStyle = { flexDirection: 'row', alignItems: 'center', width: '86%', maxWidth: 440 };
+  // Android : une ombre dans une vue en fondu dessine un cadre gris → posée à la fin.
+  const barShadow = intro.done ? 6 : 0;
 
   const term = q.trim();
 
@@ -358,16 +370,11 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
     <View style={{ flex: 1, backgroundColor: COLORS.jiayou }}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <DismissArea {...dismissProps} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingBottom: 96 }}>
-          <Animated.Text
-            style={{
-              fontSize: 72, fontWeight: '800', color: '#fff', marginBottom: 28,
-              textShadowColor: 'rgba(0,0,0,0.2)', textShadowOffset: { width: 0, height: 4 }, textShadowRadius: 15,
-              transform: [{ translateY: float }],
-            }}
-          >
-            加油
-          </Animated.Text>
+          <Animated.View style={[{ marginBottom: 28 }, softRise(intro.title)]}>
+            <Animated.Text style={[titleChar, { transform: [{ translateY: float }] }]}>加油</Animated.Text>
+          </Animated.View>
 
+          <Animated.View style={[{ width: '100%' }, softRise(intro.line)]}>
           <Text
             style={onboarding ? {
               // Tutoriel : même titre gras que les autres pages, plus lisible que le manuscrit.
@@ -381,15 +388,20 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
           >
             {subtitle || 'Start capturing'}
           </Text>
+          </Animated.View>
+
           {helper ? (
             <Text style={{ color: 'rgba(255,255,255,0.92)', fontSize: 16, lineHeight: 22, fontWeight: '500', textAlign: 'center', maxWidth: 320, marginBottom: 22 }}>{helper}</Text>
           ) : null}
 
+          <Animated.View
+            style={[{ width: '100%', alignItems: 'center' }, softRise(intro.bar)]}
+          >
           {Platform.OS === 'web' ? (
             // Web : la barre prend toute la largeur au repos (bouton caché) ; le
             // bouton apparaît dès le focus OU dès qu'il y a du texte (le texte le
             // garde monté pour que le clic aboutisse malgré le blur du navigateur).
-            <View style={{ flexDirection: 'row', alignItems: 'center', width: '86%', maxWidth: 440 }}>
+            <View style={barStyle}>
               <TextInput
                 value={q}
                 onChangeText={setQ}
@@ -401,7 +413,7 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
                 style={{
                   flex: 1, minWidth: 0, height: BAR_H, backgroundColor: '#fff', borderRadius: BAR_H / 2, paddingHorizontal: 24,
                   fontSize: 18, textAlign: 'center', color: COLORS.jiayou, fontWeight: '500',
-                  shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 30, elevation: 6,
+                  shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 30, elevation: barShadow,
                 }}
               />
               {searchFocused || term ? (
@@ -414,7 +426,7 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
             </View>
           ) : (
             // Natif : la barre rétrécit et le bouton loupe s'y "détache" au focus.
-            <View style={{ flexDirection: 'row', alignItems: 'center', width: '86%', maxWidth: 440 }}>
+            <View style={barStyle}>
               <AnimatedTextInput
                 value={q}
                 onChangeText={setQ}
@@ -431,7 +443,7 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
                   marginRight: detach.interpolate({ inputRange: [0, 1], outputRange: [0, BAR_H + 8] }),
                   backgroundColor: '#fff', borderRadius: BAR_H / 2, paddingHorizontal: 24,
                   fontSize: 18, textAlign: 'center', color: COLORS.jiayou, fontWeight: '500',
-                  shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 30, elevation: 6,
+                  shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 30, elevation: barShadow,
                 }}
               />
               <Animated.View
@@ -457,6 +469,7 @@ export default function AddWordScreen({ onBalanceChanged, onCaptured, initialQue
               </Animated.View>
             </View>
           )}
+          </Animated.View>
 
           {error ? <Text style={{ color: '#fff', marginTop: 14, fontWeight: '600' }}>{error}</Text> : null}
 

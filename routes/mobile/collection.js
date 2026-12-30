@@ -11,6 +11,7 @@ const path = require('path');
 const { pool } = require('../../config/database');
 const cedict = require('../../lib/cedict');
 const simptrad = require('../../lib/simptrad');
+const searchIndex = require('../../lib/searchIndex');
 
 // ── Shim DEV « time machine » (évolution) ────────────────────────────────────
 // En local on peut servir les images d'évolution depuis un DOSSIER (cache du
@@ -67,12 +68,56 @@ router.get('/api/m/collection', requireToken, async (req, res) => {
   }
 });
 
+searchIndex.init(pool);
+// Une écriture sur le dictionnaire (création, édition, import) périme l'index.
+router.use('/api/m', (req, res, next) => {
+  if (req.method !== 'GET' && /^\/(words(\/\d+)?|import\/commit)\/?$/.test(req.path)) {
+    res.on('finish', () => { if (res.statusCode < 400) searchIndex.invalidate(); });
+  }
+  next();
+});
+
+// Cartes retenues par le moteur, relues en base : texte frais, sens traduit, possession.
+async function smartSearch(uid, raw, langs) {
+  const ix = await searchIndex.ready();
+  for (let pass = 0; ; pass++) {
+    const top = searchIndex.rank(ix, raw, { ...langs, limit: 24 });
+    const { rows } = await pool.query(
+      `SELECT mx.max_id, m.id, m.chinese, m.pinyin, m.hsk, ls.meaning_id,
+              mot_tr_sense(m.id, ls.meaning_id, $4) AS english,
+              EXISTS (SELECT 1 FROM user_mots um WHERE um.user_id = $1 AND um.mot_id = m.id AND um.meaning_id = ls.meaning_id) AS owned,
+              c.ord
+       FROM (SELECT MAX(id) AS max_id FROM mots) mx
+       LEFT JOIN (unnest($2::int[], $3::int[]) WITH ORDINALITY AS c(mot_id, meaning_id, ord)
+         JOIN mots m ON m.id = c.mot_id AND m.lang = $5
+         JOIN lexeme_senses ls ON ls.mot_id = m.id AND ls.meaning_id = c.meaning_id) ON TRUE`,
+      [uid, top.map((c) => c.id), top.map((c) => c.meaning_id), langs.native, langs.learning]
+    );
+    // Mots créés depuis le dernier chargement : on les ajoute et on recommence une fois.
+    if (!pass && await searchIndex.catchUp(rows[0]?.max_id)) continue;
+    const seen = new Set();
+    return rows
+      .filter((r) => r.id && r.english)
+      // Déjà dans la collection : petit avantage, sans passer devant un mot plus pertinent.
+      .map((r) => ({ ...r, s: top[r.ord - 1].s + (r.owned ? 5 : 0) }))
+      .sort((a, b) => b.s - a.s || a.ord - b.ord)
+      .filter((r) => { const k = `${r.chinese}|${r.english}`.toLowerCase(); return !seen.has(k) && seen.add(k); })
+      .slice(0, 8)
+      .map(({ id, chinese, pinyin, hsk, meaning_id, english, owned }) => ({ id, chinese, pinyin, hsk, meaning_id, english, owned }));
+  }
+}
+
 // ── GET /api/m/search?q= : recherche permissive (chinois/anglais/pinyin) ──────
 router.get('/api/m/search', requireToken, async (req, res) => {
   try {
     const raw = (req.query.q || '').trim();
     if (!raw) return res.json({ results: [] });
 
+    try {
+      return res.json({ results: await smartSearch(req.tokenUser.id, raw.slice(0, 80), await getUserLangs(req.tokenUser.id)) });
+    } catch (e) { console.error('smart search → SQL:', e.message); }
+
+    // ── Secours : ancienne recherche, tout en SQL ──
     const escaped = raw.replace(/[\\%_]/g, (c) => '\\' + c);
     const like = `%${escaped}%`;
     const pinyinNorm = raw.normalize('NFD').replace(/[̀-ͯ]/g, '')

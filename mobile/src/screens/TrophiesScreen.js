@@ -5,7 +5,8 @@ import { getTrophies } from '../api';
 import { useT } from '../i18n';
 import { ProgressBar } from '../ui';
 import { COLORS, TAB_CLEARANCE, SHADOW_CARD } from '../theme';
-import CatLoader from '../components/CatLoader';
+import { TrophiesSkeleton } from '../components/PageSkeletons';
+import { cachedPage, rememberPage } from '../pageCache';
 import Feet from '../components/Feet';
 import { ErrorRetry } from '../components/ErrorRetry';
 import useAndroidBack from '../useAndroidBack';
@@ -73,13 +74,13 @@ function TrophyRow({ tr: trophy, t, last }) {
 export default function TrophiesScreen({ onBack }) {
   const { t } = useT();
   useAndroidBack(() => { onBack?.(); return true; }, true, [onBack]);
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => cachedPage('trophies') || null);
+  const [loading, setLoading] = useState(!data);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setError('');
-    try { setData(await getTrophies()); } catch (e) { setError(e.message); } finally { setLoading(false); }
+    try { setData(await rememberPage('trophies', getTrophies())); } catch (e) { setError(e.message); } finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -92,9 +93,9 @@ export default function TrophiesScreen({ onBack }) {
   );
 
   if (loading) {
-    return <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>{BackBtn}<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><CatLoader size={110} /></View></View>;
+    return <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>{BackBtn}<TrophiesSkeleton /></View>;
   }
-  if (error) {
+  if (error && !data) {
     return <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>{BackBtn}<ErrorRetry onRetry={load} /></View>;
   }
 

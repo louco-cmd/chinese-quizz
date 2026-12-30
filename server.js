@@ -2560,6 +2560,8 @@ const PORT = process.env.PORT || 3000;
 const server = app.listen(PORT, () => {
   console.log(`✅ Server running on port ${PORT}`);
   console.log(`🔗 Webhook endpoint: http://localhost:${PORT}/webhook`);
+  // Index de recherche prêt avant la première recherche d'un joueur.
+  setTimeout(() => require('./lib/searchIndex').ready().catch((e) => console.error('search index:', e.message)), 4000);
 });
 
 // ── Whiteboard WebSocket ────────────────────────────────────────────────────

@@ -5,7 +5,8 @@ import Toggle from '../../ui/Toggle';
 import { COLORS, SHADOW_CARD } from '../../theme';
 import { useT } from '../../i18n';
 import { getDifficultWords, getMe } from '../../api';
-import CatLoader from '../CatLoader';
+import { DifficultSkeleton } from '../PageSkeletons';
+import { cachedPage, rememberPage } from '../../pageCache';
 
 // Section "Your difficulties" : tableau des mots les plus ratés sur ~2 semaines.
 // Chaque ligne = terme appris (+ pinyin si chinois) : traduction. Un bouton
@@ -13,18 +14,19 @@ import CatLoader from '../CatLoader';
 // traduction, et un bouton « Start quiz on these words » lance un quiz sur la liste.
 export default function DifficultWords({ onQuickQuiz, wordsCount, onCapture, onStartQuiz }) {
   const { t } = useT();
-  const [words, setWords] = useState(null);
-  const [learningLang, setLearningLang] = useState('zh');
+  const known = cachedPage('difficult');
+  const [words, setWords] = useState(known?.[0]?.words || null);
+  const [learningLang, setLearningLang] = useState(known?.[1]?.learning_lang || 'zh');
   const [hideTranslation, setHideTranslation] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!words);
 
   useEffect(() => {
     let alive = true;
-    Promise.all([getDifficultWords(), getMe().catch(() => ({}))]).then(([d, me]) => {
+    rememberPage('difficult', Promise.all([getDifficultWords(), getMe().catch(() => ({}))])).then(([d, me]) => {
       if (!alive) return;
       setWords(d.words || []);
       if (me.learning_lang) setLearningLang(me.learning_lang);
-    }).catch(() => setWords([])).finally(() => alive && setLoading(false));
+    }).catch(() => setWords((w) => w || [])).finally(() => alive && setLoading(false));
     return () => { alive = false; };
   }, []);
 
@@ -35,7 +37,7 @@ export default function DifficultWords({ onQuickQuiz, wordsCount, onCapture, onS
   return (
     <View style={{ marginTop: 8 }}>
       {loading ? (
-        <View style={{ marginVertical: 24, alignItems: 'center' }}><CatLoader size={90} /></View>
+        <DifficultSkeleton />
       ) : words.length === 0 ? (
         <View style={{ backgroundColor: '#fff', borderRadius: 16, paddingHorizontal: 16, ...SHADOW_CARD }}>
           {/* Entête identique (icône + titre), sans toggle. */}

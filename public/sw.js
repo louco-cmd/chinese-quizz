@@ -2,7 +2,7 @@
 // anciens fichiers EJS : le bundle Expo est versionné par hash et doit toujours
 // venir du réseau, sinon la PWA sert une version périmée. Bump du CACHE_NAME
 // pour forcer la ré-installation et le nettoyage des anciens caches.
-const CACHE_NAME = 'jiayou-v9';
+const CACHE_NAME = 'jiayou-v10';
 const OFFLINE_URL = '/offline.html';
 
 // Uniquement des ressources stables (jamais le shell / le JS applicatif).
@@ -11,7 +11,6 @@ const urlsToCache = [
   '/manifest.json',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/icons/icon-app.png',
 ];
 
 // ========== INSTALL ==========

@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import BottomSheet from '../../ui/BottomSheet';
 import CalendarSyncSheet from '../../components/CalendarSyncSheet';
 import LessonDetailSheet from '../../components/teachers/LessonDetailSheet';
-import CatLoader from '../../components/CatLoader';
+import { PageSkeleton, RowsSkeleton } from '../../components/PageSkeletons';
 import { ErrorRetry } from '../../components/ErrorRetry';
 import { getTeacherLessons, deleteTeacherLesson, updateTeacherLesson, getTeacherAvailability, setTeacherAvailability, getTeacherDateSlots, setTeacherDateSlots } from '../../api';
 import { useT } from '../../i18n';
@@ -114,7 +114,7 @@ function AvailabilityEditor({ visible, onClose, onSaved, t, lang }) {
       </View>
 
       {loading ? (
-        <View style={{ paddingVertical: 30, alignItems: 'center' }}><CatLoader size={80} /></View>
+        <RowsSkeleton rows={5} />
       ) : (
         <>
           {/* Grille d'heures (toggle) */}
@@ -196,7 +196,7 @@ function DayEditor({ date, onClose, onSaved, t, lang }) {
       <Text style={{ fontSize: 19, fontWeight: '800', color: '#1a1a2e', textAlign: 'center' }}>{t('ag_day_title')}</Text>
       <Text style={{ fontSize: 13, color: COLORS.muted, textAlign: 'center', marginTop: 4, marginBottom: 14, textTransform: 'capitalize' }}>{date ? dayLabel(keyToDate(date), lang) : ''}</Text>
       {loading ? (
-        <View style={{ paddingVertical: 30, alignItems: 'center' }}><CatLoader size={80} /></View>
+        <RowsSkeleton rows={5} />
       ) : (
         <>
           {/* Ouvrir une plage d'un coup */}
@@ -446,7 +446,7 @@ export default function TeacherAgendaScreen({ onVideoCall }) {
   function startClass(u) { if (u?.id) onVideoCall?.(u); }
 
   if (lessons === null && !error) {
-    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><CatLoader size={110} /></View>;
+    return <PageSkeleton />;
   }
   if (error) return <ErrorRetry onRetry={load} />;
 

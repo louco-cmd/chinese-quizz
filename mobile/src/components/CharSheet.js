@@ -6,7 +6,7 @@ import { useT } from '../i18n';
 import { COLORS } from '../theme';
 import { Modal } from '../ui';
 import useSpeak from '../useSpeak';
-import CatLoader from './CatLoader';
+import { CharSkeleton } from './PageSkeletons';
 import TimeMachine from './TimeMachine';
 import { EntranceView } from './quizJuice';
 
@@ -42,7 +42,7 @@ export default function CharSheet({ char, onClose, onOpenCredits }) {
   return (
     <Modal visible={!!char} onClose={onClose} maxWidth={360} contentStyle={{ padding: 14 }}>
       {char && info === undefined ? (
-        <View style={{ height: 320, alignItems: 'center', justifyContent: 'center' }}><CatLoader size={90} /></View>
+        <CharSkeleton />
       ) : char ? (
         <EntranceView key={char}>
           <TimeMachine char={char} trad={d?.traditional} eras={d?.evolution} corner={(

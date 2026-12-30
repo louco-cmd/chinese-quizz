@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, ScrollView, Pressable, Alert, Platform, AppState, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import CatLoader from '../components/CatLoader';
+import { PageSkeleton, RowsSkeleton } from '../components/PageSkeletons';
 import { ErrorRetry } from '../components/ErrorRetry';
 import BottomSheet from '../ui/BottomSheet';
 import CoursePage from './CoursePage';
@@ -81,7 +81,7 @@ function RecurringWeekPicker({ teacherId, weeks, selected, onToggle }) {
   }, [slots]);
 
   if (err) return <ErrorRetry error={err} onRetry={reload} />;
-  if (!slots) return <View style={{ paddingVertical: 30, alignItems: 'center' }}><CatLoader size={80} /></View>;
+  if (!slots) return <RowsSkeleton rows={5} />;
   if (days.length === 0) {
     return (
       <View style={{ alignItems: 'center', paddingVertical: 28 }}>
@@ -344,7 +344,7 @@ function BookLessonSheet({ teacherId, teacherName, visible, onClose, onBooked, c
       ) : (
         <>
           {err ? <ErrorRetry error={err} onRetry={reload} />
-            : !slots ? <View style={{ paddingVertical: 30, alignItems: 'center' }}><CatLoader size={80} /></View>
+            : !slots ? <RowsSkeleton rows={5} />
               : groups.length === 0 ? (
                 <View style={{ alignItems: 'center', paddingVertical: 28 }}>
                   <Ionicons name="calendar-clear-outline" size={30} color={COLORS.mutedLight} />
@@ -482,7 +482,7 @@ export default function MyTeacherScreen({ teacherId, teacherName, onBack, onVide
     </Pressable>
   );
 
-  if (loading && !data) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.page }}><CatLoader size={110} /></View>;
+  if (loading && !data) return <PageSkeleton title />;
   if (error && !data) return <View style={{ flex: 1, backgroundColor: COLORS.page, padding: 16 }}>{Back}<ErrorRetry error={error} onRetry={load} /></View>;
 
   const t = data.teacher;

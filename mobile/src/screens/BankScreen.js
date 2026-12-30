@@ -4,7 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { ErrorRetry } from '../components/ErrorRetry';
 import { SendRedEnvelopePopup } from '../components/RedEnvelopePopups';
 import EarnCoinsPopup from '../components/EarnCoinsPopup';
-import CatLoader from '../components/CatLoader';
+import { BankSkeleton } from '../components/PageSkeletons';
+import { cachedPage, rememberPage } from '../pageCache';
 import Feet from '../components/Feet';
 import { getWallet } from '../api';
 import { StatTile } from '../ui';
@@ -60,8 +61,8 @@ function TxRow({ tx, last }) {
 
 // Page "Wallet / Bank" : hero solde + résumé du mois + historique filtrable.
 export default function BankScreen({ onBack }) {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => cachedPage('bank') || null);
+  const [loading, setLoading] = useState(!data);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('month');
@@ -73,7 +74,7 @@ export default function BankScreen({ onBack }) {
 
   const load = useCallback(async () => {
     setError('');
-    try { setData(await getWallet()); } catch (e) { setError(e.message); }
+    try { setData(await rememberPage('bank', getWallet())); } catch (e) { setError(e.message); }
     finally { setLoading(false); setRefreshing(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -133,9 +134,9 @@ export default function BankScreen({ onBack }) {
   );
 
   if (loading) {
-    return <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>{Hero}<View style={{ alignItems: 'center', marginTop: 40 }}><CatLoader size={110} /></View></View>;
+    return <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>{Hero}<BankSkeleton /></View>;
   }
-  if (error) {
+  if (error && !data) {
     return <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}>{Hero}<ErrorRetry error={error} onRetry={load} /></View>;
   }
 

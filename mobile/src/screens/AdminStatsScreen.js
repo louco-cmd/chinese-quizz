@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { getAdminStats } from '../api';
 import { useT } from '../i18n';
 import { COLORS, TAB_CLEARANCE, SHADOW_CARD } from '../theme';
-import CatLoader from '../components/CatLoader';
+import { PageSkeleton } from '../components/PageSkeletons';
 import { ErrorRetry } from '../components/ErrorRetry';
 import ScrubChart from '../components/ScrubChart';
 import ScrubBars from '../components/ScrubBars';
@@ -286,7 +286,7 @@ export default function AdminStatsScreen({ onBack }) {
   );
 
   if (loading) {
-    return <View style={{ flex: 1, backgroundColor: COLORS.page }}>{BackBtn}<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><CatLoader size={110} /></View></View>;
+    return <View style={{ flex: 1, backgroundColor: COLORS.page }}>{BackBtn}<PageSkeleton title /></View>;
   }
   if (error && !data) {
     return <View style={{ flex: 1, backgroundColor: COLORS.page }}>{BackBtn}<ErrorRetry onRetry={load} /></View>;

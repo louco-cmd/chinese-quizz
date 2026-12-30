@@ -6,7 +6,7 @@ import QuizPlayScreen from './QuizPlayScreen';
 import { getLesson, startTask } from '../api';
 import { Button } from '../ui';
 import { COLORS, SHADOW_CARD, TAB_CLEARANCE } from '../theme';
-import CatLoader from '../components/CatLoader';
+import { PageSkeleton } from '../components/PageSkeletons';
 import MarkdownText from '../components/MarkdownText';
 
 // Page d'une task / cours (copie de student-course.ejs) : titre + notes + mots,
@@ -51,7 +51,7 @@ export default function CoursePage({ lessonId, onBack, readOnly = false }) {
   );
 
   if (loading) {
-    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8f9fa' }}><CatLoader size={110} /></View>;
+    return <PageSkeleton title />;
   }
   if (error) {
     return (

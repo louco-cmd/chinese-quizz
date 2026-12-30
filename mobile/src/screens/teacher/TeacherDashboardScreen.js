@@ -8,7 +8,7 @@ import { teacherOverview, teacherClasses, teacherCreateClass, getUpcomingSession
 import { Modal, Button } from '../../ui';
 import { COLORS, SHADOW_CARD } from '../../theme';
 import Feet from '../../components/Feet';
-import CatLoader from '../../components/CatLoader';
+import { PageSkeleton } from '../../components/PageSkeletons';
 import LessonDetailSheet from '../../components/teachers/LessonDetailSheet';
 
 function hhmm(d) { return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
@@ -55,7 +55,7 @@ export default function TeacherDashboardScreen({ teacherName, onOpenClass, onOpe
     try { await Clipboard.setStringAsync(code); setCopied(code); setTimeout(() => setCopied(null), 1400); } catch { /* ignore */ }
   }
 
-  if (loading) return <View className="flex-1 items-center justify-center bg-surface-page"><CatLoader size={110} /></View>;
+  if (loading) return <PageSkeleton />;
   if (error) return <View className="flex-1 bg-surface-page"><ErrorRetry error={error} onRetry={load} /></View>;
 
   // ── Carte récap « My classes » : 4 stats (Students / Lessons / Revenue / Trend).

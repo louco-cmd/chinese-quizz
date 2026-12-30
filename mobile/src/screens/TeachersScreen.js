@@ -11,7 +11,7 @@ import { ErrorRetry } from '../components/ErrorRetry';
 import { getMentors, getReferral } from '../api';
 import { Modal, Button } from '../ui';
 import { COLORS, TAB_CLEARANCE } from '../theme';
-import CatLoader from '../components/CatLoader';
+import { PageSkeleton } from '../components/PageSkeletons';
 
 function priceMatches(price, active) {
   if (active === 'any') return true;
@@ -89,7 +89,7 @@ export default function TeachersScreen({ onBack, initialMentorId, onOpenedInitia
     return <MentorProfileScreen id={openMentor.id} initial={openMentor} onBack={() => setOpenMentor(null)} />;
   }
   if (loading) {
-    return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8f9fa' }}><CatLoader size={110} /></View>;
+    return <PageSkeleton />;
   }
   if (error) {
     return <View style={{ flex: 1, backgroundColor: '#f8f9fa' }}><ErrorRetry error={error} onRetry={load} /></View>;

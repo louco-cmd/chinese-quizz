@@ -5,6 +5,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { COLORS } from '../theme';
 import { useT } from '../i18n';
 import NavBarLottie from './NavBarLottie';
+import { FadeInOnce } from './HomeIntro';
 
 // Ordre identique à l'EJS ; libellés via i18n (tkey).
 const TABS = [
@@ -64,7 +65,7 @@ export default function TabBar({ active, onChange, showChar = false, captured = 
       {/* Perso animé « posé » sur la barre (décoratif, pointerEvents none). */}
       {showChar ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: bottomPad - 6, alignItems: 'center' }}>
-          <NavBarLottie size={220} />
+          <FadeInOnce><NavBarLottie size={220} /></FadeInOnce>
         </View>
       ) : null}
 

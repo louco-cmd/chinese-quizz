@@ -6,6 +6,8 @@ import CtaCard from '../components/duels/CtaCard';
 import QuizStats from '../components/quiz/QuizStats';
 import QuizSettingsPopup from '../components/quiz/QuizSettingsPopup';
 import TaskQuizzes from '../components/quiz/TaskQuizzes';
+import { cachedPage, rememberPage } from '../pageCache';
+import { StatsSkeleton } from '../components/PageSkeletons';
 import DifficultWords from '../components/quiz/DifficultWords';
 import QuizPlayScreen from './QuizPlayScreen';
 import { getQuizStats, getQuizPacks } from '../api';
@@ -59,15 +61,15 @@ export default function QuizScreen({ onOpenStore, onCapture, initialPack, onInit
   const [pending, setPending] = useState(null); // { scope:'collection' } | { scope:'pack', packId, title } | { scope:'ids', ids }
   const [needWords, setNeedWords] = useState(false); // gate collection trop petite
   const [playing, setPlaying] = useState(null);
-  const [stats, setStats] = useState(null);
-  const [packs, setPacks] = useState([]);
+  const [stats, setStats] = useState(() => cachedPage('quiz-stats') || null);
+  const [packs, setPacks] = useState(() => cachedPage('quiz-packs')?.packs || []);
   const [packsOpen, setPacksOpen] = useState(false);
 
   const loadStats = useCallback(async () => {
-    try { setStats(await getQuizStats()); } catch { /* silencieux */ }
+    try { setStats(await rememberPage('quiz-stats', getQuizStats())); } catch { setStats((v) => v || {}); }
   }, []);
   const loadPacks = useCallback(async () => {
-    try { const d = await getQuizPacks(); setPacks(d.packs || []); } catch { /* silencieux */ }
+    try { const d = await rememberPage('quiz-packs', getQuizPacks()); setPacks(d.packs || []); } catch { /* silencieux */ }
   }, []);
   useEffect(() => { loadStats(); loadPacks(); }, [loadStats, loadPacks]);
 
@@ -105,12 +107,14 @@ export default function QuizScreen({ onOpenStore, onCapture, initialPack, onInit
       note={onNavigate ? t('quiz_access_account') : undefined}
       onPress={onNavigate ? () => onNavigate('account') : undefined}
     >
-      <QuizStats
-        quizzes={stats?.quizzes || 0}
-        avg={stats?.avg || 0}
-        best={stats?.best || 0}
-        mastered={stats?.mastered || 0}
-      />
+      {stats ? (
+        <QuizStats
+          quizzes={stats?.quizzes || 0}
+          avg={stats?.avg || 0}
+          best={stats?.best || 0}
+          mastered={stats?.mastered || 0}
+        />
+      ) : <StatsSkeleton />}
     </DuelSectionCard>
   );
 

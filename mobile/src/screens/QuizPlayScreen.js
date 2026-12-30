@@ -7,7 +7,7 @@ import { useT } from '../i18n';
 import useAndroidBack from '../useAndroidBack';
 import { Button } from '../ui';
 import { COLORS, TAB_CLEARANCE } from '../theme';
-import CatLoader from '../components/CatLoader';
+import { QuizSkeleton } from '../components/PageSkeletons';
 import NotifAsk from '../components/NotifAsk';
 import PlayBoard from '../components/quiz/PlayBoard';
 import WarmUp, { WarmUpOffer } from '../components/quiz/WarmUp';
@@ -135,9 +135,7 @@ export default function QuizPlayScreen({ config, onExit, onComplete, hideTopBar 
   // ── Rendu ──
   if (loading) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8f9fa' }}>
-        <CatLoader size={110} />
-      </View>
+      <QuizSkeleton />
     );
   }
   // Pas assez de mots pour ces réglages → empty state clair + retour (au lieu du
