@@ -101,7 +101,7 @@ export default function CardCarousel({ count, size, gap = 14, renderCard, slotRe
                   opacity: hidden?.(i) ? 0 : 1,
                   transform: [
                     { perspective: 900 },
-                    { translateX: Animated.add(slide, by(-26, 0, 26)) },
+                    { translateX: Animated.add(slide, by(-4, 0, 4)) },
                     { translateY: by(12, 0, 12) },
                     { rotateY: by('16deg', '0deg', '-16deg') },
                     { scale: by(0.88, 1, 0.88) },
