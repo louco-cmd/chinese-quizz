@@ -4,7 +4,7 @@
 //  Extrait de routes/mobile.js. Monté via registerMarketRoutes(router, deps).
 // ════════════════════════════════════════════════════════════════════════════
 const { pool } = require('../../config/database');
-const cedict = require('../../lib/cedict');
+const dictionary = require('../../lib/dictionary');
 
 module.exports = function registerMarketRoutes(router, deps) {
   const { requireToken, notify, isUserPremium, FREE_LIMITS, getUserLangs, syncConceptSiblings, splitSenses, verifyRequired, isVerified, learnableLangs, PREMIUM_PACK_COVERS } = deps;
@@ -479,7 +479,7 @@ router.post('/api/m/market/packs/plan', requireToken, async (req, res) => {
       chinese: w,
       pinyin: toPinyin ? toPinyin(w, { toneType: 'symbol' }) : '',
       // Suggestion de traduction (CC-CEDICT, zh→en uniquement) pour pré-remplir — éditable.
-      suggested: isZh ? (cedict.translate(w) || '') : '',
+      suggested: isZh ? (dictionary.translate(w) || '') : '',
     }));
     const cost = ACQUIRE_COST * (toBuy.length + needsTranslation.length);
     res.json({ owned, toBuy, needsTranslation, cost, balance });

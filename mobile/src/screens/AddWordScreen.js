@@ -895,7 +895,7 @@ function BoosterCard({ w, exact, owned, capturing, onCapture, onEdit, shine, isZ
           <Text style={{ color: '#1a1a2e', fontWeight: '700', fontSize: 20, marginTop: 12, textAlign: 'center' }}>{w.english}</Text>
         )}
         <Text style={{ color: '#adb5bd', fontSize: 12, marginTop: 10 }}>
-          {(w.owner_count || 0) > 0 ? `${w.owner_count} user${w.owner_count === 1 ? '' : 's'}` : ' '}
+          {w.dictionary ? 'Dictionary' : (w.owner_count || 0) > 0 ? `${w.owner_count} user${w.owner_count === 1 ? '' : 's'}` : ' '}
         </Text>
       </View>
 

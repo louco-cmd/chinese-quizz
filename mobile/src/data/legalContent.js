@@ -226,7 +226,7 @@ export const CREDITS_BLOCKS = [
   { t: 'link', label: 'Hanzi Writer — hanziwriter.org', url: 'https://hanziwriter.org' },
 
   { t: 'h3', text: 'Dictionary' },
-  { t: 'p', text: 'Chinese–English definitions draw on CC-CEDICT, a community dictionary licensed under Creative Commons Attribution-ShareAlike (CC BY-SA).' },
+  { t: 'p', text: 'Chinese–English definitions draw on CC-CEDICT, a community dictionary licensed under Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0). We adapted it: simplified headwords only, shortened definitions, and an added usage score. The adapted data is available under the same licence.' },
   { t: 'link', label: 'CC-CEDICT — cc-cedict.org', url: 'https://cc-cedict.org/wiki/' },
   { t: 'p', text: 'Chinese–French definitions draw on CFDICT, a community dictionary also licensed under Creative Commons Attribution-ShareAlike (CC BY-SA).' },
   { t: 'link', label: 'CFDICT — chine.in', url: 'https://chine.in/mandarin/dictionnaire/CFDICT/' },

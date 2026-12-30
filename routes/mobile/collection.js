@@ -9,7 +9,7 @@ const { addStarterWords } = require('../../lib/starterWords');
 const fs = require('fs');
 const path = require('path');
 const { pool } = require('../../config/database');
-const cedict = require('../../lib/cedict');
+const dictionary = require('../../lib/dictionary');
 const simptrad = require('../../lib/simptrad');
 const searchIndex = require('../../lib/searchIndex');
 
@@ -96,14 +96,25 @@ async function smartSearch(uid, raw, langs) {
     // Mots créés depuis le dernier chargement : on les ajoute et on recommence une fois.
     if (!pass && await searchIndex.catchUp(rows[0]?.max_id)) continue;
     const seen = new Set();
-    return rows
+    const mine = rows
       .filter((r) => r.id && r.english)
       // Déjà dans la collection : petit avantage, sans passer devant un mot plus pertinent.
-      .map((r) => ({ ...r, s: top[r.ord - 1].s + (r.owned ? 5 : 0) }))
+      .map((r) => ({ ...r, s: top[r.ord - 1].s + (r.owned ? 5 : 0), rel: top[r.ord - 1].rel }))
       .sort((a, b) => b.s - a.s || a.ord - b.ord)
       .filter((r) => { const k = `${r.chinese}|${r.english}`.toLowerCase(); return !seen.has(k) && seen.add(k); })
-      .slice(0, 8)
-      .map(({ id, chinese, pinyin, hsk, meaning_id, english, owned }) => ({ id, chinese, pinyin, hsk, meaning_id, english, owned }));
+      .slice(0, 8);
+    // Complément : grand dictionnaire (chinois appris depuis l'anglais uniquement).
+    let list = mine;
+    if (langs.learning === 'zh' && langs.native === 'en') {
+      try {
+        const extra = searchIndex.rankDictionary(ix, raw, mine).map((c) => {
+          const e = dictionary.get(c.id);
+          return { ...c, usage: e.usage, chinese: e.chinese, pinyin: e.pinyin, hsk: null, english: e.senses.join(' / '), owned: false, dictionary: true };
+        });
+        list = searchIndex.merge(mine, extra, raw);
+      } catch (e) { console.error('dictionary search:', e.message); }
+    }
+    return list.map(({ id, chinese, pinyin, hsk, meaning_id, english, owned, dictionary: d }) => ({ id, chinese, pinyin, hsk, meaning_id, english, owned, ...(d ? { dictionary: true } : {}) }));
   }
 }
 
@@ -275,7 +286,7 @@ router.get('/api/m/translate', requireToken, async (req, res) => {
       "SELECT mot_tr(id, $2) AS english FROM mots WHERE chinese = $1 AND lang = 'zh' ORDER BY id LIMIT 1",
       [cn, nat]
     );
-    const english = rows[0]?.english || cedict.translate(cn) || '';
+    const english = rows[0]?.english || dictionary.translate(cn) || '';
     res.json({ english });
   } catch (e) {
     console.error('m/translate error:', e);
@@ -283,25 +294,52 @@ router.get('/api/m/translate', requireToken, async (req, res) => {
   }
 });
 
+// Mot du grand dictionnaire capturé pour la première fois : on le crée dans `mots`,
+// avec son PROPRE sens (freshBox) → jamais mélangé au concept d'un mot existant.
+// Renvoie l'id réel, ou null si le numéro est inconnu.
+async function adoptDictionaryWord(client, virtualId) {
+  const e = dictionary.get(virtualId);
+  if (!e) return null;
+  // Deux joueurs en même temps : le second attend et retrouve le mot du premier.
+  await client.query("SELECT pg_advisory_xact_lock(hashtext('dictionary'), $1)", [virtualId - dictionary.BASE]);
+  const { rows } = await client.query(
+    `SELECT m.id, (SELECT min(a.meaning_id) FROM lexeme_senses a JOIN lexeme_senses b ON b.meaning_id = a.meaning_id
+                   JOIN mots s ON s.id = b.mot_id AND s.lang = 'en' WHERE a.mot_id = m.id) AS meaning_id
+     FROM mots m WHERE m.lang = 'zh' AND lower(m.chinese) = lower($1) ORDER BY 2 NULLS LAST, 1 LIMIT 1`, [e.chinese]);
+  if (rows[0]?.meaning_id) return rows[0];
+  const id = rows[0]?.id
+    || (await client.query("INSERT INTO mots (chinese, pinyin, lang) VALUES ($1, $2, 'zh') RETURNING id", [e.chinese, e.pinyin])).rows[0].id;
+  return { id, meaning_id: await syncConceptSiblings(client, id, e.senses.join(' / '), 'en', { freshBox: true }) };
+}
+
 // ── POST /api/m/words/:motId/capture : ajoute un mot existant à sa collection ──
 // Capturer un mot du dico dans sa collection COÛTE 3 coins (même tarif que la
 // création d'un mot). Transaction : solde verrouillé, débit + ledger + insert.
 // Idempotent : si déjà possédé, aucun débit.
 router.post('/api/m/words/:motId/capture', requireToken, async (req, res) => {
-  const motId = parseInt(req.params.motId, 10);
+  let motId = parseInt(req.params.motId, 10);
   if (!motId) return res.status(400).json({ error: 'Invalid word' });
   const userId = req.tokenUser.id;
   const COST = 3;
+  const fromDictionary = motId >= dictionary.BASE;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    let meaningId = parseInt(req.body?.meaning_id, 10) || null;
+    if (fromDictionary) {
+      // Traductions anglaises seulement : réservé à ceux qui apprennent le chinois depuis l'anglais.
+      const langs = await getUserLangs(userId);
+      const made = langs.learning === 'zh' && langs.native === 'en' ? await adoptDictionaryWord(client, motId) : null;
+      if (!made) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Word not found' }); }
+      motId = made.id; meaningId = made.meaning_id;
+    }
 
     // Le mot doit exister dans le dictionnaire.
     const { rows: motRows } = await client.query('SELECT id, chinese FROM mots WHERE id = $1', [motId]);
     if (!motRows.length) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Word not found' }); }
 
     // Sens capturé : celui demandé (s'il appartient bien au mot), sinon le primaire.
-    let meaningId = parseInt(req.body?.meaning_id, 10) || null;
     const { rows: senseRows } = await client.query(
       `SELECT meaning_id FROM lexeme_senses WHERE mot_id = $1
        ORDER BY (meaning_id = $2) DESC, meaning_id ASC LIMIT 1`, [motId, meaningId]);
@@ -344,6 +382,8 @@ router.post('/api/m/words/:motId/capture', requireToken, async (req, res) => {
     await client.query('INSERT INTO user_mots (user_id, mot_id, meaning_id, score) VALUES ($1, $2, $3, 0)', [userId, motId, meaningId]);
 
     await client.query('COMMIT');
+    // Le nouveau mot rejoint l'index tout de suite, avec ses liens.
+    if (fromDictionary) await searchIndex.learn(meaningId).catch(() => searchIndex.invalidate());
     res.json({ success: true, newBalance: balance - COST });
   } catch (e) {
     await client.query('ROLLBACK');
@@ -764,7 +804,7 @@ router.post('/api/m/import/preview', requireToken, async (req, res) => {
         const pinyin = d?.pinyin || (toPinyin ? toPinyin(r.chinese, { toneType: 'symbol' }) : '');
         // Anglais : base d'abord, sinon CEDICT (mot à créer), sinon glose fournie
         // par le fichier importé (Pleco), sinon vide.
-        const cedictEn = d?.english ? '' : cedict.translate(r.chinese);
+        const cedictEn = d?.english ? '' : dictionary.translate(r.chinese);
         const english = d?.english || cedictEn || r.gloss || '';
         // owned : déjà dans ta collection · known : trad de la base (lecture seule)
         // new : rempli via CEDICT (mot créé, éditable) · needs_translation : à saisir.

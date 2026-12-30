@@ -13,7 +13,6 @@ const { sendExpoPush, sendExpoPushBulk } = require('../middleware/push.service')
 const { registerLimiter, loginLimiter, validateSignupEmail } = require('../middleware/signup-guard');
 const { rewardPendingReferral } = require('../lib/referral');
 const { SIGNUP_GRANT } = require('../lib/economy');
-const cedict = require('../lib/cedict');
 const simptrad = require('../lib/simptrad');
 const { SLOT_MIN, BOOKING_HORIZON_DAYS, validTz, deriveTeacherSlots } = require('../lib/teacher-schedule');
 const { buildCalendar } = require('../lib/ics');
