@@ -600,6 +600,14 @@ export async function updateSettings(fields) {
   return d;
 }
 
+// Ferme les autres appareils ; celui-ci continue avec le nouveau jeton.
+export async function changePassword(current, password) {
+  const d = await request('/api/m/account/password', { method: 'POST', body: { current, password } });
+  const settings = _settingsCache;
+  await setToken(d.token);
+  _settingsCache = settings;
+}
+
 export function deleteAccount() {
   return request('/api/m/account/delete', { method: 'DELETE' });
 }

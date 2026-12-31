@@ -9,6 +9,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const { pool, reconcileHskPacks } = require('../config/database');
+const { isRevoked } = require('../lib/passwords');
 const { sendExpoPush, sendExpoPushBulk } = require('../middleware/push.service');
 const { registerLimiter, loginLimiter, validateSignupEmail } = require('../middleware/signup-guard');
 const { rewardPendingReferral } = require('../lib/referral');
@@ -143,6 +144,7 @@ function requireToken(req, res, next) {
     // `algorithms` épinglé : refuse tout token signé autrement qu'en HS256
     // (protège des attaques de confusion d'algorithme, ex. `alg: none`).
     const payload = jwt.verify(match[1], JWT_SECRET, { algorithms: ['HS256'] });
+    if (isRevoked(payload)) return res.status(401).json({ error: 'Session expired' }); // mot de passe changé depuis
     req.tokenUser = { id: payload.id, email: payload.email };
     next();
   } catch {
@@ -791,7 +793,7 @@ router.post('/api/m/cal/feed/rotate', requireToken, async (req, res) => {
 // ── Collection / dictionnaire (mots, recherche, import, édition) → routes/mobile/collection.js ──
 require('./mobile/collection')(router, { requireToken, getUserLangs, syncConceptSiblings, logEdit, isUserPremium, editQuotaReached, verifyRequired, isVerified, DAILY_EDIT_LIMIT });
 
-require('./mobile/auth')(router, { JWT_SECRET, TOKEN_TTL, creditReferralByCode });
+require('./mobile/auth')(router, { requireToken, JWT_SECRET, TOKEN_TTL, creditReferralByCode });
 
 // ── Admin (réconciliation, modération packs, intégrité) → routes/mobile/admin.js ──
 require('./mobile/admin')(router, { requireToken });

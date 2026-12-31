@@ -522,7 +522,8 @@ router.get('/api/m/settings', requireToken, async (req, res) => {
     const { rows } = await pool.query(
       `SELECT quiz_direction, interface_lang, learning_lang, native_lang, ghost_mode,
               notifications_enabled, word_review_enabled,
-              notif_duels, notif_packs, notif_social, notif_reminders
+              notif_duels, notif_packs, notif_social, notif_reminders,
+              password_hash IS NOT NULL AS has_password
        FROM users WHERE id = $1`, [req.tokenUser.id]
     );
     if (!rows.length) return res.status(404).json({ error: 'Not found' });
@@ -530,6 +531,7 @@ router.get('/api/m/settings', requireToken, async (req, res) => {
     const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'locochet.08@gmail.com').toLowerCase();
     res.json({
       is_admin: (req.tokenUser.email || '').toLowerCase() === ADMIN_EMAIL,
+      has_password: u.has_password, // faux = connexion Google / Apple
       quiz_direction: u.quiz_direction || 'en→zh',
       learning_lang: u.learning_lang || 'zh',
       native_lang: u.native_lang || 'en',

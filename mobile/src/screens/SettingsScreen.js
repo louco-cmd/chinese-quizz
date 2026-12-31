@@ -20,6 +20,7 @@ import { SettingsSkeleton } from '../components/PageSkeletons';
 import { LANG_META } from '../langs';
 import LearningPathPopup from '../components/settings/LearningPathPopup';
 import FeedbackPopup from '../components/settings/FeedbackPopup';
+import PasswordPopup from '../components/settings/PasswordPopup';
 
 // ── Simplification "marché anglophone" ──────────────────────────────────────
 // On épure l'app pour la rendre plus digeste. Les fonctions de la plateforme
@@ -57,6 +58,7 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
   const [exporting, setExporting] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
 
   // Lien « My teacher » : ouvre le prof si unique, sinon popup « Quel prof ? ».
   const [teacherBusy, setTeacherBusy] = useState(false);
@@ -376,6 +378,8 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
               </>
             )}
             <SettingsRow icon="star" iconColor="#856404" iconBg="#fff3cd" label={t('set_premium')} sub={t('set_premium_sub')} onPress={() => onOpen?.('pricing')} />
+            {/* Absent pour les comptes Google / Apple : ils n'ont pas de mot de passe. */}
+            {s?.has_password ? <SettingsRow icon="lock-closed" label={t('set_password')} sub={t('set_password_sub')} onPress={() => setPasswordOpen(true)} /> : null}
           </SettingsGroup>
 
           {/* ── Getting started ── */}
@@ -426,6 +430,7 @@ export default function SettingsScreen({ onLogout, onOpen, onOpenTeacher, onBack
         </View>
       </Modal>
 
+      <PasswordPopup visible={passwordOpen} onClose={() => setPasswordOpen(false)} />
       <FeedbackPopup visible={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
 
       {/* Confirmation de déconnexion */}

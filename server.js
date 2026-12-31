@@ -840,7 +840,7 @@ app.get('/auth/verify-email', async (req, res) => {
 // Route pour demander une réinitialisation
 app.post('/auth/forgot-password', async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = String(req.body?.email || '').toLowerCase().trim();
 
     if (!email) {
       return res.status(400).json({ error: 'Email requis' });
@@ -961,14 +961,8 @@ app.post('/auth/reset-password', async (req, res) => {
     const resetToken = tokenResult.rows[0];
     const userId = resetToken.user_id;
 
-    // Hasher le nouveau mot de passe
-    const hash = await bcrypt.hash(newPassword, 10);
-
-    // Mettre à jour le mot de passe
-    await pool.query(
-      'UPDATE users SET password_hash = $1 WHERE id = $2',
-      [hash, userId]
-    );
+    // Enregistre, et ferme toutes les connexions déjà ouvertes
+    await require('./lib/passwords').setPassword(userId, newPassword);
 
     // Marquer le token comme utilisé
     await pool.query(

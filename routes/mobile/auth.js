@@ -8,11 +8,12 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { pool } = require('../../config/database');
 const { registerLimiter, loginLimiter, validateSignupEmail } = require('../../middleware/signup-guard');
+const { validPassword, setPassword } = require('../../lib/passwords');
 const { SIGNUP_GRANT } = require('../../lib/economy');
 const { rewardPendingReferral } = require('../../lib/referral');
 
 module.exports = function registerAuthRoutes(router, deps) {
-  const { JWT_SECRET, TOKEN_TTL, creditReferralByCode } = deps;
+  const { requireToken, JWT_SECRET, TOKEN_TTL, creditReferralByCode } = deps;
 
 // ── POST /api/auth/token : login email/mot de passe → JWT ────────────────────
 router.post('/api/auth/token', loginLimiter, async (req, res) => {
@@ -48,6 +49,29 @@ router.post('/api/auth/token', loginLimiter, async (req, res) => {
     });
   } catch (e) {
     console.error('Token login error:', e);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// ── POST /api/m/account/password : changer son mot de passe (Réglages) ───────
+// Redemande l'actuel, ferme les autres appareils, et rend un nouveau jeton à celui-ci.
+// Jamais de 401 ici : l'app le prendrait pour une session morte et se déconnecterait.
+router.post('/api/m/account/password', requireToken, loginLimiter, async (req, res) => {
+  try {
+    const { current, password } = req.body || {};
+    const { rows } = await pool.query('SELECT id, email, password_hash FROM users WHERE id = $1', [req.tokenUser.id]);
+    const user = rows[0];
+    if (!user?.password_hash) return res.status(400).json({ error: 'No password on this account', code: 'no_password' });
+    if (!(await bcrypt.compare(String(current || ''), user.password_hash))) {
+      return res.status(400).json({ error: 'Wrong current password', code: 'wrong_password' });
+    }
+    if (!validPassword(password)) {
+      return res.status(400).json({ error: 'Password: 8+ characters, 1 uppercase, 1 digit', code: 'weak_password' });
+    }
+    await setPassword(user.id, password);
+    res.json({ token: jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: TOKEN_TTL }) });
+  } catch (e) {
+    console.error('m/account/password error:', e);
     res.status(500).json({ error: 'Server error' });
   }
 });
